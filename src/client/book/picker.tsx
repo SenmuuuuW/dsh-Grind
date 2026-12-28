@@ -13,11 +13,12 @@ import type { Book, Chapter, PaperRole } from '../../model/book/types.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import { Clip } from './clip.js'
+import { captureDrop, collectDrop, collectFolderInput } from './folder.js'
 import { ScanAsk, ScanBar } from './scan.js'
 import { useSheet } from './sheets.js'
 import { useBookText } from './text.js'
-import { addFiles, articlesIn, bookProgress, chooseByPage, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, pagesIn, readAs, setRange, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
-import type { Paper } from './tray.js'
+import { addFiles, addFolders, articlesIn, bookProgress, chooseByPage, confirmFolder, dismissFolder, dropPaper, examsIn, forget, loadKept, morePhotos, MUCH, nameOfPaper, needsScan, pagesIn, readAs, setRange, slotsLeft, spansOf, takeKept, tick, tickAll, useTray } from './tray.js'
+import type { Paper, PendingFolder } from './tray.js'
 
 const PHOTOS = '.jpg,.jpeg,.png,.heic,.heif,.webp'
 const ACCEPT = `.pdf,.doc,.docx,.ppt,.pptx,${PHOTOS}`
@@ -167,15 +168,77 @@ function PaperCard({ paper, lax, last, lead, textbook }: { readonly textbook: bo
   )
 }
 
+function FolderPick({ folder, left }: { readonly folder: PendingFolder; readonly left: number }): ReactNode {
+  const copy = useBookText()
+  const box = useRef<HTMLDivElement | null>(null)
+  const [picked, setPicked] = useState<readonly string[]>(() => folder.items.slice(0, left).map(({ id }) => id))
+  useEffect(() => { box.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }) }, [])
+  const known = new Set(folder.items.map(({ id }) => id))
+  const effective = picked.filter((id) => known.has(id)).slice(0, left)
+  const chosen = new Set(effective)
+  const firstCount = Math.min(left, folder.items.length)
+  const toggle = (id: string): void => {
+    setPicked(() => {
+      if (chosen.has(id)) return effective.filter((one) => one !== id)
+      return effective.length < left ? [...effective, id] : effective
+    })
+  }
+  const skippedNote = folder.skipped > 0 ? ` ${copy.folder.skipped(folder.skipped)}` : ''
+  return (
+    <div ref={box} className="dt2-paper dt2-folder-pick" data-dt2-folder-pick={folder.items.length}>
+      <span className="dt2-paper-front dt2-folder-front" aria-hidden="true"><Icon name="folder" size={26} /></span>
+      <div className="dt2-paper-head">
+        <b title={folder.name}>{folder.name}</b>
+        <p role="status">{left === 0 ? copy.folder.full : copy.folder.found(folder.items.length, left)}{skippedNote}</p>
+      </div>
+      <div className="dt2-toc">
+        {left > 0 && (
+          <p className="dt2-toc-ask">
+            <span>{copy.folder.pick(effective.length, left)}</span>
+            <button type="button" className="dt2-btn-link" data-dt2-action="folder-toggle" onClick={() => setPicked(effective.length > 0 ? [] : folder.items.slice(0, firstCount).map(({ id }) => id))}>{effective.length > 0 ? copy.none : copy.folder.first(firstCount)}</button>
+          </p>
+        )}
+        <ul>
+          {folder.items.map((item) => {
+            const checked = chosen.has(item.id)
+            const disabled = !checked && effective.length >= left
+            return (
+              <li key={item.id}>
+                <label className="dt2-toc-row" data-ticked={checked ? 'all' : 'none'} data-disabled={disabled ? '' : undefined}>
+                  <input type="checkbox" checked={checked} disabled={disabled} aria-label={item.label} onChange={() => toggle(item.id)} />
+                  <i className="dt2-toc-box" aria-hidden="true">{checked && <Icon name="check" size={13} />}</i>
+                  <span className="dt2-toc-name"><span><b>{item.label}</b></span></span>
+                </label>
+              </li>
+            )
+          })}
+        </ul>
+        <div className="dt2-folder-actions">
+          <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="confirm-folder" disabled={effective.length === 0} onClick={() => confirmFolder(effective)}>{copy.folder.add(effective.length)}</button>
+          <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="cancel-folder" onClick={dismissFolder}>{copy.folder.cancel}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** 论文的文件名常常是一串数字，写它自己的名字才认得出来。 */
 const keptName = ({ name, article }: Book): string => (article?.likely ? article.title : undefined) ?? name
 /** `want`：选了读论文，可是还没有论文，放进来是眼前最该做的事。 */
 export function PaperPicker({ want = false, textbook = false }: { readonly textbook?: boolean; readonly want?: boolean }): ReactNode {
   const copy = useBookText()
-  const { papers, kept } = useTray()
+  const { papers, folder, kept } = useTray()
   const file = useRef<HTMLInputElement | null>(null)
+  const folderInput = useRef<HTMLInputElement | null>(null)
   const list = useRef<HTMLUListElement | null>(null)
   useEffect(() => { void loadKept() }, [])
+  useEffect(() => {
+    const el = folderInput.current
+    if (!el) return
+    el.setAttribute('webkitdirectory', '')
+    el.setAttribute('directory', '')
+    el.webkitdirectory = true
+  }, [])
   // 拖进来时这一块可能不在屏幕上，放好以后让他看得见
   const count = useRef(papers.length)
   useEffect(() => { if (papers.length > count.current) list.current?.lastElementChild?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); count.current = papers.length }, [papers.length])
@@ -184,13 +247,17 @@ export function PaperPicker({ want = false, textbook = false }: { readonly textb
   const lax: Lax = exams.length > 0 ? 'exam' : articles.length > 0 ? 'article' : undefined
   const waiting = papers.find((paper) => needsScan(paper) && (!paper.now || paper.now.trouble !== undefined))?.key
   const total = papers.reduce((sum, paper) => sum + pagesIn(paper), 0)
+  const left = slotsLeft({ papers })
   return (
     <div className="dt2-papers">
       {papers.length > 0 && <ul ref={list}>{papers.map((paper) => <PaperCard textbook={textbook} key={paper.key} paper={paper} lax={lax} last={paper.key === exams.at(-1)?.key || paper.key === articles.at(-1)?.key} lead={paper.key === waiting} />)}</ul>}
+      {folder && <FolderPick key={folder.key} folder={folder} left={left} />}
       {total > MUCH && <p className="dt2-papers-note" role="status">{copy.much(total)}</p>}
       <div className="dt2-papers-put">
         <input ref={file} type="file" hidden multiple accept={ACCEPT} data-dt2-file="" onChange={(event) => { addFiles([...event.target.files ?? []], copy.photos); event.target.value = '' }} />
+        <input ref={folderInput} type="file" hidden multiple data-dt2-folder="" onChange={(event) => { const picked = collectFolderInput([...event.target.files ?? []], copy.folderFallback); if (picked) addFolders([picked], copy.folderPhotos, (names) => names.join(copy.folderSeparator)); event.target.value = '' }} />
         <button type="button" className={want && papers.length === 0 ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-quiet'} data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name={want ? 'file' : 'book'} size={18} />{textbook ? copy.putBook : want ? copy.putPaper : copy.put}</button>
+        <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="put-folder" onClick={() => folderInput.current?.click()}><Icon name="folder" size={18} />{textbook ? copy.putBookFolder : copy.putFolder}</button>
         <small>{want && papers.length > 0 ? copy.article.which : papers.length > 0 ? (textbook ? null : copy.stay) : copy.putHint}</small>
       </div>
       {rest.length > 0 && (
@@ -212,7 +279,9 @@ export function PaperPicker({ want = false, textbook = false }: { readonly textb
 export function useDropping(): { readonly over: boolean; readonly catches: Record<'onDragEnter' | 'onDragOver' | 'onDragLeave' | 'onDrop', (event: DragEvent) => void> } {
   const copy = useBookText()
   const depth = useRef(0)
+  const alive = useRef(true)
   const [over, setOver] = useState(false)
+  useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   const mine = (then: (event: DragEvent) => void) => (event: DragEvent): void => {
     if (![...event.dataTransfer.types].includes('Files')) return
     event.preventDefault()
@@ -226,7 +295,19 @@ export function useDropping(): { readonly over: boolean; readonly catches: Recor
       onDragEnter: mine(() => { depth.current += 1; setOver(true) }),
       onDragOver: mine((event) => { event.dataTransfer.dropEffect = 'copy' }),
       onDragLeave: mine(() => { depth.current -= 1; if (depth.current <= 0) reset() }),
-      onDrop: mine((event) => { reset(); addFiles([...event.dataTransfer.files], copy.photos) }),
+      onDrop: mine((event) => {
+        reset()
+        const capture = captureDrop(event.dataTransfer)
+        if (capture.dirEntries.length === 0 && capture.fileEntries.length === 0) {
+          addFiles(capture.directFiles, copy.photos)
+          return
+        }
+        void collectDrop(capture).then(({ directFiles, folders }) => {
+          if (!alive.current) return
+          if (directFiles.length > 0) addFiles(directFiles, copy.photos)
+          if (folders.length > 0) addFolders(folders, copy.folderPhotos, (names) => names.join(copy.folderSeparator))
+        }).catch(() => undefined)
+      }),
     },
   }
 }

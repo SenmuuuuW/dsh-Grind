@@ -13,7 +13,7 @@ import type { FoundExam } from './exam.js'
 export type BookKind = 'pdf' | 'word' | 'slides' | 'photos'
 export const BOOK_ID = /^b[0-9a-f]{10}$/
 /** 一门课最多带几份，课本和卷子加起来算。 */
-export const MAX_BOOKS = 8
+export const MAX_BOOKS = 100
 // 页码仍校验为安全整数。文件大小由宿主配置决定。
 export const MAX_PAGES = Number.MAX_SAFE_INTEGER
 

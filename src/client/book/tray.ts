@@ -13,6 +13,8 @@ import type { DraftBook as Draft } from '../../model/book/textbook.js'
 import type { FoundArticle } from '../../model/book/article.js'
 import type { Book, PaperRole, ReadBy, Reading, ReadWays, Span } from '../../model/book/types.js'
 import { ApiError, post, request } from '../request.js'
+import { mergeFolderPlans, planFolder } from './folder.js'
+import type { CollectedFolder, FolderItem } from './folder.js'
 import { asJpeg } from './photo.js'
 import { refreshSheets } from './sheets.js'
 
@@ -33,8 +35,14 @@ export interface Paper {
   readonly byPage?: boolean | undefined
   readonly range: Readonly<Span>
 }
+export interface PendingFolder {
+  readonly key: number
+  readonly name: string
+  readonly items: readonly FolderItem[]
+  readonly skipped: number
+}
 export type KeptBook = Book & { readonly used: boolean }
-interface Tray { readonly papers: readonly Paper[]; /** 以前放过的。null 是还没读到。 */ readonly kept: readonly KeptBook[] | null; /** 能请谁照着图认字。null 是还没问到。 */ readonly ways: ReadWays | null }
+interface Tray { readonly papers: readonly Paper[]; readonly folder: PendingFolder | null; /** 以前放过的。null 是还没读到。 */ readonly kept: readonly KeptBook[] | null; /** 能请谁照着图认字。null 是还没问到。 */ readonly ways: ReadWays | null }
 interface Found { readonly book: Book; readonly now?: Reading | undefined }
 
 const PATIENCE = 30 * 60_000
@@ -45,7 +53,7 @@ const THIN = 30
 /** 选了这么多页，一门课讲不细，提醒一句。 */
 export const MUCH = 120
 
-let tray: Tray = { papers: [], kept: null, ways: null }
+let tray: Tray = { papers: [], folder: null, kept: null, ways: null }
 let last = 0
 const listeners = new Set<() => void>()
 const put = (next: Partial<Tray>): void => { tray = { ...tray, ...next }; for (const listener of [...listeners]) listener() }
@@ -212,6 +220,41 @@ const sendPhotos = (photos: readonly File[], name: string) => async (): Promise<
   if ((await loadWays()).mac) list.push(...photos); else for (const photo of photos) list.push(await asJpeg(photo))
   return send(`/photos?name=${encodeURIComponent(name)}&sizes=${list.map(({ size }) => size).join()}`, new Blob(list))
 }
+export const slotsLeft = (state: Pick<Tray, 'papers'> = tray): number => Math.max(0, MAX_BOOKS - state.papers.filter(({ trouble }) => trouble === undefined).length)
+function addFolderItem(item: FolderItem): void {
+  if (item.kind === 'file') void read(item.name, () => send(`/add?name=${encodeURIComponent(item.name)}`, item.file))
+  else void read(item.name, sendPhotos(item.photos, item.name), item.photos)
+}
+/** 放进一个或多个文件夹：空文件夹给一张提示卡；超过剩余名额时先让学习者挑。 */
+export function addFolders(folders: readonly CollectedFolder[], photoName: (name: string, count: number) => string, joinNames: (names: readonly string[]) => string): void {
+  const plans = folders.map((folder) => planFolder(folder, photoName))
+  const empty = plans.filter(({ items }) => items.length === 0)
+  if (empty.length > 0) {
+    put({ papers: [...tray.papers, ...empty.map((plan): Paper => ({ key: (last += 1), name: plan.name, trouble: 'empty-folder', role: 'book', chosen: [], range: [1, 1] }))] })
+  }
+  const usable = plans.filter(({ items }) => items.length > 0)
+  if (usable.length === 0) return
+  const merged = mergeFolderPlans(usable, joinNames)
+  const left = slotsLeft()
+  if (left === 0) {
+    put({ papers: [...tray.papers, { key: (last += 1), name: merged.name, trouble: 'full', role: 'book', chosen: [], range: [1, 1] }] })
+    return
+  }
+  if (merged.items.length <= left) {
+    for (const item of merged.items) addFolderItem(item)
+    return
+  }
+  put({ folder: { key: (last += 1), name: merged.name, items: merged.items, skipped: merged.skipped } })
+}
+export function confirmFolder(ids: readonly string[]): void {
+  const pending = tray.folder
+  if (!pending) return
+  const chosen = new Set(ids)
+  const picked = pending.items.filter(({ id }) => chosen.has(id)).slice(0, slotsLeft())
+  put({ folder: null })
+  for (const item of picked) addFolderItem(item)
+}
+export const dismissFolder = (): void => { put({ folder: null }) }
 /** 一起放进来的几张照片算一份：一张卷子常常要拍好几张。`photoName`：几张照片的一份叫什么。 */
 export function addFiles(files: readonly File[], photoName: (count: number) => string): void {
   for (const file of files) if (!isPhoto(file)) void read(file.name, () => send(`/add?name=${encodeURIComponent(file.name)}`, file))
@@ -295,9 +338,9 @@ export function broughtNow(): { readonly books: { id: string; picks: Span[]; art
 /** 开课了，桌上收干净。这几份从现在起有课在用，不等下次去问宿主，免得回主页时删除按钮亮一下。 */
 export function clearTray(): void {
   const gone = new Set(tray.papers.flatMap(({ book }) => book?.id ?? []))
-  put({ papers: [], kept: tray.kept?.map((one) => (gone.has(one.id) ? { ...one, used: true } : one)) ?? null })
+  put({ papers: [], folder: null, kept: tray.kept?.map((one) => (gone.has(one.id) ? { ...one, used: true } : one)) ?? null })
 }
-export function resetTrayForTests(): void { tray = { papers: [], kept: null, ways: null }; queue = Promise.resolve() }
+export function resetTrayForTests(): void { tray = { papers: [], folder: null, kept: null, ways: null }; queue = Promise.resolve() }
 
 /** 补书时借用主页的目录和扫描。按课程分桌，本机只暂存书架编号和勾选，不存书页。 */
 let desk: string | undefined
@@ -309,9 +352,10 @@ export function closeDraft(session: string): void {
 }
 export function borrowTray(session: string, savedRows: readonly Draft[] = []): () => void {
   const home = tray.papers
+  const homeFolder = tray.folder
   const key = draftKey(session)
   desk = session
-  put({ papers: [] })
+  put({ papers: [], folder: null })
   let drafts = savedRows
   // 浏览器里仅暂存还没落盘的勾选。宿主重启换端口也能从课程中恢复。
   try {
@@ -345,6 +389,6 @@ export function borrowTray(session: string, savedRows: readonly Draft[] = []): (
     listeners.delete(save)
     for (const paper of tray.papers) dropPaper(paper.key)
     desk = undefined
-    put({ papers: home })
+    put({ papers: home, folder: homeFolder })
   }
 }

@@ -1,4 +1,5 @@
 /** 放教材和资料时用到的字，中英各一份。 */
+import { MAX_BOOKS } from '../../model/book/types.js'
 import type { PaperRole, ReadTrouble } from '../../model/book/types.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { useLocale } from '../text.js'
@@ -14,7 +15,17 @@ const zh = {
     byPage: '改用页码选', byChapter: '改用目录选', sheet: '文件中第几页', range: '要学哪几页？',
     pause: '暂停', go: '继续读整本', pick: (n: number) => `读选中的 ${n} 页`,
   },
-  put: '放教材、往年卷子或论文', putPaper: '把论文放进来', putBook: '选教材文件', putHint: 'PDF、Word、PPT、拍的照片，也可以直接拖进来', drop: '松手，放进来', dropHint: '课本、老师的 PPT、往年卷子、论文都行，拍的照片也行，可以一次放几份',
+  put: '放教材、往年卷子或论文', putPaper: '把论文放进来', putBook: '选教材文件', putFolder: '放文件夹', putBookFolder: '选教材文件夹', putHint: 'PDF、Word、PPT、拍的照片或文件夹，也可以直接拖进来', drop: '松手，放进来', dropHint: '课本、老师的 PPT、往年卷子、论文、拍的照片或整个文件夹都行',
+  folderFallback: '文件夹', folderPhotos: (name: string, count: number) => `${name}（${count} 张）`, folderSeparator: '、',
+  folder: {
+    found: (total: number, left: number) => `找到 ${total} 份资料，这门课还能放 ${left} 份。`,
+    pick: (picked: number, left: number) => `已选 ${picked} 份，最多 ${left} 份`,
+    first: (count: number) => `先选前 ${count} 份`,
+    add: (count: number) => `放进选中的 ${count} 份`,
+    full: `这门课已经放满 ${MAX_BOOKS} 份，先拿掉几份再放。`,
+    cancel: '取消',
+    skipped: (count: number) => `已忽略 ${count} 个不支持的文件。`,
+  },
   before: '以前放过的', use: (name: string) => `用「${name}」`, forget: (name: string) => `从这台电脑上删掉存着的「${name}」`, forgetHint: '只删这里存着的一份，你自己的原文件不动', inUse: '有课在用它，先留着',
   reading: '正在读，认一认目录…', remove: '不带这一份',
   photos: (count: number) => `照片（${count} 张）`, developing: '正在把照片摆正…', more: '再加几张照片',
@@ -58,7 +69,7 @@ const zh = {
     type: '只认得 PDF、Word、PPT 和照片。', 'too-big': '文件超过了 DSH 的上传限制。', 'office-size': 'DSH 转换 Word 和 PPT 时每份最多 50 MB。先另存成 PDF 再放进来。', incomplete: '文件没传完，再放一次试试。', heic: '这几张是 iPhone 的 HEIC 照片，这里打不开。先存成 JPG 再放进来。',
     'bad-photo': '有一张照片打不开，换一张再放。', faint: '没认出字来，可能太糊、太暗，或者拍歪得太厉害。拍清楚一点再放一次。',
     locked: '这一份加了密码。先去掉密码，再放进来。', broken: '打不开，文件可能坏了。', heavy: '没能读完。可以另存想学的几页再放进来。', unread: '没读成，这回是 DSH-Grind 的毛病，不是你的文件坏了。把这里截个图发给我们。', 'too-long': '没能读出总页数。',
-    'no-office': '这个 DSH 还不会读 Word 和 PPT。先存成 PDF 再放进来。', 'not-converted': '没读成。先存成 PDF 再放进来试试。', 'no-room': '这台电脑的硬盘空间不够，存不下这份文件。腾点地方再放一次。', full: '一门课最多带 8 份。', failed: '没读成，再放一次试试。',
+    'no-office': '这个 DSH 还不会读 Word 和 PPT。先存成 PDF 再放进来。', 'not-converted': '没读成。先存成 PDF 再放进来试试。', 'no-room': '这台电脑的硬盘空间不够，存不下这份文件。腾点地方再放一次。', 'empty-folder': '这个文件夹里没有找到 PDF、Word、PPT 或照片。', full: `一门课最多带 ${MAX_BOOKS} 份。`, failed: '没读成，再放一次试试。',
   } as Readonly<Record<string, string>>,
   fromBook: '照着', openPage: '看整页', closePage: '收起来', turning: '正在翻到这一页…', lostPage: '这一页翻不出来了，资料可能已经从这台电脑上删掉。', sharedPage: '讲的是书上的这一页。书没有跟着课一起存，圈出来的是这几句：', said: '说的是这一页上的这句：', sharedPlain: '讲的是书上的这一页。书没有跟着课一起存。',
 }
@@ -74,7 +85,17 @@ const en: BookCopy = {
     byPage: 'Choose by page number', byChapter: 'Choose by chapter', sheet: 'Pages in the file', range: 'Which pages?',
     pause: 'Pause', go: 'Resume reading all pages', pick: (n) => `Read ${n} selected pages`,
   },
-  put: 'Add a textbook, past papers or a research paper', putPaper: 'Add the paper', putBook: 'Choose a textbook file', putHint: 'PDF, Word, PowerPoint or photos. You can also drop them here', drop: 'Let go to add it', dropHint: 'Textbooks, slides, past exam papers, research papers or photos of them, several at once if you like',
+  put: 'Add a textbook, past papers or a research paper', putPaper: 'Add the paper', putBook: 'Choose a textbook file', putFolder: 'Add a folder', putBookFolder: 'Choose a folder', putHint: 'PDF, Word, PowerPoint, photos or a folder. You can also drop them here', drop: 'Let go to add it', dropHint: 'Textbooks, slides, past exam papers, research papers, photos or a whole folder',
+  folderFallback: 'Folder', folderPhotos: (name: string, count: number) => `${name} (${count})`, folderSeparator: ', ',
+  folder: {
+    found: (total: number, left: number) => `Found ${total} items; this course has room for ${left}.`,
+    pick: (picked: number, left: number) => `${picked} selected (up to ${left})`,
+    first: (count: number) => `Select first ${count}`,
+    add: (count: number) => `Add ${count} selected`,
+    full: `This course already has ${MAX_BOOKS} files. Remove some before adding more.`,
+    cancel: 'Cancel',
+    skipped: (count: number) => `Skipped ${count} unsupported ${count === 1 ? 'file' : 'files'}.`,
+  },
   before: 'Added earlier', use: (name) => `Use “${name}”`, forget: (name) => `Delete the stored copy of “${name}” from this computer`, forgetHint: 'Only the copy kept here. Your own file stays', inUse: 'A course still uses it, so it stays',
   reading: 'Reading it and finding the contents…', remove: 'Leave this one out',
   photos: (count) => `Photos (${count})`, developing: 'Straightening the photos…', more: 'Add more photos',
@@ -118,7 +139,7 @@ const en: BookCopy = {
     type: 'Only PDF, Word, PowerPoint and photos work.', 'too-big': 'This exceeds the DSH upload limit.', 'office-size': 'DSH can convert Word and PowerPoint files up to 50 MB. Save it as a PDF first.', incomplete: 'The upload was interrupted. Please try again.', heic: 'These are HEIC photos from an iPhone, which cannot be opened here. Save them as JPG first.',
     'bad-photo': 'One of the photos would not open. Try another one.', faint: 'No words could be read. The picture may be too blurry, dark or tilted. Take a clearer one and add it again.',
     locked: 'This file has a password. Remove it first, then add the file again.', broken: 'It would not open. The file may be damaged.', heavy: 'Reading stopped. You can save a few pages separately and add them.', unread: 'That did not work. The fault is in DSH-Grind, not in your file. Please send us a screenshot of this.', 'too-long': 'Could not determine the page count.',
-    'no-office': 'This version of DSH cannot read Word or PowerPoint yet. Save it as a PDF first.', 'not-converted': 'That did not work. Save it as a PDF and try again.', 'no-room': 'The disk on this computer is full. Free up some space and add it again.', full: 'A course can use 8 files at most.', failed: 'That did not work. Please add it again.',
+    'no-office': 'This version of DSH cannot read Word or PowerPoint yet. Save it as a PDF first.', 'not-converted': 'That did not work. Save it as a PDF and try again.', 'no-room': 'The disk on this computer is full. Free up some space and add it again.', 'empty-folder': 'No PDF, Word, PowerPoint or photo files were found in this folder.', full: `A course can use ${MAX_BOOKS} files at most.`, failed: 'That did not work. Please add it again.',
   },
   fromBook: 'From', openPage: 'Whole page', closePage: 'Fold it back', turning: 'Turning to this page…', lostPage: 'This page is gone. The file may have been removed from this computer.', sharedPage: 'This part is about a page of a book. The book was not saved with the lesson. The marked words:', said: 'This is about these words on the page:', sharedPlain: 'This part is about a page of a book. The book was not saved with the lesson.',
 }

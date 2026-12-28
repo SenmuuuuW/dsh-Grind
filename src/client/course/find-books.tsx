@@ -101,7 +101,7 @@ function Desk({ course, selection }: { course: Course; selection: SelectionState
     </div>}
     {step === 'find' && <Search selection={selection} zh={zh} />}
     <div className="dt2-grill-card dt2-book-drop">
-      <b>{step === 'find' && cards.length ? (zh ? '下载好以后，把文件拖到这里' : 'After downloading, drop the file here') : (zh ? '把教材拖到这里' : 'Drop your book here')}</b>
+      <b>{step === 'find' && cards.length ? (zh ? '下载好以后，把文件或文件夹拖到这里' : 'After downloading, drop files or a folder here') : (zh ? '把教材文件或文件夹拖到这里' : 'Drop your book or folder here')}</b>
       <p className="dt2-muted">{zh ? '文件留在本机。导师读到哪几页，才把那几页的文字发给模型。' : 'Files stay on this device. Text goes to the model as the tutor reads the selected pages.'}</p>
       <PaperPicker textbook />
       {ready === 'pick' && <p className="dt2-muted">{zh ? '勾选想学的章节。' : 'Choose the chapters to study.'}</p>}
