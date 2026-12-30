@@ -248,6 +248,7 @@ const sendPhotos = (photos: readonly File[], name: string) => async (): Promise<
   if ((await loadWays()).mac) list.push(...photos); else for (const photo of photos) list.push(await asJpeg(photo))
   return send(`/photos?name=${encodeURIComponent(name)}&sizes=${list.map(({ size }) => size).join()}`, new Blob(list))
 }
+export const putPhotos = async (photos: readonly File[], name: string): Promise<Book> => (await sendPhotos(photos, name)()).book
 /** 一起放进来的几张照片算一份：一张卷子常常要拍好几张。`photoName`：几张照片的一份叫什么。 */
 export function addFiles(files: readonly File[], photoName: (count: number) => string): void {
   put({ folder: undefined })
