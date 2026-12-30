@@ -14,6 +14,7 @@ import type {
 } from './advanced-schema.js'
 import { effectiveChapterOrder } from './advanced-chapters.js'
 import { scheduleBudget } from './advanced-schedule.js'
+import type { MaterialReadingState } from './advanced-reading.js'
 
 /* ------------------------------------------------------------- 存储结构 */
 
@@ -27,6 +28,11 @@ export interface AdvancedMaterial {
   readonly text: string
   readonly chars: number
   readonly addedAt: string
+  /** 原书库里的同一份资料；旧版增强面板保存的文字资料没有这一项。 */
+  readonly bookId?: string | undefined
+  readonly bookKind?: string | undefined
+  /** 原书超过单份文字上限时，保存的正文是截断后的快照。 */
+  readonly textTruncated?: boolean | undefined
 }
 
 export interface AdvancedGap extends BlueprintGap {
@@ -88,6 +94,10 @@ export interface AdvancedDesign {
   updatedAt: string
   stage: AdvancedStage
   materials: AdvancedMaterial[]
+  /** 超过 10 份时由学习者选择全部参与，还是只让前 10 份参与；未选择时不能生成。 */
+  materialSelection?: 'all' | 'first10' | undefined
+  /** 资料总量较大时的全量分块阅读记录，可断点重试；小资料直接全文送进体检/蓝图，不写这一项。 */
+  materialReading?: MaterialReadingState | undefined
   audit?: AuditResult | undefined
   auditAt?: string | undefined
   gaps: AdvancedGap[]
@@ -110,7 +120,15 @@ export interface AdvancedDesign {
   /** 绑定时的矛盾摘要（给提示词与界面记录）。 */
   linkConflicts?: string[] | undefined
   /** 由确认蓝图生成的正式课程（原课程引擎里的会话与课节→知识点映射），实际学习与进度都来自它。 */
-  enhancedCourse?: { readonly sessionId: string; readonly lessonToNode: Readonly<Record<string, string>>; readonly createdAt: string } | undefined
+  enhancedCourse?: {
+    readonly sessionId: string
+    readonly lessonToNode: Readonly<Record<string, string>>
+    readonly createdAt: string
+    /** 已真正挂进正式课程的书库 ID（不含被警告跳过的资料）。 */
+    readonly attachedBooks?: readonly string[] | undefined
+    /** 哪些资料按规则/权限/可读性没有挂进课堂；必须显示给学习者，不能假装已挂。 */
+    readonly warnings?: readonly string[] | undefined
+  } | undefined
   /** 章节（顶层模块）的自定义顺序：整章移动，只改变章节先后，不改章节内的知识点、权重与时间占比。 */
   chapterOrder?: string[] | undefined
 }
@@ -129,11 +147,6 @@ export interface AdvancedSummary {
 export const summaryOf = (design: AdvancedDesign): AdvancedSummary => ({
   id: design.id, topic: design.topic, kind: design.kind, stage: design.stage, updatedAt: design.updatedAt, hasBlueprint: design.blueprint !== undefined,
 })
-
-/** 资料/联网结果送进模型的字符预算。 */
-export const ADVANCED_MATERIAL_MAX_CHARS = 300_000
-export const ADVANCED_PROMPT_PER_MATERIAL = 12_000
-export const ADVANCED_MAX_MATERIALS = 10
 
 /* ------------------------------------------------------------- 路线排序 */
 

@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
+import { materialChoiceRequired, materialReadingProgress } from '../../model/advanced-reading.js'
 import type { CourseKind } from '../../model/course/types.js'
 import { editDraft, openTopic } from '../study/state.js'
 import { BlueprintSection } from './blueprint-panel.js'
@@ -53,7 +54,7 @@ export function AdvancedPanel({ seedTopic, seedKind }: { readonly seedTopic: str
         <div className="dt2-adv-row">
           {design.materials.length === 0
             ? <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={adv.busy !== null} onClick={adv.startDirectResearch}>生成联网补查计划…</button>
-            : <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={adv.busy !== null} onClick={() => adv.setConfirmAction('audit')}>开始资料体检…</button>}
+            : <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={adv.busy !== null || materialChoiceRequired(design)} onClick={() => adv.setConfirmAction('audit')}>开始资料体检…</button>}
           <button type="button" className="dt2-adv-btn dt2-adv-btn-small" onClick={() => setExpanded('materials')}>打开资料区（上传 / 查看）</button>
         </div>
       </section>
@@ -146,8 +147,13 @@ export function AdvancedPanel({ seedTopic, seedKind }: { readonly seedTopic: str
           <style>{ADVANCED_STYLES}</style>
           <div className="dt2-adv-body">
             {busyLabel !== null && <BusyTimer key={adv.busy ?? 'busy'} label={busyLabel} canCancel={adv.canCancel} onCancel={adv.cancelRunning} />}
+            {design?.materialReading && (adv.busy === 'audit' || adv.busy === 'blueprint') && (() => {
+              const progress = materialReadingProgress(design.materialReading)
+              return <div className="dt2-adv-note" role="status">全量阅读：已读 {progress.doneChunks}/{progress.chunks} 块，失败 {progress.failedChunks} 块；资料汇总 {progress.doneSummaries}/{progress.summaries} 份。</div>
+            })()}
             {error !== null && <div className="dt2-adv-err" role="alert">{error}</div>}
             {notice !== null && <div className="dt2-adv-note" role="status">{notice}</div>}
+            {(design?.enhancedCourse?.warnings ?? []).map((warning) => <div key={warning} className="dt2-adv-warn" role="status">{warning}</div>)}
             <DesignBar adv={adv} />
             <CreateForm adv={adv} />
             {design !== null && (

@@ -55,7 +55,7 @@ const CLIENT_MODEL_FILES = ['lecture/bits', 'lecture/seen', 'rules', 'book/types
 
 CLIENT_MODEL_FILES.push('circuit/plan', 'circuit/solve', 'circuit/lesson', 'circuit/steps')
 CLIENT_MODEL_FILES.push('lecture/order', 'lecture/pending', 'options', 'sums/read', 'sums/check', 'lecture/ask', 'lecture/worked', 'course/level', 'course/slips', 'course/shared', 'lecture/jots-limits', 'course/gauge', 'course/sprint', 'lecture/solid', 'tts-types', 'voice-packs')
-CLIENT_MODEL_FILES.push('advanced-chapters')
+CLIENT_MODEL_FILES.push('advanced-chapters', 'advanced-reading')
 
 function listSourceFiles(dir: string): string[] {
   const out: string[] = []

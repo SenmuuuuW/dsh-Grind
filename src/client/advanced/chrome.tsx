@@ -1,6 +1,7 @@
 /** 增强面板顶部：设计切换/删除、新建表单、每次花钱或排课之前的确认卡。 */
 import type { ReactNode } from 'react'
 
+import { materialChoiceRequired, materialReadingPlan, materialReadingProgress } from '../../model/advanced-reading.js'
 import { COURSE_KINDS } from '../../model/course/types.js'
 import { KIND_LABEL, STAGE_LABEL } from './labels.js'
 import type { AdvancedController } from './use-advanced.js'
@@ -61,7 +62,29 @@ export function CreateForm({ adv }: { readonly adv: AdvancedController }): React
 }
 
 export function ConfirmCards({ adv }: { readonly adv: AdvancedController }): ReactNode {
-  const { confirmAction, setConfirmAction, busy, bp, runAudit, generateBlueprint, confirmRoute, pendingOcrBook, setPendingOcrBook, confirmOcr, pendingLink, confirmLink } = adv
+  const { confirmAction, setConfirmAction, busy, bp, design, runAudit, generateBlueprint, confirmRoute, pendingOcrBook, setPendingOcrBook, confirmOcr, pendingLink, confirmLink, setMaterialScope } = adv
+  const plan = design ? materialReadingPlan(design) : null
+  const progress = materialReadingProgress(design?.materialReading)
+  const remainingReads = plan && plan.mode === 'chunked' ? Math.max(0, plan.prepCalls - progress.doneChunks - progress.doneSummaries) : 0
+  if (design && materialChoiceRequired(design)) {
+    const first = materialReadingPlan({ materials: design.materials.slice(0, 10), materialSelection: 'first10' })
+    return (
+      <section className="dt2-adv-section dt2-adv-confirm" role="dialog" aria-label="资料超过十份，选择参与范围">
+        <h3>资料超过 10 份，要全部读完吗？</h3>
+        <p>当前 <b>{design.materials.length} 份</b>，约 {design.materials.reduce((sum, material) => sum + material.chars, 0)} 字符。10 份以内会直接全部读取；现在需要你决定这次让哪些资料参与。</p>
+        <ul className="dt2-adv-list">
+          <li><b>全部读完</b>：{plan?.mode === 'direct' ? '总量不大，会把全部保存的正文放进本次生成，不截断单份正文。' : `先分块阅读全部资料：预计 ${plan?.chunkCalls ?? 0} 块，另做 ${plan?.summaryCalls ?? 0} 次资料汇总，然后才做体检/蓝图；耗时会比只读前 10 份更久、额度也更多。`}</li>
+          <li><b>只用前 10 份</b>：其余 {design.materials.length - 10} 份继续保存，但本次不参与体检、蓝图，也不会自动挂到正式课程。</li>
+          <li>如果只是想减少资料，先在下方资料区移除；移除不会删除书库里的原书。</li>
+        </ul>
+        <div className="dt2-adv-row">
+          <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={busy !== null} onClick={() => setMaterialScope('all')}>全部读完</button>
+          <button type="button" className="dt2-adv-btn" disabled={busy !== null} onClick={() => setMaterialScope('first10')}>只用前 10 份</button>
+          <span className="dt2-adv-muted">前 10 份方案预计分 {(first.mode === 'chunked' ? first.prepCalls : 0)} 次阅读调用；生成前仍会确认。</span>
+        </div>
+      </section>
+    )
+  }
   if (pendingLink) {
     return (
       <section className="dt2-adv-section dt2-adv-confirm" role="dialog" aria-label="确认绑定冲突">
@@ -104,9 +127,9 @@ export function ConfirmCards({ adv }: { readonly adv: AdvancedController }): Rea
       <section className="dt2-adv-section dt2-adv-confirm" role="dialog" aria-label="确认资料体检的额外调用">
         <h3>这一步会额外调用模型（请确认）</h3>
         <ul className="dt2-adv-list">
-          <li>预计额外模型调用：1 次（资料体检；输出不合格时最多自动修复 1 次，合计不超过 2 次）。</li>
-          <li>预计等待：约 20–90 秒，取决于资料多少与模型速度。</li>
-          <li>会读取并发送：你上传的资料文本；单份最多读取前约 12000 字符，总量约 48000 字符，超出部分会被截断并在体检说明里标注。</li>
+          <li>预计额外模型调用：资料体检最多 2 次（首次 + 不合格时最多修复 1 次）{plan?.mode === 'chunked' ? (remainingReads > 0 ? `；另外还需把资料逐块读完，当前预计剩余 ${remainingReads} 次阅读/汇总调用` : '；资料已全部读完，会直接使用已保存的阅读笔记') : '；资料总量不超过 4.8 万字符，会全文一次交给模型，不截断正文'}。</li>
+          <li>预计等待：资料需要分块时会更久；每块和最终生成都需要模型响应，资料多时可能几十分钟。中途可以取消，已成功的块会保留，重试不重复读。</li>
+          <li>会读取并发送：参与本次生成的全部资料；分块时每块正文和笔记都只用于本次设计，不会联网搜索。</li>
           <li>费用：以你当前 DSH 模型额度为准；不会联网搜索。</li>
         </ul>
         <div className="dt2-adv-row">
@@ -121,9 +144,9 @@ export function ConfirmCards({ adv }: { readonly adv: AdvancedController }): Rea
       <section className="dt2-adv-section dt2-adv-confirm" role="dialog" aria-label="确认生成知识蓝图的额外调用">
         <h3>{bp ? '重新生成知识蓝图会额外调用模型（请确认）' : '生成知识蓝图会额外调用模型（请确认）'}</h3>
         <ul className="dt2-adv-list">
-          <li>预计额外模型调用：1 次（生成知识蓝图；校验不合格时最多自动修复 1 次，合计不超过 2 次）。</li>
-          <li>预计等待：约 30–150 秒；首次资料很多时可能更久。</li>
-          <li>会发送：资料文本（同样有总量预算，超出会截断）+ 体检摘要 + 学习目标 + 你已批准并找到的联网结果摘要。</li>
+          <li>预计额外模型调用：蓝图最多 2 次（首次 + 校验不合格时最多修复 1 次）{plan?.mode === 'chunked' ? (remainingReads > 0 ? `；资料还没读完/汇总完，另需约 ${remainingReads} 次阅读/汇总调用（已成功的块不会重读）` : '；资料已全部读完，会复用已保存的阅读笔记，不重复读取') : '；会使用全部保存的正文，不按单份截断'}。</li>
+          <li>预计等待：分块阅读尚未完成时会更久，资料多时可能几十分钟；每块失败会保存进度并可重试。</li>
+          <li>会发送：参与本次生成的全部资料（或逐块读完后的资料笔记）+ 体检摘要 + 学习目标 + 你已批准并找到的联网结果摘要。</li>
           <li>费用：以你当前 DSH 模型额度为准；不会联网搜索。</li>
           <li>{bp ? '你手动改过的权重、时间占比、先修关系与备注会被保留；如果与重新生成发生冲突，会停止保存并提示你，不会静默覆盖。' : '蓝图生成后会停下来等你查看、修改并确认；未确认前不会生成课程路线。'}</li>
         </ul>

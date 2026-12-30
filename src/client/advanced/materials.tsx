@@ -1,6 +1,7 @@
 /** 资料上传、资料体检报告与联网补查计划/结果（从主面板拆出的呈现组件）。 */
 import type { ReactNode } from 'react'
 
+import { activeMaterials, materialChoiceRequired, materialReadingPlan, materialReadingProgress, materialSelectionOf } from '../../model/advanced-reading.js'
 import type { AdvancedMaterial, MaterialRole } from '../../model/advanced.js'
 import { GUIDE, KIND_LABEL, MATERIAL_ROLE_LABEL, RESOLUTION_LABEL } from './labels.js'
 import type { AdvancedController } from './use-advanced.js'
@@ -8,16 +9,39 @@ import type { AdvancedController } from './use-advanced.js'
 const BOOK_KIND_TEXT: Readonly<Record<string, string>> = { pdf: 'PDF', word: 'Word', slides: 'PPT', photos: '照片/扫描件', web: '网页', text: '纯文本' }
 
 export function MaterialsSection({ adv }: { readonly adv: AdvancedController }): ReactNode {
-  const { design, busy, role, setRole, pasted, setPasted, pastedName, setPastedName, fileInput, onPickFiles, addPasted, auditByMaterial, removeMaterial, books, setPendingOcrBook } = adv
+  const { design, busy, role, setRole, pasted, setPasted, pastedName, setPastedName, fileInput, onPickFiles, addPasted, auditByMaterial, removeMaterial, books, setPendingOcrBook, setMaterialScope } = adv
   if (!design) return null
+  const activeIds = new Set(activeMaterials(design).map((material) => material.id))
+  const choiceRequired = materialChoiceRequired(design)
+  const plan = materialReadingPlan(design)
+  const progress = materialReadingProgress(design.materialReading)
+  const selection = materialSelectionOf(design)
   return (
     <section className="dt2-adv-section" data-adv-section="materials">
       <h3>1 · 资料与上传建议</h3>
       <div className="dt2-adv-note">
         <b>{KIND_LABEL[design.kind]}</b>：{GUIDE[design.kind]}
         <div style={{ marginTop: 5 }}>推荐组合：<b>主教材 1 本 + 考纲/培养方案（有就放）+ 近年真题/试卷（有就放）</b>；讲义、笔记、习题、论文可选。资料不全也能开始，AI 会先体检并主动告诉你缺什么；一门课尽量不要混多个科目，同一本书不要传多个版本。</div>
-        <div className="dt2-adv-muted" style={{ marginTop: 5 }}>支持 TXT / Markdown / CSV / JSON / TeX / HTML 直接读取，也可直接粘贴文本；PDF、Word、PPT、照片/扫描件复用原书库解析与识别。扫描件或照片没有可提取文字时，会先请你确认再用模型识别未读页（额外模型额度）；识别完成后自动导入。</div>
+        <div className="dt2-adv-muted" style={{ marginTop: 5 }}>文件、照片和粘贴文本都会先保存进原书库；本设计另存提取后的正文，用于体检和生成蓝图。PDF、Word、PPT、照片/扫描件复用原书库解析；扫描页识别前会请你确认（额外模型额度）。一个设计最多 24 份；超过 10 份时先由你选择“全部读完”或“只用前 10 份”。</div>
       </div>
+      <div className="dt2-adv-note">
+        <b>读取方式：</b>
+        {plan.mode === 'direct'
+          ? `当前资料约 ${plan.totalChars} 字符，不超过 4.8 万字符，会全文放进模型，不再按单份 1.2 万字符截断。`
+          : `当前资料约 ${plan.totalChars} 字符，需分 ${plan.chunkCalls} 块全部读完，另做 ${plan.summaryCalls} 次资料汇总，再用笔记生成体检/蓝图。`}
+        {design.materialReading && plan.mode === 'chunked' && (
+          <span> 已读 {progress.doneChunks}/{progress.chunks} 块，失败 {progress.failedChunks} 块；资料汇总 {progress.doneSummaries}/{progress.summaries} 份{progress.complete ? '，已全部读完。' : '，还没全部读完，失败块不会算作已读。'}</span>
+        )}
+      </div>
+      {design.materials.length > 10 && !choiceRequired && (
+        <div className="dt2-adv-note">
+          当前参与本次生成的资料：<b>{activeIds.size} / {design.materials.length} 份</b>（{selection === 'all' ? '全部读完' : '只用前 10 份'}）。
+          <button type="button" className="dt2-adv-btn dt2-adv-btn-small" disabled={busy !== null} onClick={() => setMaterialScope(selection === 'all' ? 'first10' : 'all')}>
+            {selection === 'all' ? '改为只用前 10 份' : '改为全部读完'}
+          </button>
+        </div>
+      )}
+      {choiceRequired && <p className="dt2-adv-warn">资料超过 10 份，请先在上方选择“全部读完”或“只用前 10 份”。未选择前不会生成体检、蓝图或正式课程。</p>}
       <div className="dt2-adv-row">
         <input
           ref={fileInput} type="file" multiple hidden
@@ -69,8 +93,13 @@ export function MaterialsSection({ adv }: { readonly adv: AdvancedController }):
                 <div>
                   <b>{material.name}</b>
                   <small>
-                    {material.chars} 字符 · {material.role !== 'auto' ? MATERIAL_ROLE_LABEL[material.role] : judged ? `体检角色：${MATERIAL_ROLE_LABEL[judged.role]}` : '角色待体检识别'}
-                    {material.chars > 12_000 ? ' · 送检时可能截断，详见体检说明' : ''}
+                    {material.chars} 字符 · {material.bookId ? '已存入书库' : '旧版仅规划资料'} · {material.role !== 'auto' ? MATERIAL_ROLE_LABEL[material.role] : judged ? `体检角色：${MATERIAL_ROLE_LABEL[judged.role]}` : '角色待体检识别'}
+                    {material.textTruncated ? ' · 原书超过单份上限，保存正文已截断' : ''}
+                    {design.materials.length > 10 ? (activeIds.has(material.id) ? ' · 本次参与' : ' · 本次不参与') : ''}
+                    {(() => {
+                      const book = material.bookId ? books.find((one) => one.id === material.bookId) : undefined
+                      return book && book.scanTodo.length > 0 ? ` · 还有 ${book.scanTodo.length} 页未识别，完成前不会自动挂入课堂` : ''
+                    })()}
                     {judged ? ` · ${judged.readable ? '可读' : '不可读'}` : ''}
                   </small>
                 </div>
@@ -88,7 +117,7 @@ export function MaterialsSection({ adv }: { readonly adv: AdvancedController }):
       )}
       {design.materials.length > 0 && design.audit === undefined && (
         <div className="dt2-adv-row">
-          <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={busy !== null} onClick={() => adv.setConfirmAction('audit')}>开始资料体检…</button>
+          <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={busy !== null || choiceRequired} onClick={() => adv.setConfirmAction('audit')}>开始资料体检…</button>
           <span className="dt2-adv-muted">点击后会先确认额外调用、耗时和发送内容；取消则不调用模型、不联网、不花钱。</span>
         </div>
       )}

@@ -325,7 +325,7 @@ export type AuditGap = z.infer<typeof AuditGapSchema>
 
 export const AuditResultSchema = z.object({
   summary: z.string().trim().min(1).max(4000),
-  materials: z.array(AuditMaterialSchema).min(1).max(20),
+  materials: z.array(AuditMaterialSchema).min(1).max(24),
   gaps: z.array(AuditGapSchema).max(8),
   missingEssentials: z.array(z.string().trim().min(1).max(200)).max(12).optional(),
 })

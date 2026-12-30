@@ -47,6 +47,7 @@ export const MaterialBody = Session.extend({
   role: z.union([MaterialRoleSchema, z.literal('auto')]).optional(),
   text: z.string().min(1).max(ADVANCED_MATERIAL_MAX_CHARS),
 })
+export const MaterialScopeBody = Session.extend({ mode: z.enum(['all', 'first10']) })
 export const MaterialRemoveBody = Session.extend({ materialId: z.string().min(1).max(96) })
 export const FromBookBody = Session.extend({
   bookId: z.string().min(1).max(120),

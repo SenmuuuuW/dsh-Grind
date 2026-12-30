@@ -1,6 +1,7 @@
 /** 把已确认的权重作为只读上下文交给已绑定的原有课程/白板会话；不改旧课程数据结构。 */
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt'
 
+import { activeMaterials } from '../../model/advanced.js'
 import type { AdvancedDesign } from '../../model/advanced.js'
 import type { AdvancedStore } from './store.js'
 
@@ -17,6 +18,15 @@ export function weightsContextOf(design: AdvancedDesign): string {
     : design.linkPolicy === 'existing'
       ? 'The learner confirmed: where the existing course goals/materials/route conflict with this advanced design, keep the existing course authoritative. Use these weights only as suggestions for emphasis where they do not contradict the existing course; mention the conflict briefly.'
       : ''
+  const materialPolicy = design.enhancedCourse !== undefined && (design.enhancedCourse.attachedBooks?.length ?? 0) > 0
+    ? [
+        '[Advanced Course Materials]',
+        'The confirmed advanced blueprint is authoritative for this course: it sets the lesson sequence, the knowledge point of each lesson, the weights and the prerequisites. Course books were attached from that blueprint as reference. A lesson page range may cover the whole source book because the blueprint has no page-level breakdown; it does not mean every page is required.',
+        'For this enhanced course, use the table of contents and `book_read` to inspect the pages directly relevant to the current knowledge point. Do not teach or require the whole book in one lesson, and do not read every page before teaching. If the attached material does not cover the current point, say so plainly and use the blueprint/model knowledge without pretending the book said it. Quizzes should test the current point and, when available, the attached material. Do not ignore the material accuracy rules.',
+        'These rules override conflicting instructions in [THE LEARNER\'S OWN MATERIAL] that treat all chosen pages of a book as the whole course or require reading all pages of every lesson before teaching.',
+        '[/Advanced Course Materials]',
+      ]
+    : []
   return [
     '[Advanced Blueprint Weights]',
     'Learner confirmed this weighted blueprint in the optional advanced design panel and linked it to this session.',
@@ -25,6 +35,7 @@ export function weightsContextOf(design: AdvancedDesign): string {
     lines,
     ...(policy === '' ? [] : [`Conflict resolution chosen by learner: ${policy}`]),
     '[/Advanced Blueprint Weights]',
+    ...materialPolicy,
   ].join('\n')
 }
 

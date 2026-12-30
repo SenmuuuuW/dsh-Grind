@@ -1,4 +1,5 @@
 /** 缺口/资料变化引起的小流程推进（纯函数，不改旧课程数据）。 */
+import { ADVANCED_MATERIAL_CHOICE_THRESHOLD } from '../../model/advanced.js'
 import type { AdvancedDesign } from '../../model/advanced.js'
 
 export const ALL_GAP_OPTIONS = ['add-material', 'approve-web-research', 'continue-with-current'] as const
@@ -7,8 +8,10 @@ export const ALL_GAP_OPTIONS = ['add-material', 'approve-web-research', 'continu
 export function invalidateAfterMaterialChange(design: AdvancedDesign): void {
   delete design.audit
   delete design.auditAt
+  delete design.materialReading
   design.gaps = []
   design.stage = 'materials'
+  if (design.materials.length <= ADVANCED_MATERIAL_CHOICE_THRESHOLD) delete design.materialSelection
   if (design.blueprint && design.blueprint.status !== 'stale') design.blueprint = { ...design.blueprint, status: 'stale' }
   if (design.route) design.routeStale = true
 }

@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { CourseKind } from '../../model/course/types.js'
 import type { AdvancedDesign, AdvancedSummary, AuditMaterial, DesignKind, MaterialRole } from '../../model/advanced.js'
-import { putBook, putPhotos } from '../book/tray.js'
+import { putBook, putPhotos, putTextBook } from '../book/tray.js'
 import { request } from '../request.js'
 import { getDesign, messageOf, postDesign } from './api.js'
 import type { BookImportReply, DesignReply, DesignsReply, LinkCheckReply, LinkConflict, RemoveReply } from './api.js'
-import { ADVANCED_MATERIAL_MAX_CHARS, MAX_MATERIALS, isPictureFile, isTextFile, stageStep } from './labels.js'
+import { MAX_MATERIALS, advancedBusyLabel, isPictureFile, isTextFile, stageStep } from './labels.js'
 import type { ShelfBook, StudyTopicBrief } from './labels.js'
 import type { EditPatch } from './node-editor.js'
 import { useChapterOrder } from './use-chapter-order.js'
@@ -50,6 +50,17 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
       timeAvailable: design?.intake?.timeAvailable ?? '',
     })
   }, [design?.id, design?.intake])
+  useEffect(() => {
+    if (!open || design === null || (busy !== 'audit' && busy !== 'blueprint')) return undefined
+    const id = design.id
+    let alive = true
+    const timer = setInterval(() => {
+      void getDesign<DesignReply>(`/design?id=${encodeURIComponent(id)}`, 20_000).then((reply) => {
+        if (alive) setDesign((current) => (current?.id === id ? reply.design : current))
+      }).catch(() => undefined)
+    }, 2_500)
+    return () => { alive = false; clearInterval(timer) }
+  }, [open, busy, design?.id])
 
   const refreshList = async (): Promise<void> => {
     try {
@@ -135,18 +146,6 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
   const courseTools = useAdvancedCourse(design, open, applyDesign, run)
   const chapterTools = useChapterOrder(design, applyDesign, run, setNotice)
 
-  const addTextMaterial = (name: string, text: string): Promise<boolean> => {
-    if (!design) return Promise.resolve(false)
-    const trimmed = text.trim()
-    if (trimmed === '') { setError('这份资料没有可读文本。'); return Promise.resolve(false) }
-    if (text.length > ADVANCED_MATERIAL_MAX_CHARS) { setError(`「${name}」超过单份上限约 ${ADVANCED_MATERIAL_MAX_CHARS} 字符，请拆成章节分份上传或缩短文本。`); return Promise.resolve(false) }
-    if (design.materials.length >= MAX_MATERIALS) { setError(`一个设计最多 ${MAX_MATERIALS} 份资料。`); return Promise.resolve(false) }
-    setBusy('upload'); setError(null); setNotice(null)
-    return postDesign<DesignReply>('/material', { designId: design.id, name, role, text })
-      .then((reply) => { applyDesign(reply.design); setConfirmAction(null); setEditing(false); setEditSaved(null); return true })
-      .catch((caught) => { setError(messageOf(caught)); return false })
-      .finally(() => { setBusy(null) })
-  }
   const importShelfBook = async (bookId: string, ocr: boolean): Promise<boolean> => {
     if (!design) return false
     setBusy(ocr ? 'ocr' : 'import'); setError(null); setNotice(null)
@@ -155,10 +154,10 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
       applyDesign(reply.design)
       setConfirmAction(null); setPendingOcrBook(null); setEditing(false); setEditSaved(null)
       const info = reply.info
-      const added = reply.design.materials[reply.design.materials.length - 1]
+      const added = reply.design.materials.find((material) => material.bookId === bookId) ?? reply.design.materials[reply.design.materials.length - 1]
       if (info && added) {
         const missing = info.unreadablePages.length > 0 ? `；有 ${info.unreadablePages.length} 页没有文字，可在下方“已有的书库资料”里点“识别未读页并导入”` : ''
-        setNotice(`已导入「${added.name}」：${info.readPages}/${info.pages} 页有可提取文字${missing}${info.truncated ? '；超过单份上限的部分已截断' : ''}。`)
+        setNotice(`已导入「${added.name}」：${info.readPages}/${info.pages} 页有可提取文字${missing}${info.truncated ? '；原书超过单份保存上限，保存的正文已截断' : ''}。`)
       }
       void refreshBooks()
       return true
@@ -174,14 +173,9 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
     void (async () => {
       const images = list.filter(isPictureFile)
       for (const file of list.filter((one) => !isPictureFile(one))) {
-        if (isTextFile(file) && file.size <= 1_800_000) {
-          try { await addTextMaterial(file.name, await file.text()) } catch { setError(`「${file.name}」读取失败，无法确定内容；请重新上传。`) }
-          continue
-        }
-        if (file.size > 200 * 1024 * 1024) { setError(`「${file.name}」超过 200 MB；请拆分或压缩后再上传。`); continue }
         setBusy('import'); setError(null); setNotice(null)
         try {
-          const book = await putBook(file)
+          const book = isTextFile(file) ? await putTextBook(file.name, await file.text()) : await putBook(file)
           await importShelfBook(book.id, false)
         } catch (caught) { setError(messageOf(caught)); setBusy(null); void refreshBooks() }
       }
@@ -201,7 +195,17 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
   const addPasted = (): void => {
     const text = pasted.trim()
     if (text === '') { setError('粘贴框里还没有内容。'); return }
-    void addTextMaterial(pastedName.trim() || '粘贴的资料', text).then((ok) => { if (ok) { setPasted(''); setPastedName('') } })
+    if (!design) return
+    if (design.materials.length >= MAX_MATERIALS) { setError(`一个设计最多上传 ${MAX_MATERIALS} 份资料。`); return }
+    const name = pastedName.trim() || '粘贴的资料'
+    setBusy('upload'); setError(null); setNotice(null)
+    void (async () => {
+      try {
+        const book = await putTextBook(name, text)
+        const ok = await importShelfBook(book.id, false)
+        if (ok) { setPasted(''); setPastedName('') }
+      } catch (caught) { setError(messageOf(caught)) } finally { setBusy(null) }
+    })()
   }
   const removeMaterial = (materialId: string): void => {
     if (!design) return
@@ -211,11 +215,21 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
       setConfirmAction(null); setEditing(false); setEditSaved(null)
     })
   }
+  const setMaterialScope = (mode: 'all' | 'first10'): void => {
+    if (!design) return
+    void run('material-scope', async () => {
+      const reply = await postDesign<DesignReply>('/material-scope', { designId: design.id, mode })
+      applyDesign(reply.design)
+      setNotice(mode === 'first10'
+        ? '已选择只用前 10 份资料；其余资料仍保留，但本次不参与体检、蓝图和正式课程。'
+        : '已选择全部资料参与；会先全量读完已保存的正文，再生成体检和蓝图。')
+    })
+  }
 
   const runAudit = (): void => {
     if (!design) return
     void run('audit', async () => {
-      const reply = await postDesign<DesignReply>('/audit', { designId: design.id }, 360_000)
+      const reply = await postDesign<DesignReply>('/audit', { designId: design.id }, 3_600_000)
       resetTransient()
       applyDesign(reply.design)
       setSelectedId(null)
@@ -262,7 +276,7 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
         if (payload.foundation === '' || payload.goal === '' || payload.timeAvailable === '') throw new Error('请先填写当前基础、学习目标和可用时间（考试要求可留空）。')
         const saved = await postDesign<DesignReply>('/intake', { designId: design.id, intake: payload })
         applyDesign(saved.design)
-        const reply = await postDesign<DesignReply>('/blueprint', { designId: design.id }, 360_000)
+        const reply = await postDesign<DesignReply>('/blueprint', { designId: design.id }, 3_600_000)
         resetTransient()
         applyDesign(reply.design)
         setSelectedId(reply.design.blueprint?.nodes[0]?.id ?? null)
@@ -362,27 +376,7 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
   const auditByMaterial = new Map<string, AuditMaterial>((design?.audit?.materials ?? []).map((entry) => [entry.name, entry]))
   const stage = design ? stageStep(design) : 0
   const canCancel = busy === 'audit' || busy === 'blueprint' || busy === 'import' || busy === 'ocr' || (busy?.startsWith('research:') ?? false)
-  const busyLabel = busy === null ? null
-    : busy === 'audit' ? '正在进行资料体检（可能需要 20–150 秒）…'
-      : busy === 'blueprint' ? '正在生成知识蓝图（可能需要 30–240 秒）…'
-        : busy.startsWith('research:') ? '正在执行已批准的联网补查（可能需要 1–3 分钟）…'
-          : busy === 'load' || busy === 'list' ? '正在读取…'
-            : busy === 'create' ? '正在创建…'
-              : busy.startsWith('upload') ? '正在读取并保存资料…'
-                : busy === 'confirm' ? '正在生成课程路线…'
-                  : busy === 'edit' ? '正在校验并保存修改…'
-                    : busy === 'replan' ? '正在按新权重重排路线…'
-                      : busy === 'undo' ? '正在撤销…'
-                        : busy.startsWith('gap:') ? '正在保存你的选择…'
-                          : busy === 'intake' ? '正在保存学习目标…'
-                            : busy === 'delete' ? '正在删除当前设计…'
-                              : busy === 'start-course' ? '正在生成正式课程并打开学习…'
-                                : busy === 'chapter-order' ? '正在调整章节顺序并重排路线…'
-                                : busy === 'research-plan' ? '正在准备联网补查计划…'
-                                : busy === 'import' ? '正在上传并读取资料…'
-                                : busy === 'ocr' ? '正在用模型识别未读页（可能需要几分钟）…'
-                                  : busy === 'link' ? '正在绑定到原有课程/白板…'
-                                    : null
+  const busyLabel = advancedBusyLabel(busy)
 
   return {
     open, loaded, designs, design, creating, topic, kind, busy, busyLabel, error, notice, confirmAction, confirmDelete,
@@ -390,7 +384,7 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
     bp, selectedNode, originalNode, pendingGaps, auditByMaterial, stage, canCancel, books, pendingOcrBook, topics, pendingLink,
     setTopic, setKind, setError, setConfirmAction, setConfirmDelete, setRole, setPasted, setPastedName, setCreating,
     setView, setSelectedId, setEditing, setEditSaved, setIntake, setPendingOcrBook,
-    toggleOpen, startCreate, createDesign, loadDesign, deleteDesign, onPickFiles, addPasted, removeMaterial,
+    toggleOpen, startCreate, createDesign, loadDesign, deleteDesign, onPickFiles, addPasted, removeMaterial, setMaterialScope,
     runAudit, chooseGap, decideResearch, saveIntakeOnly, generateBlueprint, saveEdit, undoBlueprint, replanRoute, confirmRoute,
     confirmOcr, cancelRunning, linkSession, confirmLink, importShelfBook, startDirectResearch, ...courseTools, ...chapterTools,
   }

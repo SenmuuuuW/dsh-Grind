@@ -1,5 +1,5 @@
 /** 模型生成与校验（资料体检、知识蓝图）：不合格最多修复一次，仍不合格就明确报错。 */
-import { AdvancedError, BlueprintInvalidError, allowedWebUrls, parseAudit, parseBlueprint } from '../../model/advanced.js'
+import { AdvancedError, BlueprintInvalidError, activeMaterials, allMaterialReadingsComplete, allowedWebUrls, materialChoiceRequired, materialReadingPlan, parseAudit, parseBlueprint } from '../../model/advanced.js'
 import type { AdvancedDesign, Blueprint } from '../../model/advanced.js'
 import type { AdvancedAsk } from './model.js'
 import {
@@ -18,7 +18,9 @@ export function errorText(error: unknown): string {
 
 /** 调用模型并解析体检结果；校验不通过最多修一次，绝不展示半成品。 */
 export async function auditWithRepair(design: AdvancedDesign, ask: AdvancedAsk, signal?: AbortSignal): Promise<ReturnType<typeof parseAudit>> {
-  const names = design.materials.map((material) => material.name)
+  if (materialChoiceRequired(design)) throw new AdvancedError('materials-choice-required', '资料超过 10 份，请先选择“全部读完”或“只用前 10 份”，再开始资料体检。', 409)
+  if (materialReadingPlan(design).mode === 'chunked' && !allMaterialReadingsComplete(design.materialReading)) throw new AdvancedError('read-incomplete', '还有资料分块没有读完；不会用未读内容生成体检结果。请重试全量阅读。', 409)
+  const names = activeMaterials(design).map((material) => material.name)
   let issues: string[] = []
   let previous = ''
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -35,7 +37,9 @@ export async function auditWithRepair(design: AdvancedDesign, ask: AdvancedAsk, 
 }
 
 export async function blueprintWithRepair(design: AdvancedDesign, ask: AdvancedAsk, signal?: AbortSignal): Promise<Blueprint> {
-  const options = { allowedWebUrls: allowedWebUrls(design), allowedMaterialNames: design.materials.map((material) => material.name) }
+  if (materialChoiceRequired(design)) throw new AdvancedError('materials-choice-required', '资料超过 10 份，请先选择“全部读完”或“只用前 10 份”，再生成蓝图。', 409)
+  if (materialReadingPlan(design).mode === 'chunked' && !allMaterialReadingsComplete(design.materialReading)) throw new AdvancedError('read-incomplete', '还有资料分块没有读完；不会用未读内容生成蓝图。请重试全量阅读。', 409)
+  const options = { allowedWebUrls: allowedWebUrls(design), allowedMaterialNames: activeMaterials(design).map((material) => material.name) }
   let issues: string[] = []
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const user = attempt === 0 ? buildBlueprintUser(design) : buildBlueprintRepairUser(design, issues)

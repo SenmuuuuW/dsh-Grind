@@ -7,13 +7,14 @@
 import { randomBytes } from 'node:crypto'
 import type { ServerResponse } from 'node:http'
 import {
-  ADVANCED_MAX_MATERIALS,
   AdvancedError,
   BlueprintInvalidError,
+  activeMaterials,
   allowedWebUrls,
   blueprintIssues,
   buildRouteForDesign,
   chapterOrderIssues,
+  materialChoiceRequired,
   normalizeBlueprint,
   researchPlanBody,
 } from '../../model/advanced.js'
@@ -22,13 +23,15 @@ import type { BookSide } from '../book/mount.js'
 import type { WebServerLike } from '../http.js'
 import type { CourseStore } from '../course/store.js'
 import { guarded } from '../trust-fence.js'
-import { extractBookText, shelfBooks } from './books.js'
+import { shelfBooks } from './books.js'
 import { detectLinkConflicts } from './conflicts.js'
 import { prepareEnhancedCourse, progressOfCourse, syncEnhancedCourse } from './course-bridge.js'
-import { ALL_GAP_OPTIONS, invalidateAfterMaterialChange, settleGapStage } from './flow.js'
+import { ALL_GAP_OPTIONS, settleGapStage } from './flow.js'
 import { auditWithRepair, blueprintWithRepair, errorText } from './generation.js'
-import { ChapterOrderBody, CreateBody, EditBody, fail, FromBookBody, GapBody, IntakeBody, LinkBody, MaterialBody, MaterialRemoveBody, parseOrThrow, readBody, ResearchBody, send, Session, StartCourseBody } from './io.js'
+import { ChapterOrderBody, CreateBody, EditBody, fail, GapBody, IntakeBody, LinkBody, parseOrThrow, readBody, ResearchBody, send, Session, StartCourseBody } from './io.js'
+import { handleMaterialRoutes } from './material-http.js'
 import type { AdvancedAsk } from './model.js'
+import { ensureMaterialReading } from './reading.js'
 import { createDirectResearchPlan, performResearch } from './research.js'
 import type { AdvancedStore } from './store.js'
 import type { AdvancedWeb } from './web.js'
@@ -51,7 +54,7 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
     if (running.has(id)) throw new AdvancedError('busy', '这个设计正在生成中，请稍候，不要重复点击。', 409)
     const controller = new AbortController()
     running.set(id, controller)
-    try { return await work(AbortSignal.any([controller.signal, AbortSignal.timeout(360_000)])) } finally {
+    try { return await work(AbortSignal.any([controller.signal, AbortSignal.timeout(3_600_000)])) } finally {
       if (running.get(id) === controller) running.delete(id)
     }
   }
@@ -74,49 +77,14 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
       if (route === 'POST /create') { const parsed = parseOrThrow(CreateBody, await readBody(req), 'expected {topic, kind, locale?}'); const design = await store.create(parsed.topic, parsed.kind, parsed.locale ?? 'zh'); return send(res, 200, { ok: true, design }) }
       if (route === 'GET /design') { const query = parseOrThrow(Session.pick({ designId: true }), { designId: url.searchParams.get('id') ?? '' }, 'id is required'); const design = designOf(query.designId); return send(res, 200, { ok: true, design }) }
       if (route === 'POST /remove-design') { const parsed = parseOrThrow(Session, await readBody(req), 'expected {designId}'); const removed = await store.remove(parsed.designId); return send(res, 200, { ok: true, removed }) }
-      if (route === 'POST /material') {
-        const parsed = parseOrThrow(MaterialBody, await readBody(req), 'expected {designId, name, text}')
-        const design = designOf(parsed.designId)
-        if (design.materials.length >= ADVANCED_MAX_MATERIALS) {
-          throw new AdvancedError('too-many-materials', `一个设计最多上传 ${ADVANCED_MAX_MATERIALS} 份资料。`, 409)
-        }
-        // 同名资料自动加序号，保证模型能逐份对应。
-        let name = parsed.name.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 260) || '未命名资料'
-        if (design.materials.some((material) => material.name === name)) {
-          let n = 2
-          while (design.materials.some((material) => material.name === `${name} (${n})`)) n += 1
-          name = `${name} (${n})`
-        }
-        design.materials.push({
-          id: `m${randomBytes(4).toString('hex')}`, name, role: parsed.role ?? 'auto', text: parsed.text, chars: parsed.text.length, addedAt: nowIso(),
-        })
-        invalidateAfterMaterialChange(design)
-        return await success(res, design)
-      }
-      if (route === 'POST /material/remove') { const parsed = parseOrThrow(MaterialRemoveBody, await readBody(req), 'expected {designId, materialId}'); const design = designOf(parsed.designId); if (!design.materials.some((material) => material.id === parsed.materialId)) throw new AdvancedError('not-found', '这份资料不在此设计中。', 404); design.materials = design.materials.filter((material) => material.id !== parsed.materialId); invalidateAfterMaterialChange(design); return await success(res, design) }
-      if (route === 'POST /material/from-book') {
-        const parsed = parseOrThrow(FromBookBody, await readBody(req), 'expected {designId, bookId, role?, ocr?}')
-        const design = designOf(parsed.designId)
-        if (design.materials.length >= ADVANCED_MAX_MATERIALS) throw new AdvancedError('too-many-materials', `一个设计最多上传 ${ADVANCED_MAX_MATERIALS} 份资料。`, 409)
-        return await exclusive(design.id, async (signal) => {
-          const imported = await extractBookText(deps.shelf, parsed.bookId, parsed.ocr === true, signal)
-          let name = imported.name.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 260) || '未命名资料'
-          if (design.materials.some((material) => material.name === name)) {
-            let n = 2
-            while (design.materials.some((material) => material.name === `${name} (${n})`)) n += 1
-            name = `${name} (${n})`
-          }
-          design.materials.push({ id: `m${randomBytes(4).toString('hex')}`, name, role: parsed.role ?? 'auto', text: imported.text, chars: imported.text.length, addedAt: nowIso() })
-          invalidateAfterMaterialChange(design)
-          await store.save(design)
-          send(res, 200, { ok: true, design, info: imported.info })
-        })
-      }
+      if (await handleMaterialRoutes(req, res, route, { store, shelf: deps.shelf, nowIso, exclusive, designOf, success })) return
       if (route === 'POST /audit') {
         const parsed = parseOrThrow(Session, await readBody(req), 'expected {designId}')
         const design = designOf(parsed.designId)
-        if (design.materials.length === 0) throw new AdvancedError('materials-missing', '请先上传至少一份可读资料（TXT/Markdown/粘贴文本）。', 409)
+        if (activeMaterials(design).length === 0) throw new AdvancedError('materials-missing', '请先上传至少一份可读资料（文件、照片或粘贴文本）。', 409)
+        if (materialChoiceRequired(design)) throw new AdvancedError('materials-choice-required', '资料超过 10 份，请先选择“全部读完”或“只用前 10 份”，再开始资料体检。', 409)
         return await exclusive(design.id, async (signal) => {
+          await ensureMaterialReading(design, ask, signal, () => store.save(design))
           const audit = await auditWithRepair(design, ask, signal)
           design.audit = audit
           design.auditAt = nowIso()
@@ -235,7 +203,8 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
       }
       if (route === 'POST /start-course') {
         const parsed = parseOrThrow(StartCourseBody, await readBody(req), 'expected {designId, sessionId}'); const design = designOf(parsed.designId)
-        await prepareEnhancedCourse(design, deps.courses, parsed.sessionId, nowIso); return await success(res, design)
+        if (materialChoiceRequired(design)) throw new AdvancedError('materials-choice-required', '资料超过 10 份，请先选择“全部读完”或“只用前 10 份”，再生成正式课程。', 409)
+        await prepareEnhancedCourse(design, deps.courses, parsed.sessionId, nowIso, deps.shelf); return await success(res, design)
       }
       if (route === 'GET /progress') { const parsed = parseOrThrow(Session.pick({ designId: true }), { designId: url.searchParams.get('id') ?? '' }, 'id is required'); return send(res, 200, { ok: true, ...progressOfCourse(deps.courses, designOf(parsed.designId)) }) }
       if (route === 'POST /blueprint') {
@@ -243,9 +212,11 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
         const design = designOf(parsed.designId)
         return await exclusive(design.id, async (signal) => {
           const hasWeb = design.research.some((record) => record.approved && record.status === 'done' && record.results.length > 0)
-          if (design.materials.length === 0 && !hasWeb) throw new AdvancedError('materials-missing', '请先上传至少一份资料，或完成一次经确认的联网补查。', 409)
+          if (activeMaterials(design).length === 0 && !hasWeb) throw new AdvancedError('materials-missing', '请先上传至少一份资料，或完成一次经确认的联网补查。', 409)
+          if (materialChoiceRequired(design)) throw new AdvancedError('materials-choice-required', '资料超过 10 份，请先选择“全部读完”或“只用前 10 份”，再生成蓝图。', 409)
           if (!design.intake) throw new AdvancedError('intake-missing', '请先填写学习目标、基础与可用时间。', 409)
           if (design.gaps.some((gap) => gap.status === 'pending')) throw new AdvancedError('gaps-pending', '还有资料缺口没有决定怎么处理，请先补充资料、授权补查或选择按现有资料继续。', 409)
+          if (activeMaterials(design).length > 0) await ensureMaterialReading(design, ask, signal, () => store.save(design))
           const previous = design.blueprint
           const generated = await blueprintWithRepair(design, ask, signal)
           // 重新生成时不能静默覆盖用户手动改过的字段。
@@ -263,7 +234,7 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
             })
             for (const old of previous.nodes) if (old.userEdited && !present.has(old.id)) nodes.push(old)
             merged = { ...merged, nodes }
-            const issues = blueprintIssues(merged, { allowedWebUrls: allowedWebUrls(design) })
+            const issues = blueprintIssues(merged, { allowedWebUrls: allowedWebUrls(design), allowedMaterialNames: activeMaterials(design).map((material) => material.name) })
             if (issues.length > 0) throw new AdvancedError('edit-conflict', `重新生成的结果与你的手动修改冲突，未保存，原蓝图保持不变：${issues.join('；')}`, 409, issues)
           }
           if (previous) {
@@ -299,7 +270,7 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
             else node.note = note
           }
           const normalized = normalizeBlueprint(candidate)
-          const issues = blueprintIssues(normalized, { allowedWebUrls: allowedWebUrls(design), allowedMaterialNames: design.materials.map((material) => material.name) })
+          const issues = blueprintIssues(normalized, { allowedWebUrls: allowedWebUrls(design), allowedMaterialNames: activeMaterials(design).map((material) => material.name) })
           if (issues.length > 0) throw new AdvancedError('invalid-blueprint', `这次修改没有保存：${issues.join('；')}`, 422, issues)
           design.history = [...(design.history ?? []), structuredClone(current)].slice(-20)
           design.blueprint = normalized
@@ -328,12 +299,13 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
         return await exclusive(design.id, async () => {
           const blueprint = design.blueprint
           if (!blueprint) throw new AdvancedError('no-blueprint', '还没有知识蓝图，无法调整章节顺序。', 409)
+          if (design.route !== undefined && materialChoiceRequired(design)) throw new AdvancedError('materials-choice-required', '资料超过 10 份，请先选择“全部读完”或“只用前 10 份”，再调整已有课程的章节顺序。', 409)
           const issues = chapterOrderIssues(blueprint, parsed.order)
           if (issues.length > 0) throw new AdvancedError('invalid-chapter-order', `章节顺序没有保存：${issues.join('；')}`, 422, issues)
           design.chapterOrder = [...parsed.order]
           if (design.route && design.routeStale !== true) {
             design.route = buildRouteForDesign(design, blueprint)
-            await syncEnhancedCourse(design, blueprint, design.route, deps.courses)
+            await syncEnhancedCourse(design, blueprint, design.route, deps.courses, deps.shelf)
             design.routeStale = false
           }
           await store.save(design)
@@ -346,13 +318,14 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
         return await exclusive(design.id, async () => {
           const blueprint = design.blueprint
           if (!blueprint || !design.route) throw new AdvancedError('not-confirmed', '还没有已确认的课程路线，无法按新权重重排。请先确认权重。', 409)
-          const issues = blueprintIssues(blueprint, { allowedWebUrls: allowedWebUrls(design) })
+          if (materialChoiceRequired(design)) throw new AdvancedError('materials-choice-required', '资料超过 10 份，请先选择“全部读完”或“只用前 10 份”，再重排课程。', 409)
+          const issues = blueprintIssues(blueprint, { allowedWebUrls: allowedWebUrls(design), allowedMaterialNames: activeMaterials(design).map((material) => material.name) })
           if (issues.length > 0) throw new AdvancedError('invalid-blueprint', `当前蓝图不能重排：${issues.join('；')}`, 422, issues)
           const confirmed: Blueprint = { ...blueprint, status: 'confirmed' }
           design.blueprint = confirmed
           design.appliedBlueprint = confirmed
           design.route = buildRouteForDesign(design, confirmed)
-          await syncEnhancedCourse(design, confirmed, design.route, deps.courses)
+          await syncEnhancedCourse(design, confirmed, design.route, deps.courses, deps.shelf)
           design.routeStale = false
           design.stage = 'confirmed'
           await store.save(design)
@@ -365,15 +338,16 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
         return await exclusive(design.id, async () => {
           const blueprint = design.blueprint
           if (!blueprint) throw new AdvancedError('no-blueprint', '还没有知识蓝图，不能排课。', 409)
+          if (materialChoiceRequired(design)) throw new AdvancedError('materials-choice-required', '资料超过 10 份，请先选择“全部读完”或“只用前 10 份”，再确认权重。', 409)
           if (design.gaps.some((gap) => gap.status === 'pending')) throw new AdvancedError('gaps-pending', '还有资料缺口未处理，不能排课。', 409)
           if (!design.intake) throw new AdvancedError('intake-missing', '请先填写学习目标等信息。', 409)
-          const issues = blueprintIssues(blueprint, { allowedWebUrls: allowedWebUrls(design) })
+          const issues = blueprintIssues(blueprint, { allowedWebUrls: allowedWebUrls(design), allowedMaterialNames: activeMaterials(design).map((material) => material.name) })
           if (issues.length > 0) throw new AdvancedError('invalid-blueprint', `蓝图校验失败，不能排课：${issues.join('；')}`, 422, issues)
           const confirmed: Blueprint = { ...blueprint, status: 'confirmed' }
           design.blueprint = confirmed
           design.appliedBlueprint = confirmed
           design.route = buildRouteForDesign(design, confirmed)
-          await syncEnhancedCourse(design, confirmed, design.route, deps.courses)
+          await syncEnhancedCourse(design, confirmed, design.route, deps.courses, deps.shelf)
           design.routeStale = false
           design.stage = 'confirmed'
           await store.save(design)

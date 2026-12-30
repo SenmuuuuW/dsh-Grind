@@ -1,7 +1,8 @@
 /** 增强面板的客户端文案与常量（不带 zod，不进模型校验代码）。 */
+import { ADVANCED_MATERIAL_MAX_CHARS, ADVANCED_MAX_MATERIALS, ADVANCED_MATERIAL_CHOICE_THRESHOLD } from '../../model/advanced-reading.js'
 import type { AdvancedDesign, Blueprint, BlueprintNode, DesignKind, Dimension, GapResolution, MaterialRole, ProgressState, Weight } from '../../model/advanced.js'
 
-export const ADVANCED_MATERIAL_MAX_CHARS = 300_000
+export { ADVANCED_MATERIAL_MAX_CHARS }
 export const WEIGHTS: readonly Weight[] = ['A', 'B', 'C', 'D']
 
 export const WEIGHT_LABEL: Readonly<Record<Weight, string>> = {
@@ -77,7 +78,8 @@ export const RESOLUTION_LABEL: Readonly<Record<GapResolution, string>> = {
   'add-material': '补充资料', 'web-research': '已授权并联网补查', 'continue-with-current': '按现有资料继续（推测会标低/中置信度）',
 }
 
-export const MAX_MATERIALS = 10
+export const MAX_MATERIALS = ADVANCED_MAX_MATERIALS
+export const MATERIAL_CHOICE_THRESHOLD = ADVANCED_MATERIAL_CHOICE_THRESHOLD
 const TEXT_EXTENSIONS = new Set(['txt', 'md', 'markdown', 'csv', 'tsv', 'json', 'tex', 'rst', 'html', 'htm', 'xml', 'yaml', 'yml', 'log'])
 export function isTextFile(file: File): boolean {
   if (file.type.startsWith('text/')) return true
@@ -101,3 +103,20 @@ export function needsPointLevelUpgrade(blueprint: Blueprint | undefined): boolea
   if (points.length === 0) return true
   return blueprint.nodes.some((node) => node.kind === 'point' ? hasChild.has(node.id) : !hasChild.has(node.id) || node.prereqIds.length > 0)
 }
+
+const BUSY_LABELS: Readonly<Record<string, string>> = {
+  audit: '正在全量阅读资料并做体检（资料多时会分块调用模型）…',
+  blueprint: '正在使用阅读结果生成知识蓝图…',
+  'research:': '正在执行已批准的联网补查（可能需要 1–3 分钟）…',
+  load: '正在读取…', list: '正在读取…', create: '正在创建…',
+  upload: '正在读取并保存资料…', confirm: '正在生成课程路线…',
+  edit: '正在校验并保存修改…', replan: '正在按新权重重排路线…', undo: '正在撤销…',
+  'gap:': '正在保存你的选择…', intake: '正在保存学习目标…', delete: '正在删除当前设计…',
+  'start-course': '正在生成正式课程并打开学习…', 'chapter-order': '正在调整章节顺序并重排路线…',
+  'research-plan': '正在准备联网补查计划…', 'material-scope': '正在保存资料参与范围…',
+  import: '正在上传并读取资料…', ocr: '正在用模型识别未读页（可能需要几分钟）…',
+  link: '正在绑定到原有课程/白板…',
+}
+
+export const advancedBusyLabel = (busy: string | null): string | null =>
+  busy === null ? null : (BUSY_LABELS[busy] ?? Object.entries(BUSY_LABELS).find(([key]) => key.endsWith(':') && busy.startsWith(key))?.[1] ?? null)
