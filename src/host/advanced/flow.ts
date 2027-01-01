@@ -9,6 +9,8 @@ export function invalidateAfterMaterialChange(design: AdvancedDesign): void {
   delete design.audit
   delete design.auditAt
   delete design.materialReading
+  delete design.exam
+  delete design.examUsedAt
   design.gaps = []
   design.stage = 'materials'
   if (design.materials.length <= ADVANCED_MATERIAL_CHOICE_THRESHOLD) delete design.materialSelection

@@ -1,4 +1,4 @@
-﻿/** 增强面板样式：只在本组件内注入，全部用 dt2-adv- 前缀，不影响原来的主页与其他界面。 */
+/** 增强面板样式：只在本组件内注入，全部用 dt2-adv- 前缀，不影响原来的主页与其他界面。 */
 export const ADVANCED_STYLES = `
 .dt2-adv-panel { margin: 28px 0 10px; border-radius: 22px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); overflow: hidden; color: var(--dt2-text); font-size: 13px; line-height: 1.65; text-align: left; }
 .dt2-adv-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; padding: 15px 20px; border: 0; background: linear-gradient(90deg, var(--dt2-tint), transparent); color: inherit; text-align: left; cursor: pointer; font: inherit; }
@@ -122,4 +122,17 @@ export const ADVANCED_STYLES = `
 .dt2-adv-prereq { font-size: 13px; }
 .dt2-adv-prereq summary { cursor: pointer; }
 .dt2-adv-prereq-list { margin: 6px 0; padding-left: 18px; }
+.dt2-adv-compare { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, .9fr); gap: 12px; align-items: start; min-width: 0; }
+.dt2-adv-exam-map { display: grid; gap: 8px; max-height: 720px; overflow: auto; padding-right: 2px; }
+.dt2-adv-exam-node { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--dt2-line); border-radius: 12px; background: var(--dt2-raised); min-width: 0; }
+.dt2-adv-exam-node[data-linked="true"] { border-color: var(--dt2-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--dt2-accent) 25%, transparent); }
+.dt2-adv-exam-title { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dt2-adv-exam-title small { color: var(--dt2-muted); font-size: 12px; }
+.dt2-adv-exam-links { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; }
+.dt2-adv-exam-link { padding: 2px 7px; border: 1px solid var(--dt2-line); border-radius: 999px; background: var(--dt2-bg); color: var(--dt2-text); font: inherit; cursor: pointer; }
+.dt2-adv-exam-link-on { border-color: var(--dt2-accent); background: var(--dt2-tint); }
+.dt2-adv-exam-questions { display: grid; gap: 6px; margin: 0; padding: 8px 0 0; list-style: none; border-top: 1px solid var(--dt2-line); font-size: 12px; }
+.dt2-adv-exam-questions li { display: grid; gap: 3px; }
+.dt2-adv-exam-questions span { white-space: pre-wrap; color: var(--dt2-muted); }
+@media (max-width: 1000px) { .dt2-adv-compare { grid-template-columns: minmax(0, 1fr); } }
 `

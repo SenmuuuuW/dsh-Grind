@@ -9,7 +9,7 @@ export const WEIGHT_LABEL: Readonly<Record<Weight, string>> = {
   A: 'A 核心必会',
   B: 'B 重要',
   C: 'C 了解',
-  D: 'D 选学/可跳过',
+  D: 'D 次要（仍需学习）',
 }
 export const KIND_LABEL: Readonly<Record<DesignKind, string>> = {
   short: '短时间搞懂',
@@ -107,6 +107,7 @@ export function needsPointLevelUpgrade(blueprint: Blueprint | undefined): boolea
 const BUSY_LABELS: Readonly<Record<string, string>> = {
   audit: '正在全量阅读资料并做体检（资料多时会分块调用模型）…',
   blueprint: '正在使用阅读结果生成知识蓝图…',
+  exam: '正在分析往年卷并关联知识点…',
   'research:': '正在执行已批准的联网补查（可能需要 1–3 分钟）…',
   load: '正在读取…', list: '正在读取…', create: '正在创建…',
   upload: '正在读取并保存资料…', confirm: '正在生成课程路线…',
@@ -120,3 +121,12 @@ const BUSY_LABELS: Readonly<Record<string, string>> = {
 
 export const advancedBusyLabel = (busy: string | null): string | null =>
   busy === null ? null : (BUSY_LABELS[busy] ?? Object.entries(BUSY_LABELS).find(([key]) => key.endsWith(':') && busy.startsWith(key))?.[1] ?? null)
+
+/** 界面上只用来决定是否显示“分析往年卷”入口；真正的资格由宿主再次核对。 */
+export function hasActivePastExam(design: AdvancedDesign): boolean {
+  const active = design.materials.length > 10 && design.materialSelection === 'first10' ? design.materials.slice(0, 10) : design.materials
+  return active.some((material) => {
+    const role = material.role !== 'auto' ? material.role : design.audit?.materials.find((entry) => entry.name === material.name)?.role
+    return role === 'past-exam'
+  })
+}

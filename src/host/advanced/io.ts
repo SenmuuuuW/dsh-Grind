@@ -41,6 +41,7 @@ export function parseOrThrow<T>(schema: z.ZodType<T>, raw: unknown, message: str
 }
 
 export const Session = z.object({ designId: z.string().min(1).max(96) })
+export const ExamQuery = z.object({ sessionId: z.string().trim().min(1).max(240) })
 export const CreateBody = z.object({ topic: z.string().trim().min(1).max(300), kind: DesignKindSchema, locale: z.enum(['zh', 'en']).optional() })
 export const MaterialBody = Session.extend({
   name: z.string().trim().min(1).max(300),
@@ -49,6 +50,7 @@ export const MaterialBody = Session.extend({
 })
 export const MaterialScopeBody = Session.extend({ mode: z.enum(['all', 'first10']) })
 export const MaterialRemoveBody = Session.extend({ materialId: z.string().min(1).max(96) })
+export const MaterialRoleBody = Session.extend({ materialId: z.string().min(1).max(96), role: MaterialRoleSchema })
 export const FromBookBody = Session.extend({
   bookId: z.string().min(1).max(120),
   role: z.union([MaterialRoleSchema, z.literal('auto')]).optional(),
@@ -58,6 +60,11 @@ export const LinkBody = Session.extend({ sessionId: z.string().trim().min(1).max
 export const StartCourseBody = Session.extend({ sessionId: z.string().trim().min(1).max(240) })
 export const GapBody = Session.extend({ gapId: z.string().regex(ADVANCED_ID), choice: z.enum(['add-material', 'approve-web-research', 'continue-with-current']) })
 export const ResearchBody = Session.extend({ planId: z.string().min(1).max(96), approve: z.boolean() })
+export const ResearchFilterBody = Session.extend({ planId: z.string().min(1).max(96) })
+export const ResearchAddWebBody = Session.extend({
+  planId: z.string().min(1).max(96),
+  urls: z.array(z.string().trim().min(1).max(2000)).min(1).max(24),
+})
 export const IntakeBody = Session.extend({ intake: IntakeSchema })
 export const EditBody = Session.extend({
   nodeId: z.string().regex(ADVANCED_ID),

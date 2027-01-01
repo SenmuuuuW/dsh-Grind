@@ -22,6 +22,14 @@ export async function mountAdvanced(ctx: Context, models: OwnModels, shelf?: Boo
     return
   }
   ctx.effect(() => () => store.close())
+  if (courses) {
+    for (const summary of store.list()) {
+      const sessionId = store.get(summary.id)?.enhancedCourse?.sessionId
+      if (sessionId === undefined) continue
+      const course = courses.view(sessionId)?.course
+      if (course && course.advanced !== true) await courses.change(sessionId, () => ({ advanced: true })).catch(() => undefined)
+    }
+  }
   const ask = hostAdvancedAsk(ctx, () => (models.own ? { provider: models.own.provider, model: models.own.model } : null))
   const web = hostAdvancedWeb(ctx)
   const attach = (target: Context, value: unknown): void => {
@@ -32,7 +40,7 @@ export async function mountAdvanced(ctx: Context, models: OwnModels, shelf?: Boo
   if (ready) attach(ctx, ready)
   else ctx.inject(['webServer'], (scope) => { attach(scope, scope.get('webServer')) })
   const attachPrompt = (target: Context, value: unknown): void => {
-    target.effect(() => registerAdvancedPrompt(value as Pick<SystemPrompt, 'context'>, store))
+    target.effect(() => registerAdvancedPrompt(value as Pick<SystemPrompt, 'context'>, store, courses))
   }
   const prompt = ctx.get('systemPrompt')
   if (prompt) attachPrompt(ctx, prompt)

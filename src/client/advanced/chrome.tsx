@@ -62,7 +62,7 @@ export function CreateForm({ adv }: { readonly adv: AdvancedController }): React
 }
 
 export function ConfirmCards({ adv }: { readonly adv: AdvancedController }): ReactNode {
-  const { confirmAction, setConfirmAction, busy, bp, design, runAudit, generateBlueprint, confirmRoute, pendingOcrBook, setPendingOcrBook, confirmOcr, pendingLink, confirmLink, setMaterialScope } = adv
+  const { confirmAction, setConfirmAction, busy, bp, design, runAudit, runExam, generateBlueprint, confirmRoute, pendingOcrBook, setPendingOcrBook, confirmOcr, pendingLink, confirmLink, setMaterialScope } = adv
   const plan = design ? materialReadingPlan(design) : null
   const progress = materialReadingProgress(design?.materialReading)
   const remainingReads = plan && plan.mode === 'chunked' ? Math.max(0, plan.prepCalls - progress.doneChunks - progress.doneSummaries) : 0
@@ -135,6 +135,24 @@ export function ConfirmCards({ adv }: { readonly adv: AdvancedController }): Rea
         <div className="dt2-adv-row">
           <button type="button" className="dt2-adv-btn" disabled={busy !== null} onClick={() => setConfirmAction(null)}>取消（不调用）</button>
           <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={busy !== null} onClick={runAudit}>继续体检</button>
+        </div>
+      </section>
+    )
+  }
+  if (confirmAction === 'exam') {
+    return (
+      <section className="dt2-adv-section dt2-adv-confirm" role="dialog" aria-label="确认分析往年卷">
+        <h3>分析往年卷需要调用模型（请确认）</h3>
+        <ul className="dt2-adv-list">
+          <li>程序先从书库里的往年卷拆出题号、位置和分值，并统计每题和每个考点的次数、试卷数和分值；这些数字不由模型编造。</li>
+          <li>模型只负责把题目归到考点；输出不合格时最多自动修复 1 次。若已有知识蓝图，还会再调用一次模型把考点关联到知识点（最多修复 1 次）。</li>
+          <li>不会启用原版的课前记忆检查、速通或考试复习流程；不会自动修改你确认过的蓝图权重。</li>
+          <li>会读取往年卷的题目原文。分析结果只读；分错了可以重新分析。</li>
+          <li>费用：以你当前 DSH 模型额度为准；不会联网搜索。</li>
+        </ul>
+        <div className="dt2-adv-row">
+          <button type="button" className="dt2-adv-btn" disabled={busy !== null} onClick={() => setConfirmAction(null)}>取消（不调用）</button>
+          <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={busy !== null} onClick={runExam}>开始分析</button>
         </div>
       </section>
     )

@@ -30,6 +30,7 @@ import type { CourseCopy } from './text.js'
 import { Pips, pointState, Track } from './track.js'
 import type { PointState, StopState } from './track.js'
 import { WorkLine } from './work.js'
+import { AdvancedExamCard } from '../advanced/course-exam.js'
 
 /** 上到哪了。只说事实。 */
 export function lessonState(copy: CourseCopy, lesson: LessonView, locale: Locale): string {
@@ -124,10 +125,12 @@ export interface UnitsProps {
   readonly added: ReadonlySet<string>
   /** 是在「学细一点」里加好的，问的那块可以收起来了。 */
   readonly grown: boolean
+  /** 由增强设计生成的课程才显示只读往年考点。 */
+  readonly advanced?: boolean | undefined
   readonly onOpen: (id: string) => void
 }
 
-export function Units({ exam, books = [], lessons, next, draft, list, open, today, dayName, added, grown, onOpen }: UnitsProps): ReactNode {
+export function Units({ exam, books = [], lessons, next, draft, list, open, today, dayName, added, grown, advanced = false, onOpen }: UnitsProps): ReactNode {
   const copy = useCourseText()
   const { sessionId } = useCourse()
   const locale = useLocale()
@@ -144,6 +147,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
       </header>
       <FromBook lesson={lesson} books={books} />
       <AskedBefore lesson={lesson} exam={exam} />
+      {advanced && <AdvancedExamCard lessonId={lesson.id} />}
       {lesson.goal && <p className="dt2-lesson-goal"><Line text={lesson.goal} /></p>}
       <Points lesson={lesson} draft={draft} />
       <PausedAt lesson={lesson} />

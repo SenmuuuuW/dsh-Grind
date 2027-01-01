@@ -26,6 +26,8 @@ import { guarded } from '../trust-fence.js'
 import { shelfBooks } from './books.js'
 import { detectLinkConflicts } from './conflicts.js'
 import { prepareEnhancedCourse, progressOfCourse, syncEnhancedCourse } from './course-bridge.js'
+import { linkExamTopics } from './exam-analysis.js'
+import { handleExamRoutes } from './exam-http.js'
 import { ALL_GAP_OPTIONS, settleGapStage } from './flow.js'
 import { auditWithRepair, blueprintWithRepair, errorText } from './generation.js'
 import { ChapterOrderBody, CreateBody, EditBody, fail, GapBody, IntakeBody, LinkBody, parseOrThrow, readBody, ResearchBody, send, Session, StartCourseBody } from './io.js'
@@ -33,6 +35,7 @@ import { handleMaterialRoutes } from './material-http.js'
 import type { AdvancedAsk } from './model.js'
 import { ensureMaterialReading } from './reading.js'
 import { createDirectResearchPlan, performResearch } from './research.js'
+import { handleResearchRoutes } from './research-http.js'
 import type { AdvancedStore } from './store.js'
 import type { AdvancedWeb } from './web.js'
 export const ADVANCED_PREFIX = '/diagnostic-tutor/advanced'
@@ -78,6 +81,7 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
       if (route === 'GET /design') { const query = parseOrThrow(Session.pick({ designId: true }), { designId: url.searchParams.get('id') ?? '' }, 'id is required'); const design = designOf(query.designId); return send(res, 200, { ok: true, design }) }
       if (route === 'POST /remove-design') { const parsed = parseOrThrow(Session, await readBody(req), 'expected {designId}'); const removed = await store.remove(parsed.designId); return send(res, 200, { ok: true, removed }) }
       if (await handleMaterialRoutes(req, res, route, { store, shelf: deps.shelf, nowIso, exclusive, designOf, success })) return
+      if (await handleExamRoutes(req, res, route, url, { store, ask, shelf: deps.shelf, nowIso, exclusive, designOf })) return
       if (route === 'POST /audit') {
         const parsed = parseOrThrow(Session, await readBody(req), 'expected {designId}')
         const design = designOf(parsed.designId)
@@ -175,6 +179,7 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
         createDirectResearchPlan(design, nowIso)
         return await success(res, design)
       }
+      if (await handleResearchRoutes(req, res, route, { store, ask, web, shelf: deps.shelf, nowIso, exclusive, designOf })) return
       if (route === 'POST /intake') {
         const parsed = parseOrThrow(IntakeBody, await readBody(req), 'expected {designId, intake}')
         const design = designOf(parsed.designId)
@@ -246,6 +251,17 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
           design.blueprint = merged
           design.stage = 'blueprint'
           if (design.route) design.routeStale = true
+          if (design.exam) {
+            design.examUsedAt = design.exam.createdAt
+            try {
+              const linked = await linkExamTopics(design, ask, signal, nowIso)
+              if (linked) design.exam = linked
+            } catch (error) {
+              design.exam = { ...design.exam, links: undefined, linkedPointIds: undefined, linkError: `考点与知识点关联失败：${errorText(error)}` }
+            }
+          } else {
+            delete design.examUsedAt
+          }
           await store.save(design)
           send(res, 200, { ok: true, design })
         })
@@ -289,6 +305,8 @@ export function createAdvancedHandler(deps: AdvancedHttpDeps): ReturnType<typeof
           design.history = history
           design.blueprint = previous
           if (design.route) design.routeStale = true
+          if (design.exam) design.exam = { ...design.exam, links: undefined, linkedPointIds: undefined, linkError: '蓝图已撤销，考点与知识点的关联需要重新生成。' }
+          delete design.examUsedAt
           await store.save(design)
           send(res, 200, { ok: true, design })
         })

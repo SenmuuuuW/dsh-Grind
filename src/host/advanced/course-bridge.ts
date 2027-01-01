@@ -179,6 +179,7 @@ export async function startEnhancedCourse(design: AdvancedDesign, courses: Cours
       confirmedAt: nowIso(),
       startOn: localDay(),
       lastLesson: lessons.length,
+      advanced: true,
       ...(link.books.length > 0 ? { books: link.books } : {}),
     }))
   } catch (error) {

@@ -155,7 +155,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
         </div>
         {!draft && <Legend lessons={lessons} />}
       </div>
-      <Units exam={course.exam} books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} added={new Set([...added, ...change.added])} grown={added.size > 0} onOpen={pickStop} />
+      <Units exam={course.exam} books={course.books} lessons={lessons} next={next} draft={draft} list={list} open={shown} today={today} dayName={dayName} added={new Set([...added, ...change.added])} grown={added.size > 0} advanced={course.advanced === true} onOpen={pickStop} />
       <MoreAtEnd />
       <Missed lessons={lessons} />
       {foot}

@@ -10,6 +10,7 @@ import {
   materialReadingPlan,
 } from '../../model/advanced.js'
 import type { AdvancedDesign } from '../../model/advanced.js'
+import { pilesOf } from '../../model/book/exam.js'
 
 interface MaterialPayload {
   readonly name: string
@@ -86,7 +87,7 @@ export const BLUEPRINT_SYSTEM = `你是 DSH-Grind「深度学习设计（可选�
 
 规则：
 1) nodes 必须是完整知识树并一直拆到**知识点层**：module（单元）→ lesson（课）→ point（知识点）。根节点必须是 module（parentId=null）；module 可挂 lesson 或 point；lesson 只能挂 point；**叶子节点必须是 point**；module/lesson 必须有子节点；point 不能再有子节点。不要照抄教材目录；**建议 1–3 个 module、3–6 个 lesson、8–14 个 point**，为控制 JSON 长度不要拆得过碎。
-2) **只有知识点（kind=point）拥有独立权重**：weight 为 A/B/C/D（A 核心必会、B 重要、C 了解、D 选学或可跳过），取决于学习者目标、考纲/考试数据、资料覆盖与先修关系。module/lesson 的 weight 只是占位，程序会按下面知识点自动汇总覆盖，你填 A 即可。
+2) **只有知识点（kind=point）拥有独立权重**：weight 为 A/B/C/D（A 核心必会、B 重要、C 了解、D 次要），取决于学习者目标、考纲/考试数据、资料覆盖与先修关系。权重只影响顺序、默认时间和教学侧重，不决定删减知识点；所有知识点都必须保留并深度学习，D 不是选学、可跳过或可删除。module/lesson 的 weight 只是占位，程序会按下面知识点自动汇总覆盖，你填 A 即可。
 3) **每个知识点**的 weightBasis.factors 必须包含以下六个 dimension 各至少一项：foundation（学科基础性）、goalRelevance（目标相关性）、examData（考纲/考试数据）、prerequisite（先修依赖）、difficultyMisconception（难度与常见误区）、materialCoverage（资料覆盖度）。每项必须有：judgment: high|medium|low|unknown；reason：具体且与输入一致，**每条 reason 控制在 40 个汉字以内**；origin: material|syllabus|exam|web|ai-inferred|user；confidence: high|medium|low。module/lesson 的 factors 只需放 **1 条**概括性依据（如 foundation），不必写六条。没有任何资料/权威来源依据的判断，origin 必须为 ai-inferred，confidence 只能是 low 或 medium。
 4) **timeShare 只在知识点上独立**：每个 point 为整数百分比 0–100，**全部 point 合计必须恰好 100**。module/lesson 的 timeShare 填 0（程序会按下面知识点汇总覆盖）。这是建议时间占比，不是精确测量；A/B 通常应获得更多时间与讲解/练习。
 5) **先修关系只挂在知识点上**：point 的 prereqIds 只能引用已存在的 point id，不能包含自己；先修图必须无环。module/lesson 的 prereqIds 必须填空数组 []。id 用简短 ASCII（如 m1、l1、p1），唯一且稳定。
@@ -98,6 +99,7 @@ export const BLUEPRINT_SYSTEM = `你是 DSH-Grind「深度学习设计（可选�
 8) 顶层 gaps 数组列出仍影响权重/路线的资料缺口，每项 { id, description, impact, options }，options 是 add-material|approve-web-research|continue-with-current 的子集；没有就空数组。
 9) 零基础友好：先给全局架构和先修关系，先修优先、核心优先。如果输入缺少考纲/真题/权威来源，examData 等维度用 unknown 或低置信度，不得假装有官方依据。
 10) 如果输入提供了 userEditedNodes，请尽量沿用这些节点的 id，并尊重用户的权重/时间/先修选择；程序端会保留用户改过的字段。
+11) 如果输入提供了 exam：papers、questionCount、topics 中的 questionCount、paperCount 和 marks 是程序从学习者上传的往年卷中数出来的，不是模型估计；只能照这些数字引用，不得编造或预测下次考试。exam 是“考纲/考试数据”的依据之一，可以影响 examData 依据和权重，但不要求每个考点对应一个独立知识点，也不能因为某个知识点没出现在往年卷里就删除它。所有已确认知识点仍要教。
 顶层字段固定为：{ "version": 1, "topic": 与输入一致, "status": "draft", "goal": string, "basisConfidence": "high"|"medium"|"low", "nodes": [...], "gaps": [...] }。
 节点示例（只示意字段，不是要照抄内容）：
 节点层级示例：module 节点 timeShare=0、prereqIds=[]、factors 只写 1 条；lesson 同理；point 节点写完整六维 factors、真实 timeShare（全部 point 合计 100）和先修（只引用 point）。
@@ -119,6 +121,16 @@ export function buildBlueprintUser(design: AdvancedDesign): string {
         title: result.title, url: result.url, institution: result.institution, snippet: result.snippet,
         ...(result.excerpt ? { excerpt: result.excerpt.slice(0, 3000) } : {}), ...(result.date ? { date: result.date } : {}),
       }))),
+    exam: design.exam ? {
+      note: 'Program-counted from the uploaded past papers. Use as examData evidence only; these are not predictions of the next exam and do not require dropping any knowledge point.',
+      papers: design.exam.exam.papers.length,
+      questionCount: design.exam.exam.papers.reduce((sum, paper) => sum + paper.questions.length, 0),
+      topics: pilesOf(design.exam.exam).map((pile) => ({
+        id: pile.topic.id, name: pile.topic.name, questionCount: pile.times, paperCount: pile.papers.length,
+        ...(pile.marks === undefined ? {} : { marks: pile.marks }),
+        examples: pile.topic.questions.slice(0, 2),
+      })),
+    } : null,
     allowedWebUrls: allowedWebUrls(design),
     userEditedNodes: design.blueprint?.nodes.filter((node) => node.userEdited).map((node) => ({
       id: node.id, title: node.title, weight: node.weight, timeShare: node.timeShare, prereqIds: node.prereqIds, ...(node.note ? { note: node.note } : {}),

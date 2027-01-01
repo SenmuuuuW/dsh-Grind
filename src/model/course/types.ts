@@ -106,6 +106,8 @@ export interface Course {
   source?: CourseSource | undefined
   /** 路线是别人排好、存成文件发过来的。 */
   fromOther?: FromOther | undefined
+  /** 由增强设计发布：不套用原版的复习/速通规划协议；原课程的数据结构其余不变。 */
+  advanced?: true | undefined
   /** 学习者带来的教材和资料，和勾好的范围。 */
   books?: CourseBook[] | undefined
   textbooks?: SelectionState | undefined

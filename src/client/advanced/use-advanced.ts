@@ -12,6 +12,7 @@ import type { ShelfBook, StudyTopicBrief } from './labels.js'
 import type { EditPatch } from './node-editor.js'
 import { useChapterOrder } from './use-chapter-order.js'
 import { useAdvancedCourse } from './use-advanced-course.js'
+import { useAdvancedResearch } from './use-advanced-research.js'
 
 export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
   const [open, setOpen] = useState(false)
@@ -24,7 +25,7 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [confirmAction, setConfirmAction] = useState<'audit' | 'blueprint' | 'route' | null>(null)
+  const [confirmAction, setConfirmAction] = useState<'audit' | 'blueprint' | 'route' | 'exam' | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [books, setBooks] = useState<readonly ShelfBook[]>([])
   const [pendingOcrBook, setPendingOcrBook] = useState<ShelfBook | null>(null)
@@ -145,6 +146,7 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
   }
   const courseTools = useAdvancedCourse(design, open, applyDesign, run)
   const chapterTools = useChapterOrder(design, applyDesign, run, setNotice)
+  const researchTools = useAdvancedResearch(design, applyDesign, run, setNotice)
 
   const importShelfBook = async (bookId: string, ocr: boolean): Promise<boolean> => {
     if (!design) return false
@@ -235,17 +237,19 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
       setSelectedId(null)
     })
   }
+  const runExam = (): void => {
+    if (!design) return
+    void run('exam', async () => {
+      const reply = await postDesign<DesignReply>('/exam/analyze', { designId: design.id }, 3_600_000)
+      resetTransient()
+      applyDesign(reply.design)
+      setNotice('往年卷分析完成。考点和题目统计已保存为只读数据；如果已有知识蓝图，建议重新生成一次，让权重参考最新统计。')
+    })
+  }
   const chooseGap = (gapId: string, choice: 'add-material' | 'approve-web-research' | 'continue-with-current'): void => {
     if (!design) return
     void run(`gap:${gapId}`, async () => {
       const reply = await postDesign<DesignReply>('/gap', { designId: design.id, gapId, choice })
-      applyDesign(reply.design)
-    })
-  }
-  const decideResearch = (planId: string, approve: boolean): void => {
-    if (!design) return
-    void run(`research:${planId}`, async () => {
-      const reply = await postDesign<DesignReply>('/research', { designId: design.id, planId, approve }, 360_000)
       applyDesign(reply.design)
     })
   }
@@ -375,7 +379,7 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
   const pendingGaps = design?.gaps.filter((gap) => gap.status === 'pending') ?? []
   const auditByMaterial = new Map<string, AuditMaterial>((design?.audit?.materials ?? []).map((entry) => [entry.name, entry]))
   const stage = design ? stageStep(design) : 0
-  const canCancel = busy === 'audit' || busy === 'blueprint' || busy === 'import' || busy === 'ocr' || (busy?.startsWith('research:') ?? false)
+  const canCancel = busy === 'audit' || busy === 'blueprint' || busy === 'exam' || busy === 'import' || busy === 'ocr' || (busy?.startsWith('research:') ?? false)
   const busyLabel = advancedBusyLabel(busy)
 
   return {
@@ -385,7 +389,7 @@ export function useAdvancedPanel(seedTopic: string, seedKind: CourseKind) {
     setTopic, setKind, setError, setConfirmAction, setConfirmDelete, setRole, setPasted, setPastedName, setCreating,
     setView, setSelectedId, setEditing, setEditSaved, setIntake, setPendingOcrBook,
     toggleOpen, startCreate, createDesign, loadDesign, deleteDesign, onPickFiles, addPasted, removeMaterial, setMaterialScope,
-    runAudit, chooseGap, decideResearch, saveIntakeOnly, generateBlueprint, saveEdit, undoBlueprint, replanRoute, confirmRoute,
+    runAudit, runExam, chooseGap, ...researchTools, saveIntakeOnly, generateBlueprint, saveEdit, undoBlueprint, replanRoute, confirmRoute,
     confirmOcr, cancelRunning, linkSession, confirmLink, importShelfBook, startDirectResearch, ...courseTools, ...chapterTools,
   }
 }

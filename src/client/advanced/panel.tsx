@@ -10,6 +10,7 @@ import { materialChoiceRequired, materialReadingProgress } from '../../model/adv
 import type { CourseKind } from '../../model/course/types.js'
 import { editDraft, openTopic } from '../study/state.js'
 import { BlueprintSection } from './blueprint-panel.js'
+import { ExamSection } from './exam-panel.js'
 import { ConfirmCards, CreateForm, DesignBar } from './chrome.js'
 import { ADVANCED_STYLES } from './css.js'
 import { IntakeSection, IntakeSummary } from './intake.js'
@@ -191,7 +192,12 @@ export function AdvancedPanel({ seedTopic, seedKind }: { readonly seedTopic: str
                   </>
                 )}
                 {expanded === 'intake' && (design.stage === 'intake' ? <IntakeSection adv={adv} /> : <IntakeSummary adv={adv} />)}
-                {expanded === 'blueprint' && design.blueprint !== undefined && <BlueprintSection adv={adv} />}
+                {expanded === 'blueprint' && (design.blueprint !== undefined || design.exam !== undefined) && (
+                  <div className="dt2-adv-compare">
+                    {design.blueprint !== undefined && <BlueprintSection adv={adv} />}
+                    <ExamSection adv={adv} />
+                  </div>
+                )}
                 {expanded === 'route' && design.route !== undefined && <RouteSection adv={adv} />}
               </>
             )}

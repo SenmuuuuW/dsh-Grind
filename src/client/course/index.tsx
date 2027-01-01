@@ -28,6 +28,7 @@ import { useCourseText } from './text.js'
 import { useLocale } from '../text.js'
 import type { StageProps } from '../lecture/views/stage.js'
 import { Ways } from './ways.js'
+import { AdvancedExamCard } from '../advanced/course-exam.js'
 import { WorkPage, WorkSwitch } from './work.js'
 import { WORK_STYLES } from './work-styles.js'
 
@@ -105,6 +106,7 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={lessonKey(sessionId, lesson.id)}>
       <HalfwayBar lesson={lesson} />
+      {view.course.advanced === true && <AdvancedExamCard lessonId={lesson.id} />}
       <Stage
         key={`${lesson.id}:${lesson.again?.no ?? 1}`} api={api} signal={(signal ?? 0) + (lesson.half ? 0.5 : 0) + (lesson.depth ? DEPTHS.indexOf(depthNow(lesson)!) / 8 : 0)} onChat={onChat} onSample={onSample}
         onReview={done ? showRoute : () => showTab('quiz')} onHome={done ? () => showTab('quiz') : showRoute} onFinished={() => { void loadCourse(sessionId) }}

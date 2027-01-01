@@ -7,7 +7,7 @@ import type { AdvancedDesign } from '../../model/advanced.js'
 import type { BookSide } from '../book/mount.js'
 import { extractBookText } from './books.js'
 import { invalidateAfterMaterialChange } from './flow.js'
-import { FromBookBody, MaterialBody, MaterialRemoveBody, MaterialScopeBody, parseOrThrow, readBody, send } from './io.js'
+import { FromBookBody, MaterialBody, MaterialRemoveBody, MaterialRoleBody, MaterialScopeBody, parseOrThrow, readBody, send } from './io.js'
 import type { AdvancedStore } from './store.js'
 
 export interface MaterialRouteDeps {
@@ -92,6 +92,20 @@ export async function handleMaterialRoutes(req: IncomingMessage, res: ServerResp
       await store.save(design)
       send(res, 200, { ok: true, design, info: imported.info })
     })
+    return true
+  }
+  if (route === 'POST /material/role') {
+    const parsed = parseOrThrow(MaterialRoleBody, await readBody(req), 'expected {designId, materialId, role}')
+    const design = designOf(parsed.designId)
+    const material = design.materials.find((one) => one.id === parsed.materialId)
+    if (!material) throw new AdvancedError('not-found', '这份资料不在此设计中。', 404)
+    if (material.role !== parsed.role) {
+      design.materials = design.materials.map((one) => one.id === parsed.materialId ? { ...one, role: parsed.role } : one)
+      invalidateAfterMaterialChange(design)
+      await success(res, design)
+    } else {
+      await success(res, design)
+    }
     return true
   }
   return false

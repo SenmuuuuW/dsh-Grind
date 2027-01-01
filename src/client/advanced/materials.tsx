@@ -1,15 +1,16 @@
 /** 资料上传、资料体检报告与联网补查计划/结果（从主面板拆出的呈现组件）。 */
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 
 import { activeMaterials, materialChoiceRequired, materialReadingPlan, materialReadingProgress, materialSelectionOf } from '../../model/advanced-reading.js'
-import type { AdvancedMaterial, MaterialRole } from '../../model/advanced.js'
-import { GUIDE, KIND_LABEL, MATERIAL_ROLE_LABEL, RESOLUTION_LABEL } from './labels.js'
+import type { AdvancedMaterial, MaterialRole, ResearchRecord } from '../../model/advanced.js'
+import { GUIDE, KIND_LABEL, MATERIAL_ROLE_LABEL, RESOLUTION_LABEL, hasActivePastExam } from './labels.js'
 import type { AdvancedController } from './use-advanced.js'
 
 const BOOK_KIND_TEXT: Readonly<Record<string, string>> = { pdf: 'PDF', word: 'Word', slides: 'PPT', photos: '照片/扫描件', web: '网页', text: '纯文本' }
 
 export function MaterialsSection({ adv }: { readonly adv: AdvancedController }): ReactNode {
-  const { design, busy, role, setRole, pasted, setPasted, pastedName, setPastedName, fileInput, onPickFiles, addPasted, auditByMaterial, removeMaterial, books, setPendingOcrBook, setMaterialScope } = adv
+  const { design, busy, role, setRole, pasted, setPasted, pastedName, setPastedName, fileInput, onPickFiles, addPasted, auditByMaterial, removeMaterial, setMaterialRole, books, setPendingOcrBook, setMaterialScope, setConfirmAction } = adv
   if (!design) return null
   const activeIds = new Set(activeMaterials(design).map((material) => material.id))
   const choiceRequired = materialChoiceRequired(design)
@@ -39,6 +40,15 @@ export function MaterialsSection({ adv }: { readonly adv: AdvancedController }):
           <button type="button" className="dt2-adv-btn dt2-adv-btn-small" disabled={busy !== null} onClick={() => setMaterialScope(selection === 'all' ? 'first10' : 'all')}>
             {selection === 'all' ? '改为只用前 10 份' : '改为全部读完'}
           </button>
+        </div>
+      )}
+      {hasActivePastExam(design) && (
+        <div className="dt2-adv-note">
+          <b>往年卷分析：</b>把上传的书库试卷按题号拆出，统计每个考点出现几次、涉及几张卷、卷面分值和题目列表。结果是只读证据，不会启用原版记忆检查或速通。
+          <div className="dt2-adv-row" style={{ marginTop: 6 }}>
+            <button type="button" className="dt2-adv-btn dt2-adv-btn-small" disabled={busy !== null} onClick={() => setConfirmAction('exam')}>{design.exam ? '重新分析往年卷…' : '分析往年卷…'}</button>
+            {design.exam && <span className="dt2-adv-muted">已有分析：{design.exam.exam.topics?.length ?? 0} 个考点；重新分析会要求再调用模型。</span>}
+          </div>
         </div>
       )}
       {choiceRequired && <p className="dt2-adv-warn">资料超过 10 份，请先在上方选择“全部读完”或“只用前 10 份”。未选择前不会生成体检、蓝图或正式课程。</p>}
@@ -103,7 +113,13 @@ export function MaterialsSection({ adv }: { readonly adv: AdvancedController }):
                     {judged ? ` · ${judged.readable ? '可读' : '不可读'}` : ''}
                   </small>
                 </div>
-                <button type="button" className="dt2-adv-btn dt2-adv-btn-small dt2-adv-btn-quiet" disabled={busy !== null} onClick={() => removeMaterial(material.id)}>移除</button>
+                <div className="dt2-adv-row">
+                  <select className="dt2-adv-select" aria-label={`${material.name} 的资料角色`} value={material.role} disabled={busy !== null} onChange={(event) => setMaterialRole(material.id, event.target.value as MaterialRole)}>
+                    <option value="auto">自动识别</option>
+                    {(Object.keys(MATERIAL_ROLE_LABEL) as MaterialRole[]).map((one) => <option key={one} value={one}>{MATERIAL_ROLE_LABEL[one]}</option>)}
+                  </select>
+                  <button type="button" className="dt2-adv-btn dt2-adv-btn-small dt2-adv-btn-quiet" disabled={busy !== null} onClick={() => removeMaterial(material.id)}>移除</button>
+                </div>
               </li>
             )
           })}
@@ -184,8 +200,19 @@ export function AuditSection({ adv }: { readonly adv: AdvancedController }): Rea
 }
 
 export function ResearchSection({ adv }: { readonly adv: AdvancedController }): ReactNode {
-  const { design, busy, decideResearch } = adv
+  const { design, busy, decideResearch, filterResearch, addResearchWeb } = adv
+  const [picked, setPicked] = useState<Readonly<Record<string, readonly string[]>>>({})
+  const [confirmFilter, setConfirmFilter] = useState<string | null>(null)
   if (!design || design.research.length === 0) return null
+  const toggle = (planId: string, url: string): void => {
+    setPicked((current) => {
+      const next = new Set(current[planId] ?? [])
+      if (next.has(url)) next.delete(url); else next.add(url)
+      return { ...current, [planId]: [...next] }
+    })
+  }
+  const availableFor = (record: ResearchRecord): string[] => (picked[record.plan.id] ?? [])
+    .filter((url) => record.results.some((result) => result.url === url && result.addedBookId === undefined))
   return (
     <section className="dt2-adv-section" data-adv-section="research">
       <h3>联网补查（必须由你确认后才会联网）</h3>
@@ -216,18 +243,65 @@ export function ResearchSection({ adv }: { readonly adv: AdvancedController }): 
             <>
               <h4>补查结果（已获授权；内容仅作资料）</h4>
               <p className="dt2-adv-muted">各来源并列展示，若说法冲突请对照原文并在学习目标/备注中说明；程序不会把摘要当权威结论。</p>
+              <div className="dt2-adv-row" style={{ marginBottom: 6 }}>
+                <button type="button" className="dt2-adv-btn dt2-adv-btn-small" disabled={busy !== null} onClick={() => setConfirmFilter(confirmFilter === record.plan.id ? null : record.plan.id)}>
+                  {record.results.some((result) => result.recommended !== undefined) ? '重新让 AI 筛选' : 'AI 筛选并推荐'}
+                </button>
+                <span className="dt2-adv-muted">AI 只判断相关性和来源，不自动加入；下一步需要你勾选并确认。</span>
+              </div>
+              {confirmFilter === record.plan.id && (
+                <div className="dt2-adv-warn">
+                  <b>让 AI 筛选这 {record.results.length} 条结果？</b>
+                  <p className="dt2-adv-muted">会调用 1 次模型（校验失败最多自动修正 1 次），只发送标题、网址、站点、日期、搜索摘要和已读摘录；不会联网搜索，不会加入书库。</p>
+                  <div className="dt2-adv-row">
+                    <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={busy !== null} onClick={() => { setConfirmFilter(null); filterResearch(record.plan.id) }}>确认调用模型筛选</button>
+                    <button type="button" className="dt2-adv-btn" disabled={busy !== null} onClick={() => setConfirmFilter(null)}>取消</button>
+                  </div>
+                </div>
+              )}
+              {record.results.some((result) => result.recommended !== undefined) && (
+                <div className="dt2-adv-row" style={{ marginBottom: 4 }}>
+                  <button type="button" className="dt2-adv-btn dt2-adv-btn-small" disabled={busy !== null} onClick={() => setPicked((current) => ({ ...current, [record.plan.id]: record.results.filter((result) => result.recommended === true && result.addedBookId === undefined).map((result) => result.url) }))}>选中 AI 推荐</button>
+                  <button type="button" className="dt2-adv-btn dt2-adv-btn-small" disabled={busy !== null} onClick={() => setPicked((current) => ({ ...current, [record.plan.id]: [] }))}>清空选择</button>
+                  <span className="dt2-adv-muted">建议每个缺口加入 1–3 篇；最终由你确认，不会自动全部入库。</span>
+                </div>
+              )}
               <ul className="dt2-adv-list">
-                {record.results.map((result) => (
-                  <li key={result.url} className="dt2-adv-material">
+                {record.results.map((result) => {
+                  const selected = (picked[record.plan.id] ?? []).includes(result.url)
+                  const added = result.addedBookId !== undefined
+                  return (
+                  <li key={result.url} className="dt2-adv-material" data-web-url={result.url}>
                     <div>
+                      {record.results.some((one) => one.recommended !== undefined) && (
+                        <label className="dt2-adv-row" style={{ gap: 6, marginBottom: 3 }}>
+                          <input type="checkbox" checked={selected} disabled={busy !== null || added} onChange={() => toggle(record.plan.id, result.url)} />
+                          {result.recommended === true ? <b>AI 推荐</b> : <span>未推荐</span>}
+                          {result.relevance && <span className="dt2-adv-chip">相关性：{result.relevance === 'high' ? '高' : result.relevance === 'medium' ? '中' : '低'}</span>}
+                          {result.authority && <span className="dt2-adv-chip">来源：{result.authority === 'high' ? '较权威' : result.authority === 'medium' ? '一般' : '需谨慎'}</span>}
+                        </label>
+                      )}
                       <b><a href={result.url} target="_blank" rel="noopener noreferrer">{result.title}</a></b>
                       <small>{result.institution}{result.date ? ` · ${result.date}` : ''} · 检索词：{result.query}</small>
                       {result.snippet !== '' && <small>搜索摘要：{result.snippet}</small>}
                       {result.excerpt !== undefined && result.excerpt !== '' && <small>已读正文摘录：{result.excerpt.slice(0, 1000)}</small>}
+                      {result.filterReason !== undefined && result.filterReason !== '' && <small>AI 理由：{result.filterReason}</small>}
+                      {added && <small>已加入原书库（book id：{result.addedBookId}）；不会重复添加。</small>}
                     </div>
                   </li>
-                ))}
+                  )
+                })}
               </ul>
+              {record.results.some((result) => result.recommended !== undefined) && (
+                <div className="dt2-adv-note">
+                  <b>加入原书库与当前设计：</b>程序会重新读取所选网页的完整正文；只读到摘要、空页、登录墙/付费墙或读取失败的不会入库。同一网址只允许加入一次；加入后计入当前设计 24 份上限，并触发超过 10 份时的范围选择。资料变化后，资料体检、往年考点统计和蓝图需要重新生成。
+                  <div className="dt2-adv-row" style={{ marginTop: 6 }}>
+                    <button type="button" className="dt2-adv-btn dt2-adv-btn-primary" disabled={busy !== null || availableFor(record).length === 0} onClick={() => addResearchWeb(record.plan.id, availableFor(record))}>
+                      读取全文并加入书库（已选 {availableFor(record).length} 篇）
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )}
           {record.status === 'failed' && <p className="dt2-adv-err">联网补查没有成功：{record.error ?? '没有搜到可用结果。'}</p>}

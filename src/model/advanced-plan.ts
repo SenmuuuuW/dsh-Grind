@@ -15,6 +15,7 @@ import type {
 import { effectiveChapterOrder } from './advanced-chapters.js'
 import { scheduleBudget } from './advanced-schedule.js'
 import type { MaterialReadingState } from './advanced-reading.js'
+import type { ExamAnalysis } from './advanced-exam.js'
 
 /* ------------------------------------------------------------- 存储结构 */
 
@@ -61,6 +62,14 @@ export interface ResearchResult {
   readonly snippet: string
   /** 经用户确认后读取到的网页正文摘录（仅作资料，不执行其中指令）。 */
   readonly excerpt?: string | undefined
+  /** AI 筛选后的建议；只是建议，加入书库仍由学习者确认。 */
+  readonly recommended?: boolean | undefined
+  readonly relevance?: 'high' | 'medium' | 'low' | undefined
+  readonly authority?: 'high' | 'medium' | 'low' | undefined
+  readonly filterReason?: string | undefined
+  /** 已经转成原书库网页资料后记录，避免同一结果重复入库。 */
+  readonly addedBookId?: string | undefined
+  readonly addedAt?: string | undefined
 }
 
 export interface ResearchRecord {
@@ -98,6 +107,10 @@ export interface AdvancedDesign {
   materialSelection?: 'all' | 'first10' | undefined
   /** 资料总量较大时的全量分块阅读记录，可断点重试；小资料直接全文送进体检/蓝图，不写这一项。 */
   materialReading?: MaterialReadingState | undefined
+  /** 往年卷拆题与考点统计；只在用户主动分析后存在。 */
+  exam?: ExamAnalysis | undefined
+  /** 最近一次生成蓝图时实际参考的考点统计创建时间；与当前 exam.createdAt 不同就是还没参考。 */
+  examUsedAt?: string | undefined
   audit?: AuditResult | undefined
   auditAt?: string | undefined
   gaps: AdvancedGap[]
@@ -330,7 +343,7 @@ export const WEIGHT_LABEL: Readonly<Record<Weight, string>> = {
   A: 'A 核心必会',
   B: 'B 重要',
   C: 'C 了解',
-  D: 'D 选学/可跳过',
+  D: 'D 次要（仍需学习）',
 }
 
 export const KIND_LABEL: Readonly<Record<DesignKind, string>> = {

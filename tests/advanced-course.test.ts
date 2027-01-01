@@ -28,7 +28,7 @@ it.each(['示例课程一', '示例课程二'])('知识点路线可以发布为�
       gaps: [],
     }
     const design: AdvancedDesign = {
-      id: 'a1', topic, kind: 'long', locale: 'zh', createdAt: '2026-12-29T00:00:00.000Z', updatedAt: '2026-12-29T00:00:00.000Z',
+      id: 'a1', topic, kind: 'review', locale: 'zh', createdAt: '2026-12-29T00:00:00.000Z', updatedAt: '2026-12-29T00:00:00.000Z',
       stage: 'confirmed', materials: [], gaps: [], research: [], blueprint, appliedBlueprint: blueprint,
       route: [{ moduleTitle: '表示学习', lessons: [{ title: '线性模型 · 梯度下降', nodeIds: ['p1'], weight: 'A', minutes: 60, day: 1 }, { title: '线性模型 · 梯度下降进阶', nodeIds: ['p2'], weight: 'B', minutes: 40, day: 2 }] }],
     }
@@ -36,9 +36,17 @@ it.each(['示例课程一', '示例课程二'])('知识点路线可以发布为�
     await writeFile(join(root, 'diagnostic-tutor', 'advanced.json'), JSON.stringify({ version: 1, designs: [design] }), 'utf8')
     const host = await boot({ dir: root })
     try {
+      const agent = await host.agent('s1')
       const started = await host.call('/diagnostic-tutor/advanced/start-course', { designId: 'a1', sessionId: 's1' })
       expect(started.status).toBe(200)
       expect((started.body.design as { enhancedCourse?: { sessionId: string; lessonToNode: Record<string, string> } }).enhancedCourse).toMatchObject({ sessionId: 's1', lessonToNode: { l1: 'p1', l2: 'p2' } })
+      const seen = await host.sees(agent)
+      expect(seen.text).toContain('[Advanced Deep Learning Policy]')
+      expect(seen.text).toContain('every knowledge point in the confirmed blueprint is taught in full depth')
+      expect(seen.text).not.toContain('# GOING OVER IT AGAIN')
+      expect(seen.text).not.toContain('# PAST EXAM PAPERS')
+      const state = await host.call('/diagnostic-tutor/course/state?sessionId=s1')
+      expect((state.body.view as { course?: { advanced?: boolean } }).course?.advanced).toBe(true)
       const progress = await host.call('/diagnostic-tutor/advanced/progress?id=a1')
       expect(progress.status).toBe(200)
       const rows = progress.body.lessons as { nodeId: string; state: string }[]
