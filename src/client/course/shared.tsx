@@ -22,21 +22,22 @@ export function GiveCourse({ course }: { readonly course: Course }): ReactNode {
   const copy = sharedText(useLocale())
   const [open, setOpen] = useState(false)
   const [state, setState] = useState<'idle' | 'busy' | 'failed' | 'saved'>('idle')
+  const [saved, setSaved] = useState<string>()
   const root = useDismiss(open, () => setOpen(false))
   const save = async (): Promise<void> => {
     setState('busy')
     try {
       const file = await packed(course.sessionId)
-      saveAs(new Blob([JSON.stringify(file)], { type: 'application/json' }), copy.fileName(safeName(file.topic)))
+      setSaved(await saveAs(new Blob([JSON.stringify(file)], { type: 'application/json' }), copy.fileName(safeName(file.topic))))
       setState('saved')
     } catch { setState('failed') }
   }
   return (
     <div ref={root} className="dt2-give">
-      <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="give-course" aria-label={copy.give} aria-expanded={open} title={copy.giveHint} onClick={() => { setOpen(!open); setState('idle') }}><Icon name="share" size={16} /><span>{copy.give}</span></button>
+      <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="give-course" aria-label={copy.give} aria-expanded={open} title={copy.giveHint} onClick={() => { setOpen(!open); setState('idle'); setSaved(undefined) }}><Icon name="share" size={16} /><span>{copy.give}</span></button>
       {open && (
         <div className="dt2-menu" data-dt2-give={state}>
-          {state === 'saved' ? <p role="status">{copy.saved}</p> : (
+          {state === 'saved' ? <p role="status">{saved ? copy.savedTo(saved) : copy.saved}</p> : (
             <>
               <p>{copy.inside(Boolean(course.books?.length || course.fromOther?.lacks.length))}</p>
               <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="save-course" disabled={state === 'busy'} onClick={() => { void save() }}>{state === 'busy' ? copy.saving : copy.save}</button>
