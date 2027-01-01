@@ -5,6 +5,7 @@
  * 所以检查通过的圈，界面一定找得到。不依赖 zod、React 和宿主。
  */
 import { struck } from '../text.js'
+import { healed, unswallowed } from './heal.js'
 import { dollared } from './loose.js'
 
 export interface CharUnit { readonly kind: 'char'; readonly ch: string; readonly bold: boolean; readonly code: boolean }
@@ -15,7 +16,7 @@ export type Unit = CharUnit | MathUnit
 export type BlockKind = 'heading' | 'text' | 'bullet' | 'number' | 'code' | 'math'
 export interface Block { readonly kind: BlockKind; readonly marker?: string; readonly units: readonly Unit[] }
 
-const INLINE = /\$([^$\n]+)\$|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g
+const INLINE = /\$(?!\s)([^$\n]*[^$\s])\$(?!\d)|\*\*([^*\n]+)\*\*|`([^`\n]+)`/g
 
 function chars(text: string, bold: boolean, code: boolean): CharUnit[] {
   return Array.from(text, (ch) => ({ kind: 'char', ch, bold, code }))
@@ -38,8 +39,17 @@ function inline(text: string, bold = false): Unit[] {
 
 /** 模型有时把换行多转义一次。只有整段没有真换行时才还原，避免改坏代码和公式（`\nabla`、`\neq`）。 */
 export function normalizeInk(text: string): string {
-  const unix = struck(text).replace(/\r\n?/g, '\n')
+  const unix = unswallowed(struck(text)).replace(/\r\n?/g, '\n')
   return unix.includes('\n') ? unix : unix.replace(/\\n(?![a-zA-Z])/g, '\n')
+}
+
+/** 开头是编号的一行：「1. 先算」「2、再代入」。小数「3.9 kΩ」和并列的数「4、8、9 号还没查」不是编号。 */
+function numberedLine(line: string, before: Block | undefined): RegExpExecArray | null {
+  const found = /^(\d{1,2})[.)、]\s*(.*)$/.exec(line)
+  if (!found || /^\d+\.\d/.test(line)) return null
+  if (!/^\d+、\d/.test(line)) return found
+  const goesOn = before?.kind === 'number' && Number.parseInt(before.marker ?? '', 10) === Number(found[1]) - 1
+  return goesOn || (found[1] === '1' && !/^\d+\s*[、和]/.test(found[2]!)) ? found : null
 }
 
 export function parseInk(source: string): Block[] {
@@ -63,7 +73,7 @@ export function parseInk(source: string): Block[] {
     }
     const heading = /^#{1,4}\s+(.*)$/.exec(trimmed)
     const bullet = /^[-*•]\s+(.*)$/.exec(trimmed)
-    const numbered = /^(\d{1,2})[.)、]\s*(.*)$/.exec(trimmed)
+    const numbered = numberedLine(trimmed, blocks.at(-1))
     if (heading) blocks.push({ kind: 'heading', units: inline(heading[1] ?? '', true) })
     else if (bullet) blocks.push({ kind: 'bullet', marker: '•', units: inline(bullet[1] ?? '') })
     else if (numbered) blocks.push({ kind: 'number', marker: `${numbered[1]}.`, units: inline(numbered[2] ?? '') })
@@ -105,8 +115,8 @@ export function formulasIn(source: string): string[] {
   return unitsOf(parseInk(source)).flatMap((unit) => (unit.kind === 'math' ? [unit.tex] : []))
 }
 
-/** 一整条都是公式的地方（推导的一行、矩阵的一格），导师多写的 $ 去掉。 */
-export const bareTex = (tex: string): string => tex.trim().replace(/^\$+|\$+$/g, '').trim()
+/** 一整条都是公式的地方（推导的一行、矩阵的一格），导师多写的 $ 去掉，写坏的补好。 */
+export const bareTex = (tex: string): string => healed(tex.trim().replace(/^\$+|\$+$/g, '').trim())
 
 export { plainMath } from './labels.js'
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { clean } from '../../src/client/lecture/labs/plot-paper.js'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {expect,it} from 'vitest'
 import {views} from '../../src/client/lecture/labs/spectrum.js'
@@ -48,7 +49,7 @@ it('M40 两条路线分行显示名称和读数，圈问仍能读到整项，共
     for(const [i,id] of ['other','travel'].entries()){
       const label=root.querySelector('[data-spot="'+id+'"]')!
       const word=(zh?['纬线','大圆']:['Parallel','Great circle'])[i]!
-      const value=String(Number((lengths[i]!*t/6).toPrecision(5)))
+      const value=clean(lengths[i]!*t/6,5)
       expect(label.getAttribute('data-name')!.replace(/\s+/g,' ')).toBe(word+' '+value)
       const lines=[...label.querySelectorAll('text')]
       expect(lines.map(e=>e.textContent)).toEqual([word,value])

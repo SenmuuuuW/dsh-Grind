@@ -14,7 +14,7 @@ import { isNewcomer } from '../../model/course/types.js'
 import type { CourseView } from '../../model/course/types.js'
 import { Choice } from '../ui/answer.js'
 import { TutorFace, TutorFigure } from '../ui/tutor.js'
-import { Line, Words } from '../ui/words.js'
+import { Line, Roomy, Words } from '../ui/words.js'
 import { useGaugeText } from './gauge-text.js'
 import { useChoiceKeys, Waiting } from './parts.js'
 import { answerBlock, moveBlock, settleGauge, skipGauge, useCourse } from './state.js'
@@ -43,10 +43,10 @@ function Question({ block, at, total, passed, onBack, onDone }: { readonly block
         <span>{copy.counter(at + 1, total)}</span>
       </div>
       {passed.length > 0 && <p className="dt2-muted" role="status" data-dt2-passed="">{copy.passed(passed)}</p>}
-      <h2 className="dt2-grill-q"><em><Line text={block.name} /></em><Words text={block.question} /></h2>
+      <Roomy><h2 className="dt2-grill-q"><em><Line text={block.name} /></em><Words text={block.question} /></h2>
       <div className="dt2-grill-options" data-dt2-cannot={count}>
         {[...block.options, copy.cannot].map((option, i) => <Choice key={i} index={i} chosen={(picked ?? before) === i} disabled={locked} onPick={() => pick(i)}><Line text={option} /></Choice>)}
-      </div>
+      </div></Roomy>
       <div className="dt2-grill-foot">
         {onBack && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="previous" disabled={busy} onClick={onBack}><Icon name="back" size={16} />{copy.previous}</button>}
         <button type="button" className="dt2-btn dt2-btn-quiet" title={copy.skipHint} data-dt2-action="skip-gauge" disabled={locked} onClick={() => { void skipGauge() }}>{at === 0 ? copy.skipAll : copy.skipRest}</button>
@@ -74,12 +74,12 @@ function Slip({ one, at, open, onOpen, sprint = false, fresh = false }: { readon
       <button type="button" className="dt2-strip-open" aria-expanded={open} onClick={onOpen}><b><Line text={block.name} /></b>{facts.length > 0 && <small>{facts.join(' · ')}</small>}<Icon name="forward" size={16} /></button>
       {open && (
         <div className="dt2-strip-body">
-          <div className="dt2-strip-q"><Words text={question} /></div>
+          <Roomy><div className="dt2-strip-q"><Words text={question} /></div>
           <dl>
             {(mixed || said === null || (said === undefined && !fresh)) && <div data-mixed={mixed ? '' : undefined}><dt>{copy.yours}</dt><dd>{mixed ? <Line text={options[said]!} /> : said === null ? copy.unsure : guessed ? copy.notAsked : copy.notAnswered}</dd></div>}
             <div><dt>{copy.right}</dt><dd><strong><Line text={options[right]!} /></strong></dd></div>
           </dl>
-          <p className="dt2-muted"><Line text={why} /></p>
+          <p className="dt2-muted"><Line text={why} /></p></Roomy>
           <div className="dt2-strip-move"><span>{copy.moveTo}</span>{sprint && heap !== 'out' && <button type="button" className="dt2-chip" data-dt2-move={later ? 'in' : 'later'} disabled={busy} onClick={() => { void moveBlock(block.id, later ? 'in' : 'later') }}>{later ? copy.now : copy.later}</button>}
             {targets.map((to) => <button key={to} type="button" className="dt2-chip" data-dt2-move={to} disabled={busy} onClick={() => { void moveBlock(block.id, to) }}>{copy.heaps[to]}</button>)}</div>
         </div>

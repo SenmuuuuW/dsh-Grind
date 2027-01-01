@@ -1,6 +1,7 @@
 /** 三样讲概念用的板书：术语卡（中英文、定义、公式）、一个大括号分几类、两样东西对着比。 */
 import type { ReactNode } from 'react'
 
+import { written } from '../../../model/lecture/bits.js'
 import { bareTex } from '../../../model/lecture/ink.js'
 import { englishOf } from '../../../model/lecture/sheet.js'
 import { tex } from '../../ui/tex.js'
@@ -20,7 +21,8 @@ const rise = (part: number): { opacity: number; transform: string | undefined } 
 /** 先写出名字，再写英文，定义跟着，公式最后。 */
 export function TermCard({ item, player }: CardProps<'term'>): ReactNode {
   const { spots } = useText()
-  const { word, def, tex: formula } = item.action
+  const { word } = item.action
+  const { def, tex: formula } = written(item.action)
   const en = englishOf(item.action)
   const p = useProgress(player, item.beat)
   const at = (from: number, to: number): number => ease(clamp01((p - from) / (to - from)))

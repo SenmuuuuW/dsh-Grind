@@ -11,6 +11,7 @@ import { looseOf, paperName, pilesOf, questionName, questionNo, questionOf } fro
 import type { CourseExam, Pile } from '../../model/book/exam.js'
 import { pageName, shortName } from '../../model/book/types.js'
 import type { CourseView } from '../../model/course/types.js'
+import { plainMath } from '../../model/lecture/labels.js'
 import { Clip } from '../book/clip.js'
 import { useLocale } from '../text.js'
 import { AnswerRow } from '../ui/answer.js'
@@ -62,7 +63,7 @@ function Spread({ exam, ids, from, children }: { readonly exam: CourseExam; read
                 <b>{questionName(exam, id, locale)}</b>{question.marks !== undefined && <span>{copy.oneMark(question.marks)}</span>}
                 <select aria-label={`${from === undefined ? copy.putIn : copy.misplaced}：${questionNo(id, question.no, locale)}`} value="" disabled={busy} onChange={({ target }) => { if (target.value) void moveQuestion(id, from, target.value === 'none' ? undefined : target.value) }}>
                   <option value="">{from === undefined ? copy.putIn : copy.misplaced}</option>
-                  {topics.filter((topic) => topic.id !== from && !topic.questions.includes(id)).map((topic) => <option key={topic.id} value={topic.id}>{topic.name}</option>)}
+                  {topics.filter((topic) => topic.id !== from && !topic.questions.includes(id)).map((topic) => <option key={topic.id} value={topic.id}>{plainMath(topic.name)}</option>)}
                   <option value="none">{copy.noQuestion}</option>
                 </select>
               </p>
@@ -97,7 +98,7 @@ export function Piles({ view }: { readonly view: CourseView }): ReactNode {
     const on = mine.has(topic.id)
     return (
       <li key={topic.id} className="dt2-pile" data-dt2-pile={topic.id} data-times={pile.times} data-on={on} data-open={open === topic.id ? '' : undefined}>
-        <button type="button" className="dt2-pile-open" aria-expanded={open === topic.id} aria-label={copy.openPile(topic.name)} onClick={() => openPile(open === topic.id ? null : topic.id)}><Stack exam={exam} pile={pile} most={most} /></button>
+        <button type="button" className="dt2-pile-open" aria-expanded={open === topic.id} aria-label={copy.openPile(plainMath(topic.name))} onClick={() => openPile(open === topic.id ? null : topic.id)}><Stack exam={exam} pile={pile} most={most} /></button>
         <b className="dt2-pile-name"><span><Line text={topic.name} /></span></b>
         <small>{copy.inPapers(papers.length, exam.papers.length) !== '' && <span>{copy.inPapers(papers.length, exam.papers.length)}</span>}{marks !== undefined && <span>{copy.marks(marks)}</span>}</small>
         <label className="dt2-pile-take"><input type="checkbox" checked={on} disabled={busy} onChange={() => choosePiles(on ? [...mine].filter((id) => id !== topic.id) : [...mine, topic.id])} /><i aria-hidden="true">{on && <Icon name="check" size={13} />}</i>{on ? copy.take : copy.skip}</label>

@@ -48,3 +48,24 @@ it('填了 API Key：和原来一样能选，写明从余额里扣', async () =>
   expect(ready).toMatchObject({ label: 'DeepSeek 语音（用你的余额）', locked: [false, false] })
   expect(ready.hint).toContain('余额')
 })
+it('任意 SAPI 声音单独分组，选中时写明来源与联网提示', async () => {
+  const name = 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)'
+  vi.stubGlobal('fetch', async (input: string) => {
+    if (String(input).includes('/sapi/voices')) {
+      return new Response(JSON.stringify({ ok: true, voices: [
+        { name, culture: 'zh-CN' },
+        { name: 'Microsoft Huihui Desktop', culture: 'zh-CN' },
+      ] }))
+    }
+    return new Response(JSON.stringify({ ok: true, ready: true }))
+  })
+  setBoardPrefs({ voice: `sapi:${name}` })
+  await act(async () => { root.render(<VoicePick locale="zh" />) })
+  await act(async () => { await new Promise((done) => setTimeout(done, 10)) })
+  await act(async () => { box.querySelector<HTMLButtonElement>('[role="combobox"]')!.click() })
+  const group = [...box.querySelectorAll('[role="group"]')].find((one) => one.getAttribute('aria-label')?.includes('Windows SAPI 5 语音'))
+  expect(group).toBeTruthy()
+  expect([...(group?.querySelectorAll('[role="option"]') ?? [])].map((one) => one.textContent)).toEqual([name, 'Microsoft Huihui Desktop'])
+  // Azure 的声音名字里不带 Online，也要说清楚会发给微软
+  expect(box.querySelector('small')?.textContent).toMatch(/Online 或 Azure.*发给微软/)
+})

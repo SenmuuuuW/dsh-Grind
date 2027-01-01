@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { checkTex } from '../../src/host/lecture/tools.js'
 import { toSpec } from '../../src/host/lecture/tool-spec.js'
-import { checkSteps, elementsOf, salvage } from '../../src/model/lecture/check.js'
+import { checkSteps, elementsOf } from '../../src/model/lecture/check.js'
+import { salvage } from '../../src/model/lecture/salvage.js'
 import { circuitStart, levelOf, solve } from '../../src/model/lecture/circuit.js'
 import { guessFits, inviteOf, nailed, verdictText } from '../../src/model/lecture/guess.js'
 import { stateSummary } from '../../src/model/lecture/guide.js'
@@ -235,7 +236,9 @@ describe('画在白板上', () => {
     click('.dt2-lab header button[aria-label="自己试试"]')
     expect($('.dt2-lab-tools')).toHaveProperty('hidden', false)
     key($('input[aria-label="物体密度"]')!, 'ArrowRight')
+    expect($('.dt2-lab header button[aria-label="回到板书"]')?.hasAttribute('data-dt2-restore')).toBe(true)
     click('.dt2-lab header button[aria-label="回到板书"]')
+    expect($('.dt2-lab-tools:not([hidden]), .dt2-lab [data-dt2-restore]')).toBeNull()
     expect($('[data-student-mark]')?.dataset.studentMark).toBe('-6')
     act(() => player.skip())
     expect(text()).toContain('先前写过的答案')

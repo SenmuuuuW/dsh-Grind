@@ -19,18 +19,29 @@ export function ScheduleNotice({ view, disabled, edit }: Props): ReactNode {
   const duration = (n: number) => lengthText(copy, n)
   const notes: string[] = []
   let request = ''
+  let spare = false
   if (weekly) {
     const { low, high, minutes } = weekly
     const range = low === high ? duration(low) : duration(low) + (zh ? '至 ' : ' to ') + duration(high)
-    notes.push(zh ? `每周可用 ${range}。` : `You have ${range} per week.`)
-    for (const below of [true, false]) {
+    // 课排不满是常事，余下的是留给自己练的，不当成出错来说。最后一周不满七天，不算
+    const full = minutes.slice(0, Math.max(1, minutes.length - 1))
+    const [least, most] = [Math.min(...full), Math.max(...full)]
+    spare = most <= high && least < low
+    if (spare) {
+      const each = least === most ? duration(least) : duration(least) + (zh ? '到 ' : ' to ') + duration(most)
+      notes.push(zh ? `上课每周约 ${each}。你说每周有 ${range}，剩下的时间可以自己练。` : `Lessons take about ${each} a week. You said you have ${range}, so the rest is yours to practise in.`)
+      request = zh
+        ? `我每周有 ${range}，现在每周上课只排了约 ${each}。请把上课日排密一点，不必凑满。留给练习的时间，请说明练什么、要多久。`
+        : `I have ${range} each week and lessons take about ${each}. Put the days closer together, no need to fill it up. For the time left to practise, tell me what to try and for how long.`
+    } else notes.push(zh ? `每周可用 ${range}。` : `You have ${range} per week.`)
+    for (const below of spare ? [] : [true, false]) {
       const week = minutes.findIndex(n => below ? n < low : n > high)
       if (week < 0) continue
       const n = duration(minutes[week]!)
       notes.push(zh ? `第 ${week + 1} 周安排了 ${n}，${below ? '低于' : '高于'}这个范围。` :
         `Week ${week + 1} has ${n} scheduled, ${below ? 'below' : 'above'} that range.`)
     }
-    if (notes.length > 1) request = zh
+    if (!spare && notes.length > 1) request = zh
       ? `请按每周可用 ${range} 重新安排上课日。按实际内容估时，不必凑满。若有留给练习的时间，请说明练什么、要多久。`
       : `Adjust the days for ${range} each week. Estimate the actual lessons. If time is set aside for practice, tell me what to try and for how long.`
   }
@@ -58,7 +69,7 @@ export function ScheduleNotice({ view, disabled, edit }: Props): ReactNode {
     {request && <div className="dt2-row">
       <button type="button" className="dt2-btn-link" disabled={disabled} onClick={edit}>{zh ? '自己改课表' : 'Edit schedule'}</button>
       {sent ? <span role="status">{zh ? '已请导师调整' : 'Adjustment requested'}</span> :
-        <button type="button" className="dt2-btn-link" data-dt2-action="adjust-schedule" disabled={disabled} onClick={() => { void askPlan(request).then(setSent) }}>{zh ? '请导师调整' : 'Ask tutor to adjust'}</button>}
+        <button type="button" className="dt2-btn-link" data-dt2-action="adjust-schedule" disabled={disabled} onClick={() => { void askPlan(request).then(setSent) }}>{spare ? (zh ? '请导师排密一点' : 'Ask the tutor for more each week') : zh ? '请导师调整' : 'Ask tutor to adjust'}</button>}
     </div>}
   </section>
 }

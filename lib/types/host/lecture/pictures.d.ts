@@ -1,34 +1,41 @@
-import type { Picture } from '../../model/lecture/types.js';
-/** 只留东西的名字。全去掉了就用原来的。 */
-export declare const nameOf: (query: string) => string;
-/** 标题和说明里有没有提到要找的东西。词尾不同也算（cells 和 cell，mitochondria 和 mitochondrion）。 */
-export declare function mentions(text: string, name: string): boolean;
-export interface Found extends Omit<Picture, 'src'> {
-    readonly pick: string;
-    readonly about: string;
-    readonly url: string;
+import type { Context } from '@deepseek-ai/cordis';
+import type { Picture, PictureSource } from '../../model/lecture/types.js';
+import type { DeepSeekWeb } from '../web/deepseek.js';
+import type { Found } from './pictures-fit.js';
+/** 一次给导师看这么多张。 */
+export declare const RESULTS = 6;
+type Bytes = (url: string, most: number) => Promise<Buffer>;
+export interface PictureDeps {
+    readonly dir?: string;
+    readonly send?: typeof fetch;
+    readonly now?: () => number;
+    readonly wait?: (ms: number) => Promise<unknown>;
+    readonly deepseek?: Pick<DeepSeekWeb, 'ready' | 'images'> | undefined;
+    readonly bytes?: Bytes;
 }
-export type PictureTrouble = 'unreachable' | 'off';
-export declare class PictureError extends Error {
-    readonly code: PictureTrouble;
-    constructor(code: PictureTrouble);
-}
-/** 看文件开头认格式，不信对方说的。只认这四种，都不会带程序。 */
-export declare function typeOf(bytes: Buffer): string | null;
 export declare class Pictures {
     #private;
-    private readonly dir;
-    private readonly send;
-    private readonly now;
-    private readonly wait;
-    constructor(dir?: string, send?: typeof fetch, now?: () => number, wait?: (ms: number) => Promise<unknown>);
-    /** 读一次学习者的选择。没存过就是开着。 */
+    constructor({ dir, send, now, wait, deepseek, bytes }?: PictureDeps);
+    /** 读一次学习者的选择。没存过就是找维基。 */
     open(): Promise<this>;
+    get source(): PictureSource;
     get on(): boolean;
-    turn(on: boolean): Promise<void>;
-    search(asked: string): Promise<Found[]>;
+    /** 有没有登录 DeepSeek 或者填过钥匙，能不能选「全网」。 */
+    canPay(): Promise<boolean>;
+    choose(source: PictureSource): Promise<void>;
+    /** `see`：要让学习者在图里看见什么，切题的排前面。 */
+    search(query: string, see?: string): Promise<Found[]>;
+    /** 这节课还能花钱搜几次。 */
+    left(lesson: string): number;
+    /** 用 DeepSeek 搜全网，从他的账户扣一次钱。 */
+    searchWeb(query: string, lesson: string): Promise<Found[]>;
+    /** 给导师看的那一份：小一点，挑的时候够看清。 */
+    glance(pick: string): Promise<Buffer | undefined>;
     /** 把挑中的都拿到手。返回没拿到的和原因，写给导师看。 */
     keep(picks: readonly string[]): Promise<Map<string, string>>;
     read(pick: string): Promise<Picture | undefined>;
 }
+/** 随插件打开：全网那一种，用学习者自己在 DSH 里登录的 DeepSeek。 */
+export declare const openPictures: (ctx: Context) => Promise<Pictures>;
+export {};
 //# sourceMappingURL=pictures.d.ts.map

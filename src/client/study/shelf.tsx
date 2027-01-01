@@ -41,7 +41,8 @@ export function groupsOf(topics: readonly StudyTopic[]): Group[] {
   return [...groups].map(([key, list]) => ({ key, topics: list }))
 }
 
-function Menu({ topic, onRename }: { readonly topic: StudyTopic; readonly onRename: () => void }): ReactNode {
+/** 一行课程的「…」整理菜单。书架和主页顶部的「接着上次」共用。 */
+export function Menu({ topic, onRename }: { readonly topic: StudyTopic; readonly onRename: () => void }): ReactNode {
   const copy = useStudyText()
   const [open, setOpen] = useState<'menu' | 'remove' | false>(false)
   const root = useDismiss(open !== false, () => setOpen(false))
@@ -64,24 +65,27 @@ function Menu({ topic, onRename }: { readonly topic: StudyTopic; readonly onRena
   )
 }
 
+export function RenameInput({ topic, onClose }: { readonly topic: StudyTopic; readonly onClose: () => void }): ReactNode {
+  const copy = useStudyText()
+  const save = (title: string): void => {
+    onClose()
+    // 清空就是用回原来的名字
+    if (title.trim() !== topic.title) void arrange(topic.sessionId, { title: title.trim() || null })
+  }
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key === 'Enter') save(event.currentTarget.value)
+    if (event.key === 'Escape') onClose()
+  }
+  return <input className="dt2-input" autoFocus aria-label={copy.rename} maxLength={120} defaultValue={topic.title} placeholder={topic.original} onKeyDown={onKeyDown} onBlur={(event) => save(event.currentTarget.value)} />
+}
+
 function Row({ topic }: { readonly topic: StudyTopic }): ReactNode {
   const copy = useStudyText()
   const locale = useLocale()
   const [naming, setNaming] = useState(false)
   const { course } = topic
-  const save = (title: string): void => {
-    setNaming(false)
-    // 清空就是用回原来的名字
-    if (title.trim() !== topic.title) void arrange(topic.sessionId, { title: title.trim() || null })
-  }
-  if (naming) {
-    const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-      if (event.nativeEvent.isComposing || event.keyCode === 229) return
-      if (event.key === 'Enter') save(event.currentTarget.value)
-      if (event.key === 'Escape') setNaming(false)
-    }
-    return <li className="dt2-topic"><input className="dt2-input" autoFocus aria-label={copy.rename} maxLength={120} defaultValue={topic.title} placeholder={topic.original} onKeyDown={onKeyDown} onBlur={(event) => save(event.currentTarget.value)} /></li>
-  }
+  if (naming) return <li className="dt2-topic"><RenameInput topic={topic} onClose={() => setNaming(false)} /></li>
   return (
     <li className="dt2-topic" data-done={isDone(topic) ? '' : undefined}>
       <button type="button" className="dt2-topic-open" data-dt2-topic={topic.sessionId} onClick={() => openTopic(topic.sessionId)}>
@@ -115,14 +119,15 @@ function Binder({ group: { key, topics } }: { readonly group: Group }): ReactNod
 
 export function Shelf({ topics }: { readonly topics: readonly StudyTopic[] }): ReactNode {
   const copy = useStudyText()
-  const [chosen, setChosen] = useState<Shown>('all')
+  const [chosen, setChosen] = useState<Shown>()
   const [query, setQuery] = useState('')
   const here = topics.filter(({ deletedAt }) => !deletedAt)
   const out = here.filter(({ away }) => !away)
   const lists: Record<Shown, readonly StudyTopic[]> = { all: out, open: out.filter((topic) => !isDone(topic)), done: out.filter(isDone), away: here.filter(({ away }) => away), gone: topics.filter(({ deletedAt }) => deletedAt) }
-  const kinds = (['all', 'open', 'done', 'away', 'gone'] as const).filter((kind) => kind === 'all' || (lists[kind].length > 0 && (kind === 'gone' || lists[kind].length < here.length)))
-  // 收起来的最后一个也放回去了，这一栏就没了，回到全部
-  const shown = kinds.includes(chosen) ? chosen : 'all'
+  const kinds = (['all', 'open', 'done', 'away', 'gone'] as const).filter((kind) => kind === 'all' || (lists[kind].length > 0 && (kind === 'gone' || kind === 'away' || lists[kind].length < here.length)))
+  // 没有留在外面的课时，先显示收起来的，方便放回来。
+  const fallback = out.length === 0 && lists.away.length > 0 ? 'away' : 'all'
+  const shown = chosen && kinds.includes(chosen) ? chosen : fallback
   const words = query.trim().toLowerCase()
   const found = lists[shown].filter((topic) => nameOf(topic).toLowerCase().includes(words))
   return (
@@ -134,7 +139,7 @@ export function Shelf({ topics }: { readonly topics: readonly StudyTopic[] }): R
             {kinds.map((kind) => <button key={kind} type="button" className="dt2-kind-chip" aria-pressed={shown === kind} data-dt2-kind={kind} onClick={() => setChosen(kind)}>{copy.shelfKinds[kind]}<small>{lists[kind].length}</small></button>)}
           </div>
         )}
-        {here.length >= SEARCH_FROM && <label className="dt2-search"><Icon name="search" size={16} /><input type="search" className="dt2-input" placeholder={copy.search} aria-label={copy.search} value={query} onChange={(event) => setQuery(event.target.value)} /></label>}
+        {(here.length >= SEARCH_FROM || query !== '') && <label className="dt2-search"><Icon name="search" size={16} /><input type="search" className="dt2-input" placeholder={copy.search} aria-label={copy.search} value={query} onChange={(event) => setQuery(event.target.value)} /></label>}
       </header>
       {shown === 'gone' && <p className="dt2-muted dt2-shelf-note">{copy.removing.binNote}</p>}
       {found.length === 0

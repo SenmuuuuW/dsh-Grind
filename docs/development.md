@@ -4,7 +4,7 @@
 
 ## 开发状态
 
-现在是 `0.4.2`。更早的包叫 `2.0.0-beta.N`，数字大，其实更旧。改动大的升中间的数（0.5.0），修毛病、加小功能升最后的数（0.4.3）。
+现在是 `0.5.2`。更早的包叫 `2.0.0-beta.N`，数字大，其实更旧。改动大的升中间的数（0.6.0），修毛病、加小功能升最后的数（0.5.3）。
 
 - **诊断和路线**。从学习目标到自适应提问，再到带证据的白板和能自己改的课程路线，都在桌面版 DSH 上走通过。
 - **课程**。摸底、排课、上课、小测、回看已经连起来，用假模型在隔离的 DSH 里从头走通过，也在日常用的 DSH 里请真的 DeepSeek 讲过几节。白板讲课原来是单独的插件 `dsh-whiteboard-lecture`，现在并在里面。
@@ -40,8 +40,9 @@ pnpm build
 
 ### 端到端测试
 
-两个脚本都从本机安装的 DSH 桌面版提取宿主，默认读取 `/Applications/DeepSeek Harness.app`。
-浏览器检查需要 Google Chrome。以下命令都在仓库根目录运行。
+两个脚本默认从本机安装的 macOS 版 DSH 提取宿主（`/Applications/DeepSeek Harness.app`）。
+在 Linux / WSL2 上运行，可将 `DTUTOR_E2E_SOURCE` 指向已编译好的 DSH 源码目录（需包含 `apps/cli/lib/bin.js`），浏览器会自动探测系统 Chrome / Chromium 或 Playwright 缓存的 Chromium，也可通过 `CHROME_PATH` 指定（容器内如需关闭沙箱可加 `DTUTOR_E2E_NO_SANDBOX=1`）。pnpm 用系统里装的那个，想换一个就用 `DTUTOR_E2E_PNPM` 指定。
+浏览器检查需要 Google Chrome 或 Chromium。以下命令都在仓库根目录运行。
 
 #### M0 宿主接口
 
@@ -74,6 +75,7 @@ DTUTOR_E2E_ROOT=/tmp/dtutor-fallback sh tools/e2e/run-m1.sh --mock --persona nov
 先启动隔离宿主，再在另一个终端走一遍。分成 `course`（主页、一门课、小抄）、`old`（以前的两种模式）、`dsh`（从回答和文件过来学）三段，不写就都走；各配一个宿主可以同时跑。
 照着课本学是单独一段，换成 `node tools/e2e/book-walk.mjs`，课本是脚本自己编的。启动宿主时加上 `DTUTOR_MOCK_SEES=1`，模拟模型就能看图；想试别的文件，把路径用冒号隔开写进 `DTUTOR_E2E_PAPERS`。往年卷子那一段换成 `node tools/e2e/exam-walk.mjs`；扫描件和照片换成 `node tools/e2e/scan-walk.mjs`，图是用 Mac 现做的，所以只能在 Mac 上走；启动宿主和走的时候都加上 `DTUTOR_E2E_NO_EYES=1`，就当自己是 Windows 或 Linux。
 电路课那一段换成 `node tools/e2e/circuit-walk.mjs`：板上画图、自己改接线再举手、小测带图。
+课后题和手写换成 `node tools/e2e/work-walk.mjs`，启动宿主时也要加 `DTUTOR_MOCK_SEES=1`：手写认成文字、交上去、下一节从停住的那一步讲起。
 脚本也核对导师每次实际拿到的是哪套工具和规则。
 
 ```sh

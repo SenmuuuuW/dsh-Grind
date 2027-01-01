@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { LESSON, ANSWER } from './lesson.js'
-import { checkSteps, elementsOf, salvage } from '../../src/model/lecture/check.js'
+import { checkSteps, elementsOf } from '../../src/model/lecture/check.js'
+import { salvage } from '../../src/model/lecture/salvage.js'
 import { LOST_SAY, pointsAt } from '../../src/model/lecture/pointing.js'
 import { compileExpr } from '../../src/model/lecture/expr.js'
 import { findSnippet, parseInk, unitsOf } from '../../src/model/lecture/ink.js'
-import { curveAt, findRoute, layoutDiagram, layoutPlot, tokenSpan, wrapText, wrapValue } from '../../src/model/lecture/layout.js'
+import { curveAt, findRoute, layoutDiagram, layoutPlot, textWidth, wrapText, wrapValue } from '../../src/model/lecture/layout.js'
+import { stepAside, tokenSpan, tokenWidth } from '../../src/model/lecture/moving.js'
 import { StepSchema } from '../../src/model/lecture/schema.js'
 import { sentencesOf, speechMs } from '../../src/model/lecture/timing.js'
 import type { DiagramAction, Step } from '../../src/model/lecture/types.js'
@@ -22,6 +24,10 @@ describe('板书文字', () => {
   })
   it('还原多转义的换行，但不碰公式里的 \\nabla 和 \\neq', () => {
     expect(parseInk('第一行\\n第二行')).toHaveLength(2)
+    // 小数和并列的数不是编号
+    const heads = (text: string) => parseInk(text).map((b) => b.marker ?? b.kind)
+    expect(heads('3.9 kΩ\n4、8、9 号还没查\n1、2、3 都行')).toEqual(['text', 'text', 'text'])
+    expect(heads('1、3 个苹果\n2、5 个梨\n3.先算\n4) 再减')).toEqual(['1.', '2.', '3.', '4.'])
     expect(plain('$\\nabla f \\neq 0$')).toBe('<\\nabla f \\neq 0>')
   })
   it('没配对的 $ 当普通字，不吞掉后面的内容', () => {
@@ -70,7 +76,7 @@ describe('检查', () => {
       { say: '问', do: { type: 'ask', question: '？' } },
       { say: '读 `x`', do: { type: 'write', id: 'f', text: '重复' } },
     ]).join('\n')
-    for (const part of ['1: target "nope" is not a write', '2: nodes "cpu" and "mid" share', '3: no edge joins "mid" and "ram"', '4: formula "\\frac{1" does not typeset', '5: cannot read "2x"', '7: ask must be the final step', '8: say is a caption that is also read aloud', '8: id "f" is already used']) expect(issues).toContain(part)
+    for (const part of ['1: target "nope" is not a write', '2: nodes "cpu" and "mid" share', '3: no edge joins "mid" and "ram"', '4: formula "\\frac{1}" does not typeset', '5: cannot read "2x"', '7: ask must be the final step', '8: say is a caption that is also read aloud', '8: id "f" is already used']) expect(issues).toContain(part)
     expect(issues).not.toContain('6:')
   })
   it('改不对时去掉画不出来的动作，话还在', () => {
@@ -179,12 +185,49 @@ describe('排版和时长', () => {
       }
     }
   })
+  it('方块走过箭头上的字，字往旁边让开，也不撞到方框和别的字；碰不着的不动', () => {
+    // 知乎上有人截到「复制中」压着「复制」
+    const action = { type: 'diagram' as const, id: 'm', nodes: [{ id: 'app', label: '应用', row: 0, col: 0, value: '确认写入、发出读取' }, { id: 'main', label: '主库', row: 1, col: 0, value: '唯一接收写入' }, { id: 'copy', label: '从库', row: 1, col: 1, value: '只读副本' }], edges: [{ from: 'app', to: 'main', label: '写' }, { from: 'main', to: 'copy', label: '复制' }, { from: 'copy', to: 'app', label: '读' }] }
+    for (const width of [340, 560, 760]) {
+      const layout = layoutDiagram(action, width, [])
+      const send = { from: 'main', to: 'copy', label: '复制中' }
+      const by = stepAside(layout, 1, send)
+      expect(by).not.toBeUndefined()
+      expect(stepAside(layout, 0, send)).toBeUndefined()
+      if (!by) continue
+      const { at, lines } = layout.edges[1]!.label!
+      const route = findRoute(layout, 'main', 'copy')!
+      const [start, end] = tokenSpan(layout, route, 'main', 'copy', tokenWidth('复制中'))
+      for (const t of [start, (start + end) / 2, end]) {
+        const p = curveAt(route, t)
+        const apart = Math.abs(p.x - at.x - by.x) >= (tokenWidth('复制中') + textWidth(lines[0]!, 12)) / 2 || at.y + by.y + 4 <= p.y - 13 || at.y + by.y - 12 >= p.y + 13
+        expect(apart).toBe(true)
+      }
+    }
+  })
+  it('两框离得近、方块又长的，停下来不盖住框里的字', () => {
+    const layout = layoutDiagram({ type: 'diagram', id: 'm', nodes: [{ id: 'cpu', label: 'CPU', row: 0, col: 0 }, { id: 'ram', label: '内存', row: 0, col: 1 }], edges: [{ from: 'cpu', to: 'ram', label: '地址' }, { from: 'ram', to: 'cpu', label: '数据' }] }, 420, [])
+    const width = tokenWidth('第 7 格里的数')
+    const [, end] = tokenSpan(layout, findRoute(layout, 'ram', 'cpu')!, 'ram', 'cpu', width)
+    const cpu = layout.nodes[0]!
+    expect(curveAt(findRoute(layout, 'ram', 'cpu')!, end).x - width / 2).toBeGreaterThanOrEqual(cpu.x + cpu.w / 2 + textWidth('CPU', 14) / 2)
+  })
   it('折行先在空格和标点处断，长词才从中间断', () => {
     expect(wrapText('hello big world', 60, 10)).toEqual(['hello big', 'world'])
     for (const line of wrapText('读出 42；格子仍保留 42', 60, 13)) expect(line).not.toMatch(/^[，。；：、]/)
     expect(wrapText('abcdefghijkl', 36, 10)).toEqual(['abcdef', 'ghijkl'])
     expect(wrapText('', 50, 10)).toEqual([])
   })
+  it('一分为二的树：左边那枝排在父节点左下方；不是这种树的照导师写的格子', () => {
+    const node = (id: string, row: number, col: number) => ({ id, label: id, row, col })
+    const tree: DiagramAction = { type: 'diagram', id: 't', nodes: [node('5', 0, 1), node('3', 1, 0), node('8', 1, 2), node('2', 2, 0), node('4', 2, 1), node('9', 2, 3)], edges: [['5', '3'], ['5', '8'], ['3', '2'], ['3', '4'], ['8', '9']].map(([from, to]) => ({ from: from!, to: to! })) }
+    const mid = (action: DiagramAction) => { const at = new Map(layoutDiagram(action, 700).nodes.map((box) => [box.id, box.x + box.w / 2])); return (id: string) => at.get(id)! }
+    const x = mid(tree)
+    expect([x('2') < x('3'), x('3') < x('4'), x('3') < x('5'), x('5') < x('8'), x('8') < x('9')]).toEqual([true, true, true, true, true])
+    const ring = mid({ ...tree, edges: [...tree.edges, { from: '9', to: '5' }] })
+    expect(ring('2')).toBe(ring('3'))
+  })
+
   it('状态图允许自环：无上方同列节点时朝上，上方已有节点时朝下，重复自环仍拒绝', () => {
     const dfa: DiagramAction = {
       type: 'diagram', id: 'dfa',

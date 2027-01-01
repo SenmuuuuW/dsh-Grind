@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { chosenVoice, listVoices, systemVoice } from '../../src/client/lecture/voice.js'
+import { chosenVoice, listSapiVoices, listVoices, systemVoice } from '../../src/client/lecture/voice.js'
 
 class Utterance { voice: unknown; lang = ''; rate = 1; onstart?: () => void; onboundary?: (e: { charIndex: number }) => void; onend?: () => void; onerror?: () => void; constructor(readonly text: string) {} }
 function install(voices: { name: string; lang: string; localService: boolean; default: boolean }[]) {
@@ -14,6 +14,23 @@ const log = () => { const events: string[] = []; return { events, options: { rat
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('系统语音', () => {
+  it('SAPI 声音：任意 SAPI 引擎都接收、按语言筛并去重', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, voices: [
+      { name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN', source: 'adapter' },
+      { name: 'Microsoft Huihui Desktop', culture: 'zh-CN', source: 'system' },
+      { name: 'Third party SAPI voice', culture: 'zh-CN' },
+      { name: 'Microsoft Zira Online', culture: 'en-US', source: 'adapter' },
+      { name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN', source: 'adapter' },
+    ] }))))
+    expect(await listSapiVoices('zh')).toEqual([
+      { name: 'Microsoft Xiaoxiao Online', culture: 'zh-CN' },
+      { name: 'Microsoft Huihui Desktop', culture: 'zh-CN' },
+      { name: 'Third party SAPI voice', culture: 'zh-CN' },
+    ])
+    expect(await listSapiVoices('en')).toEqual([{ name: 'Microsoft Zira Online', culture: 'en-US' }])
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 500 })))
+    expect(await listSapiVoices('zh')).toEqual([])
+  })
   it('会联网合成的语音不用', async () => {
     vi.useFakeTimers()
     install([{ ...local, name: 'Google 普通话', localService: false }])
@@ -32,8 +49,8 @@ describe('系统语音', () => {
   it('多音字换好了再念；接着读时从原来那个字开始；英文课不动', async () => {
     const spoken = install([local, { ...local, name: 'Samantha', lang: 'en-US' }])
     const say = async (locale: 'zh' | 'en', text: string, from = 0): Promise<string> => { (await chosenVoice(locale, '', () => {}))!.speak(text, { ...log().options, from }); return spoken.at(-1)!.text }
-    expect(await say('zh', '它是奇函数，再看第 2 行。')).toBe('它是基函数，再看第 2 杭。')
-    expect(await say('zh', '它是奇函数，再看第 2 行。', 6)).toBe('再看第 2 杭。')
+    expect(await say('zh', '它是奇函数，再看第 2 行。')).toBe('它是基函数，再看第 二 杭。')
+    expect(await say('zh', '它是奇函数，再看第 2 行。', 6)).toBe('再看第 二 杭。')
     expect(await say('en', 'The word 奇函数 means odd function.')).toBe('The word 奇函数 means odd function.')
   })
   it('列表晚一点才加载出来，也等得到', async () => {
@@ -118,5 +135,27 @@ describe('系统语音', () => {
     const stop = (await systemVoice('zh'))!.speak('你好', options)
     stop(); spoken[0]!.onstart!(); spoken[0]!.onend!()
     expect(events).toEqual([])
+  })
+  it('DeepSeek 中文走单字 Unicode 拼音，失败切回系统语音时仍走同音字表；英文课不动', async () => {
+    const spoken = install([local, { ...local, name: 'Samantha', lang: 'en-US' }])
+    const sent: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      sent.push((JSON.parse(String(init?.body)) as { text: string }).text)
+      return new Response(JSON.stringify({ error: { code: 'failed' } }), { status: 500 })
+    }))
+    const zh = (await chosenVoice('zh', 'deepseek:stella', () => {}))!
+    const stopZh = zh.speak('样本方差和光滑曲线，它是奇函数。', log().options)
+    await vi.waitFor(() => expect(spoken.length).toBe(1))
+    expect(sent[0]).toBe('样本方chā和光滑qū线，它是基函数。')
+    // 切回系统兜底声音时，收到的是同音字替换后的文本，不带 Unicode 拼音
+    expect(spoken[0]!.text).toBe('样本方插和光滑曲线，它是基函数。')
+    stopZh()
+
+    const en = (await chosenVoice('en', 'deepseek:stella', () => {}))!
+    const stopEn = en.speak('Plot the 曲线 here.', log().options)
+    await vi.waitFor(() => expect(spoken.length).toBe(2))
+    expect(sent[1]).toBe('Plot the 曲线 here.')
+    expect(spoken[1]!.text).toBe('Plot the 曲线 here.')
+    stopEn()
   })
 })

@@ -1,20 +1,20 @@
 /** 白板本体：按段落排列讲过的内容，并跟着正在讲的地方滚动。 */
-import type { ReactNode } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Revise, Segment } from '../../../model/lecture/types.js'
 import type { Desk } from '../desk.js'
-import { focusOf, foldBoard, isCopy, pictureOf } from '../fold.js'
-import type { Item } from '../fold.js'
+import { focusOf, foldBoard, isCopy, pictureOf, type Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { FONT_FACES, familyOf, SIZE_PX, useBoardPrefs } from '../prefs.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
+import { splitVerdict } from '../../../model/lecture/instant.js'
 import { shownOf } from '../../../model/lecture/said.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { readBoard } from '../circle/read.js'
 import { inBox, middle, regionOf } from '../circle/shape.js'
 import type { Dot } from '../circle/shape.js'
+import { activeRow, followPair } from './pair.js'
 import { AskCard } from './ask.js'
 import { BarsCard } from './bars.js'
 import { SchematicCard } from '../../circuit/board.js'
@@ -23,8 +23,7 @@ import { DeriveCard, TableCard, TimelineCard } from './cards.js'
 import { DiagramCard } from './diagram.js'
 import { Earlier, earlierOf } from './earlier.js'
 import type { Turn } from './guess.js'
-import { EndCard } from './hero.js'
-import type { EndProps } from './hero.js'
+import { EndCard, type EndProps } from './hero.js'
 import type { TextJot } from '../../../model/lecture/jots.js'
 import type { Pause } from '../../../model/lecture/pauses.js'
 import { MoleculeCard } from './molecule.js'
@@ -33,23 +32,27 @@ import type { Picked, Ring } from './pen.js'
 import { CutCard } from './exam.js'
 import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
+import { lowest, useKeepClear } from './keep-clear.js'
 import { useReadFrom } from './read.js'
 import { FIGURES, isMain, kindsIn, pile, SCALED, SHEETS, some, splitting } from './piles.js'
 import type { Row } from './piles.js'
 import { PlaneCard } from './plane.js'
 import { PlotCard } from './plot.js'
+import { answerDrawing,alongside } from '../chalk/answered.js'
+import { ChalkCard } from '../chalk/board.js'
 import { PhysicsCard } from '../physics/lab.js'
 import { RayCard } from './ray.js'
 import { finishText, JotBar, JotEdges, JotGlass, JotLayer, Paper } from './jots.js'
 import { homeOf, sideways, usePan } from '../jot/pan.js'
-import { REST_MS } from '../jot/state.js'
-import type { Jots } from '../jot/state.js'
+import { REST_MS, type Jots } from '../jot/state.js'
 import type { Goto } from './retell-state.js'
 import { SceneCard } from './scene.js'
+import { alone, twins } from './twins.js'
 import { BraceCard, TermCard, VersusCard } from './terms.js'
-import { UnitView, WriteCard } from './write.js'
-
+import { heldUnits, WriteCard } from './write.js'
 export interface BoardProps extends EndProps {
+  readonly segments?: readonly Segment[] | undefined
+  readonly questionTopic?:string|undefined
   readonly player: LecturePlayer
   readonly view: PlayerView
   /** 出了小状况时的一句话，浮在底栏上方，不挡板书。 */
@@ -62,7 +65,7 @@ export interface BoardProps extends EndProps {
   readonly onHear?: ((segmentId: string) => void) | undefined
   readonly onReply: (segmentId: string, text: string | null) => Promise<void>
   /** 替学习者举手问一句。没有导师在的地方不给。 */
-  readonly onAsk?: ((text: string) => void) | undefined
+  readonly onAsk?: ((text: string, edit?: Revise) => void) | undefined
   /** 手里拿着笔：在板上画的都是在圈东西。什么都没圈到就给 null。 */
   readonly onCircle?: ((picked: Picked | null) => void) | undefined
   /** 板上的圈：刚圈的、等着回答的、回答过的。 */
@@ -72,15 +75,13 @@ export interface BoardProps extends EndProps {
   /** 换学习者来讲：结尾卡先收起来，`goto` 说白板翻到哪。`desk`：面前只摆这几张图和数据；没有就是整块白板，`covered` 时挡住关键的字。 */
   readonly talk?: { readonly covered: boolean; readonly goto: Goto | null; readonly desk: Desk | null; /** 正指着哪样东西讲。 */ readonly at?: string | undefined } | undefined
 }
-
 /** 回答框左右的内边距，和样式里的 .dt2-wb-group-answer 对应。 */
 const ANSWER_INSET = 48
 /** 白板够宽时，字和图各占一边，讲到后面图还看得见；先讲到的那样放左边。再窄就上下排。 */
 const SPLIT_WIDTH = 820
 const SPLIT_GAP = 44
 /** 摆在学习者面前的图：太窄了字看不清，就整张缩小；一张图不用撑满整块白板。 */
-const DESK_GAP = 18
-const DESK_PAD = 14
+const [DESK_GAP, DESK_PAD] = [18, 14]
 const DESK_NATURAL = 430
 const DESK_WIDEST = 620
 /** 有主图的那一段，图占大一点的那一半。 */
@@ -90,7 +91,7 @@ const HEAD_ROOM = 72
 /** 只有一栏时，一行太长读着累。 */
 const COLUMN_WIDTH = 760
 
-export function Board({ player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], jots, talk, ...end }: BoardProps): ReactNode {
+export function Board({ segments, questionTopic, player, view, notice, plain, look = null, onHear, onReply, onAsk, onCircle, rings = [], jots, talk, ...end }: BoardProps): ReactNode {
   const copy = useText()
   // 笔记的工具条打开时，底下多压住一条
   const DOCK_LAP = jots?.on ? 108 : 56
@@ -102,7 +103,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const [follow, setFollow] = useState(look === null)
   /** 自己读：导师说的话也摆在板上。换学习者来讲的时候收起来，不然就是照着念。 */
   const reading = view.reading && !talk
-  const groups = useMemo(() => foldBoard(view.beats, reading), [view.beats, reading])
+  const groups = useMemo(() => foldBoard(view.beats, segments, reading, width < SPLIT_WIDTH), [view.beats, segments, reading, width < SPLIT_WIDTH])
   const lessons = [...new Set(groups.filter(({ kind }) => kind === 'lesson').map(({ segmentId }) => segmentId))]
   const now = focusOf(groups, view.beats, view.active)
   /** 插话的时候，正课停在哪样东西上。 */
@@ -148,11 +149,11 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     setFollow(seen > 0 && seen >= Math.min(90, box.height / 2) && across >= Math.min(160, box.width / 2))
   }
   const onTouch = (): void => { touched.current = true; glance() }
-  usePan(scroller, jots?.on === true && jots.tool === 'hand', onTouch)
+  const swiping = usePan(scroller, jots?.on === true && jots.tool === 'hand', onTouch)
   const mine = useRef(jots)
   mine.current = jots
   const typed = useCallback((draft: TextJot, text: string): void => { if (mine.current) finishText(mine.current, draft, text) }, [])
-  /** 正写着就先不动白板，停笔一会儿再跟上。 */
+  /** 正写着、手指正划着，就先不动白板，停下来一会儿再跟上。 */
   const [rested, setRested] = useState(0)
 
   // 只滚白板自己，不用 scrollIntoView，免得把宿主页面也带着滚
@@ -160,7 +161,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     const el = scroller.current
     const target = spotted()
     if (!el || !target || reading || (!follow && !onCircle)) return undefined
-    if (jots?.busy()) { const wait = setTimeout(() => setRested((n) => n + 1), REST_MS + 200); return () => clearTimeout(wait) }
+    if (jots?.busy() || swiping()) { const wait = setTimeout(() => setRested((n) => n + 1), jots?.busy() ? REST_MS + 200 : 300); return () => clearTimeout(wait) }
     const box = target.getBoundingClientRect()
     // 拿起笔的时候，眼前有东西就不动，一动要圈的地方就跑了；从结尾卡过来眼前是空的，才滑回刚讲的地方
     if (onCircle && box.bottom > el.getBoundingClientRect().top + el.clientHeight * 0.55) return undefined
@@ -177,6 +178,8 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     if (settled.current === width && target.closest('.dt2-wb-col-draw') && left === el.scrollLeft && box.top >= pane.top && box.bottom <= pane.bottom - 20) return undefined
     const jump = settled.current !== width || matchMedia('(prefers-reduced-motion: reduce)').matches
     settled.current = width
+    const mate = activeRow(groups, view.active, placed, view.beats[view.active]) ?? (focus?.endsWith(':v') && placed(focus.slice(0, -2)))
+    if (mate && !onCircle && !jots?.on) return followPair(el, target, mate, jump, () => touched.current)
     // 图和正讲的东西一起露出来。装不下时先保住正讲的，图能露多少露多少；图自己会停住的、怎么也露不出多少的，正讲的就摆在中间
     const apart = (): number => {
       const centred = box.top - pane.top - spare
@@ -184,7 +187,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       const two = picture.closest('.dt2-wb-two')
       const tall = picture.getBoundingClientRect().height
       const high = (two ?? picture).getBoundingClientRect().top
-      const space = el.clientHeight - DOCK_LAP
+      const space = el.clientHeight - (target.querySelector('[data-dt2-wb-ask="open"]') ? 40 : DOCK_LAP)
       const spot = [HEAD_ROOM, 24].find((head) => Math.max(box.bottom, high + tall) - Math.min(high, box.top) + head <= space)
       if (spot !== undefined) return Math.min(high, box.top) - spot - pane.top
       const last = Math.min(box.top - 24, box.bottom - space) - pane.top
@@ -195,6 +198,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     // 轮到学习者时控制条会变高，得再让一让，别压住答题框
   }, [focus, view.active, follow, width, view.phase === 'asking', rested])
 
+  useKeepClear({ scroller, target: spotted, picture: () => placed(pictureOf(groups, view.beats, view.active, FIGURES)), when: [focus, width, size, view.phase === 'asking'], on: () => follow && !reading && !onCircle && !jots?.busy() && !swiping(), lap: DOCK_LAP })
   useReadFrom({ scroller, width, touched, placed, since: reading && look === null ? view.since ?? view.beats[groups.findLast(({ beat }) => beat <= view.active)?.beat ?? 0]?.key : undefined })
 
   // 翻回去看过以后又点了接着讲：白板重新跟上，不然后面讲的和下课的清单都在屏幕外面。讲的时候自己往回翻，不去抢
@@ -222,9 +226,9 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     setFollow(false)
     // 翻过去以后亮一下，一眼看得出说的是哪样东西
     if (light) { target.removeAttribute('data-lit'); void target.offsetWidth; target.setAttribute('data-lit', '') }
-    const [box, pane, left] = [target.getBoundingClientRect(), el.getBoundingClientRect(), sideways(el, target)]
-    if (left === el.scrollLeft && box.top >= pane.top + 12 && box.bottom <= pane.bottom - 40) return
-    el.scrollTo({ left, top: el.scrollTop + box.top - pane.top - Math.max(24, (pane.height - box.height) / 3), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    const [box, pane, left, low] = [target.getBoundingClientRect(), el.getBoundingClientRect(), sideways(el, target), lowest(target)]
+    if (left === el.scrollLeft && box.top >= pane.top + 12 && low <= pane.bottom - 40) return
+    el.scrollTo({ left, top: el.scrollTop + box.top - pane.top - Math.max(24, (pane.height - low + box.top) / 3), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   // 换学习者来讲：指到哪、标到哪，白板就翻到哪；讲完收起来，回到结尾卡
   const talking = talk !== undefined
@@ -274,7 +278,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
   const card = (item: Item, room: number, scale = SCALED.has(item.kind) ? figure : 1): ReactNode => {
     const width = Math.floor(room / scale)
     switch (item.kind) {
-      case 'write': return <WriteCard item={item} player={player} />
+      case 'write': return <WriteCard item={item} player={player} beat={view.beats[item.beat]} />
       case 'page': return <PageCard item={item} player={player} width={width} look={lookAtPage(item.at)} />
       case 'exam': case 'clip': return <CutCard item={item} player={player} width={width} />
       case 'diagram': return <DiagramCard item={item} player={player} width={width} active={view.active} />
@@ -287,10 +291,11 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       case 'term': return <TermCard item={item} player={player} />
       case 'brace': return <BraceCard item={item} player={player} />
       case 'versus': return <VersusCard item={item} player={player} />
-      case 'picture': return <PictureCard item={item} player={player} />
+      case 'picture': return <PictureCard item={item} player={player} width={width} />
       case 'molecule': return <MoleculeCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'schematic': return <SchematicCard item={item} player={player} turn={turnOf(item.beat)} />
       case 'circuit': return <CircuitCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
+      case 'chalk': return <ChalkCard width={width} item={item} player={player} turn={turnOf(item.beat)} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'physics': return <PhysicsCard follow={follow} item={item} player={player} turn={turnOf(item.beat)} playing={view.phase === 'playing'} frozen={!talking && (!!onCircle || view.phase === 'interrupted')} />
       case 'ray': return <RayCard item={item} player={player} width={width} turn={turnOf(item.beat)} />
       case 'scene': return <SceneCard item={item} player={player} width={width} free={view.phase !== 'playing'} />
@@ -309,7 +314,7 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     return (
       <div className="dt2-wb-desk" data-dt2-wb-desk={pictures.length}>
         {facts.length > 0 && <div className="dt2-wb-facts" role="group" aria-label={copy.deskFacts}>{facts.map(({ at, from, units }) => {
-          return <div key={`${at}-${from}`} data-beat={at} data-at={at} className="dt2-wb-item dt2-wb-fact"><div className="dt2-wb-line"><div className="dt2-wb-line-body">{units.map((unit, i) => <UnitView key={i} unit={unit} index={from + i} shown />)}</div></div>{ringsAt(at)}</div>
+          return <div key={`${at}-${from}`} data-beat={at} data-at={at} className="dt2-wb-item dt2-wb-fact"><div className="dt2-wb-line"><div className="dt2-wb-line-body">{heldUnits(units, from, true)}</div></div>{ringsAt(at)}</div>
         })}</div>}
         {pictures.length > 0 && <div className="dt2-wb-cards" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, ${DESK_WIDEST}px))` }}>{pictures.map((item) => {
           const { at } = item
@@ -320,10 +325,10 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
     )
   }
 
-  const items = (list: readonly Item[], room: number): ReactNode => list.map((item) => {
+  const items = (list: readonly Item[], space: number): ReactNode => twins(list, space, (item, room) => {
     const { at } = item
     return (
-    <div key={at} data-beat={at} data-at={at} data-line={lineOf(at, item.kind)} data-copy={isCopy(item) ? '' : undefined} data-main={isMain(item) ? '' : undefined} className={at === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{copy.crossed}</span>}{ringsAt(at)}{jotsAt(item)}</div>
+    <div key={at} data-beat={at} data-at={at} data-line={lineOf(at, item.kind)} data-copy={isCopy(item) ? '' : undefined} data-main={isMain(item) ? '' : undefined} className={at === now ? 'dt2-wb-item dt2-wb-item-now' : 'dt2-wb-item'} data-crossed={item.crossed === undefined ? undefined : ''} style={SCALED.has(item.kind) ? { zoom: figure } : undefined}>{card(item, room)}{item.crossed !== undefined && <span className="dt2-wb-crossed"><Icon name="alert" size={14} />{item.slip ? copy.crossed : copy.wrongWay}</span>}{ringsAt(at)}{jotsAt(item)}</div>
     )
   })
 
@@ -333,26 +338,27 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
       <div ref={scroller} className="dt2-wb-board" data-dt2-wb-board="" data-retell={talking || undefined} data-pen={onCircle ? '' : undefined} data-covered={talk?.covered && !desk ? '' : undefined} data-desk={desk ? '' : undefined} data-jotting={jots?.on ? jots.tool : undefined} onWheel={onTouch} onTouchMove={onTouch} onScroll={glance}>
         <Paper bare={plain === true}><div ref={sheet} className="dt2-wb-sheet" data-dt2-wb-size={size} style={{ fontFamily: familyOf(font), fontSize: text }}>
           {desk ? laid(desk) : groups.map((group, index) => {
-            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(group.instant)} /></p></section>
+            const answered=group.instant===undefined?undefined:answerDrawing(groups,index,view.beats,questionTopic)
+            if (group.instant !== undefined) return <section key={group.key} className="dt2-wb-group dt2-wb-instant" data-beat={group.key} data-dt2-wb-instant="" data-dt2-wb-group={group.segmentId}><TutorFace size={34} /><p><Line text={shownOf(splitVerdict(group.instant).why)} /></p>{answered&&<div className="dt2-wb-item" data-beat={group.key} data-at={group.key} data-reveal="" style={{gridColumn:'1 / -1',minWidth:0}}>{card(answered,Math.min(COLUMN_WIDTH,width))}{ringsAt(group.key)}</div>}</section>
             const inset = group.kind === 'answer' ? ANSWER_INSET : 0
             // 先猜、演示、对照始终占用同一张纸。恢复讲解时才把原有笔记放回去。
-            const covered = group.items.find(i => i.kind === 'physics' && i.action.guess &&
+            const covered = group.items.find(i => (i.kind === 'physics' || i.kind === 'chalk') && i.action.guess &&
               (player.heldAt(i.beat) || (player.guessAt(i.beat) && (view.active === i.beat || player.parkedAt(i.beat)))))
             const two = !covered && split.has(group.segmentId) && group.items.length > 0
             const own = kinds.get(group.segmentId)
             // 这一段里有主图或者实验：图那边只放它，别的都放字那边，它一直停在眼前，提问的时候也看得见
-            const main = own?.has('scene') === true || own?.has('physics') === true
+            const main = own?.has('scene') === true || own?.has('physics') === true || own?.has('chalk') === true
             const both = width - inset - SPLIT_GAP
             const drawRoom = Math.floor(both * (main ? MAIN_SHARE : 0.5))
             const room = two ? (main ? both - drawRoom : drawRoom) : Math.min(COLUMN_WIDTH, width - inset)
-            const rows = two ? pile(group.items, some(own, FIGURES), main) : []
+            const rows = two ? pile(group.items, some(own, FIGURES), main, drawRoom) : []
             // 先讲到的放左边，后面几排都照第一排
             const left = rows[0]?.pictures[0] === group.items[0]
             const earlier = two && main && !talk ? earlierOf(groups, index) : []
             const ring = group.kind === 'answer' ? rings.find(({ answer }) => answer === group.segmentId) : undefined
             const row = ({ notes, pictures }: Row, i: number): ReactNode => {
               const words = <div key="notes" className="dt2-wb-col">{i === 0 && earlier.length > 0 && <Earlier list={earlier} onLook={(at) => turnTo(({ dataset }) => dataset.at === at, true)} />}{items(notes, room)}</div>
-              const drawings = <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={pictures.length === 1 ? '' : undefined}>{items(pictures, drawRoom)}</div>
+              const drawings = <div key="pictures" className="dt2-wb-col dt2-wb-col-draw" data-one={alone(pictures, drawRoom) ? '' : undefined}>{items(pictures, drawRoom)}</div>
               return <div key={i} className="dt2-wb-two" style={main ? { gridTemplateColumns: left ? `${drawRoom}px minmax(0, 1fr)` : `minmax(0, 1fr) ${drawRoom}px` } : undefined}>{left ? [drawings, words] : [words, drawings]}</div>
             }
             return (
@@ -370,10 +376,10 @@ export function Board({ player, view, notice, plain, look = null, onHear, onRepl
                   {onHear && group.kind === 'lesson' && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon dt2-wb-hear" data-dt2-wb-hear={group.segmentId} aria-label={copy.hearAgain} title={copy.hearAgain} onClick={() => { setFollow(true); onHear(group.segmentId) }}><Icon name="refresh" size={16} /></button>}
                 </div>
               )}
-              {two ? rows.map(row) : group.items.some(({ kind }) => kind === 'physics')
+              {two ? rows.map(row) : group.items.some(({ kind }) => kind === 'physics'||kind === 'chalk')
                 // 量到宽度前、窄屏和先猜时沿用双栏里放图的那个节点。改排版不卸载实验，也不打乱单栏原有顺序。
-                ? [<div key={0} style={{ display: 'contents' }}><div key="pictures" style={{ display: 'contents' }}>{items(covered ? [covered] : group.items, room)}</div></div>]
-                : items(group.items, room)}
+                ? [<div key={0} style={{ display: 'contents' }}><div key="pictures" style={{ display: 'contents' }}>{items(covered ? [covered] : alongside(group.items,view.active,view.beats[view.active]), room)}</div></div>]
+                : items(alongside(group.items,view.active,view.beats[view.active]), room)}
             </section>
             )
           })}

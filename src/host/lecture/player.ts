@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
-import type { SharedLesson } from '../../model/lecture/types.js'
+import { stepActions, type SharedLesson } from '../../model/lecture/types.js'
 
 /** 更正也可能新开一张实验。tune 沿用起始步骤的模型。 */
 export function lessonModels(parts: SharedLesson['parts']): string[] {
   return parts.flatMap(({steps,fixes=[]})=>[...steps,...fixes.flatMap(f=>f.steps)]
-    .flatMap(({do:a})=>a?.type==='physics'?[a.model]:[]))
+    .flatMap(stepActions).flatMap(a=>a.type==='physics'?[a.model]:[]))
 }
 
 interface Index {

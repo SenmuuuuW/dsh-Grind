@@ -22,7 +22,7 @@ const lesson = (id: string, title: string, day = 1, kind: PlanLesson['kind'] = '
 const BASE: Course = { v: 1, sessionId: 'a', kind: 'review', topic: '极限和导数', locale: 'zh', createdAt: at, rounds: [], lastLesson: 0 }
 const ROUND = { id: 'r-1', askedAt: at, questions: [{ question: '哪一步你能自己做完？', options: ['求极限', '求导', '都不行'], multi: true }] }
 const PLAN = { rev: 1, note: '先补极限', by: 'tutor' as const, lessons: [lesson('l1', '极限'), lesson('l2', '导数', 2), lesson('l3', '模拟考', 3, 'test')] }
-const quiz = (answers: (number | null)[]): Quiz => ({ v: 1, sessionId: 'a', lessonId: 'l3', no: 1, createdAt: at, answers, questions: [
+const quiz = (answers: Quiz['answers']): Quiz => ({ v: 1, sessionId: 'a', lessonId: 'l3', no: 1, createdAt: at, answers, questions: [
   { question: '1 + 1 = ?', options: ['1', '2'], right: 1, why: '数一数' }, { question: '2 + 2 = ?', options: ['4', '5'], right: 0, why: '再数一数' },
 ] })
 
@@ -266,8 +266,8 @@ describe('路线', () => {
     expect($(it, '.dt2-route-head').textContent).toContain(zh ? '4 小时 12 分钟' : '4 h 12 min')
     const estimate = $(it, '[data-dt2-schedule]')
     expect(estimate.textContent).toContain(zh ? '3 小时至 5 小时' : '3 h to 5 h')
-    expect(estimate.textContent).toContain(zh ? '第 1 周安排了 1 小时 6 分钟' : 'Week 1 has 1 h 6 min')
-    expect(estimate.textContent).toContain(zh ? '低于' : 'below')
+    expect(estimate.textContent).toContain(zh ? '上课每周约 1 小时 6 分钟' : 'Lessons take about 1 h 6 min a week')
+    expect(estimate.textContent).toContain(zh ? '自己练' : 'yours to practise')
     expect(estimate.textContent).toContain(zh ? '课后小测' : 'after-class quizzes')
     expect(estimate.querySelectorAll('li')).toHaveLength(4)
     expect(posts).toHaveLength(0)
@@ -459,6 +459,10 @@ describe('小测', () => {
     if (mode === '部分' || mode === '全对') {
       expect(result.querySelector('[data-dt2-first-step]')).toBeNull()
       expect(result.textContent).toContain(mode === '部分' ? '哪一步' : '全对')
+      // 点了要新题，马上看得到在出
+      await press($(result, '[data-dt2-action="retake"]'))
+      expect(it.querySelector('[data-dt2-quiz-result]')).toBeNull()
+      expect(it.textContent).toContain('导师正在出题')
       return
     }
     expect($(result, '[data-dt2-first-step]').textContent).toContain(test.points[0])
@@ -508,6 +512,23 @@ describe('小测', () => {
     expect(it.querySelector('[data-dt2-astray], [data-dt2-lettered]')).toBeNull()
     await press($(it, '[data-dt2-action="next-question"]'))
     expect($(it, '.dt2-cq-result [data-dt2-lettered]').textContent).toBe('A 1B 2')
+  })
+  it('能回头看上一题，也能先跳过', async () => {
+    const it = await board()
+    const disabled = (name: string): boolean => ($(it, `[data-dt2-action="${name}"]`) as HTMLButtonElement).disabled
+    expect(disabled('last-question')).toBe(true)
+    await press($(it, '[data-dt2-action="skip-question"]'))
+    expect(posts.at(-1)).toMatchObject({ path: '/quiz/skip', body: { no: 1, index: 0 } })
+    await press(options(it)[1]!)
+    await press($(it, '[data-dt2-action="next-question"]'))
+    expect($(it, '.dt2-grill-q').textContent).toBe('2 + 2 = ?')
+    // 最后一题没有可跳的了
+    expect(disabled('skip-question')).toBe(true)
+    await press($(it, '[data-dt2-action="last-question"]'))
+    expect($(it, '.dt2-grill-q').textContent).toBe('1 + 1 = ?')
+    expect($(it, '.dt2-verdict').dataset.right).toBe('true')
+    await press($(it, '[data-dt2-action="ahead-question"]'))
+    expect($(it, '.dt2-quiz-card').dataset.answered).toBe('false')
   })
   it('说不准也是一种回答', async () => {
     const it = await board()

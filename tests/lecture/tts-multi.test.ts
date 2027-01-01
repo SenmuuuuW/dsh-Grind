@@ -54,14 +54,19 @@ describe('模型与安全校验', () => {
   it('正确解析多种来源的音色选择并校验偏好格式', () => {
     expect(parseVoiceChoice('')).toEqual({ provider: 'system' })
     expect(parseVoiceChoice('system:Tingting')).toEqual({ provider: 'system', name: 'Tingting' })
+    expect(parseVoiceChoice('sapi:Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)')).toEqual({ provider: 'sapi', name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)' })
     expect(parseVoiceChoice('deepseek:stella')).toEqual({ provider: 'deepseek', voice: 'stella' })
     expect(parseVoiceChoice('gptsovits:gs-abc123')).toEqual({ provider: 'gptsovits', voiceId: 'gs-abc123' })
     expect(parseVoiceChoice('openai:oa-1:v-2')).toEqual({ provider: 'openai', endpointId: 'oa-1', voiceId: 'v-2' })
     expect(parseVoiceChoice('gptsovits:../bad')).toEqual({ provider: 'system' })
+    expect(parseVoiceChoice('sapi:   ')).toEqual({ provider: 'system' })
+    expect(parseVoiceChoice(`sapi:${'x'.repeat(161)}`)).toEqual({ provider: 'system' })
 
     expect(VOICE_PREF_RE.test('gptsovits:gs-abc123')).toBe(true)
     expect(VOICE_PREF_RE.test('openai:oa-1:v-2')).toBe(true)
+    expect(VOICE_PREF_RE.test('sapi:Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)')).toBe(true)
     expect(VOICE_PREF_RE.test('gptsovits:../bad')).toBe(false)
+    expect(VOICE_PREF_RE.test('sapi:')).toBe(false)
 
     expect(inferVoiceVersion({ sovitsWeights: '/w/s2Gv2Pro.pth' }, 'v5turbo')).toBe('v2Pro')
     expect(inferVoiceVersion({ sovitsWeights: '/m/v4/ami_e10.pth' }, 'v5turbo')).toBe('v4')
@@ -299,6 +304,38 @@ describe('多来源 HTTP 路由与合成集成', () => {
     await handler(req as never, res as never, {})
     return res
   }
+
+  it('接好的服务：没重新填 Key 就用存着的去取声音，存的和报错里都看不到 Key', async () => {
+    const store = await new TtsStore(await mkdtemp(join(tmpdir(), 'dt2-tts-own-'))).open()
+    const seen: string[] = []
+    let broken = false
+    const send = vi.fn<typeof fetch>(async (input, init) => {
+      seen.push(new Headers(init?.headers).get('xi-api-key') ?? '')
+      if (broken) return new Response(JSON.stringify({ detail: { message: 'bad key secret-key-123456' } }), { status: 401 })
+      return String(input).includes('/voices') ? new Response(JSON.stringify({ voices: [{ voice_id: 'v1', name: 'Ana' }] })) : new Response(Buffer.from(`ID3${'x'.repeat(200)}`), { headers: { 'content-type': 'audio/mpeg' } })
+    })
+    const speech = new Speech({ ready: async () => false, key: async () => undefined }, send, await mkdtemp(join(tmpdir(), 'dt2-tts-own-')), 0, { store, runtime: new GptSovitsRuntime({ send }) })
+    const handler = createVoiceHandler(speech, { store, runtime: new GptSovitsRuntime({ send }), prompt: () => ({ prompted: true }) })
+    const service = { kind: 'elevenlabs', baseUrl: 'https://api.elevenlabs.io', model: 'eleven_v3', responseFormat: 'mp3', extra: { lang: 'es' } }
+
+    const saved = await invoke(handler, 'POST', '/openai/endpoint', { ...service, name: 'ElevenLabs', apiKey: 'secret-key-123456', voices: [{ name: 'Ana', voice: 'v1' }] })
+    expect(saved.statusCode).toBe(200)
+    expect(String(saved.body)).not.toContain('secret-key-123456')
+    const [endpoint] = (JSON.parse(String(saved.body)) as { openai: { id: string; kind: string; voices: { id: string }[] }[] }).openai
+    expect(endpoint!.kind).toBe('elevenlabs')
+
+    const listed = await invoke(handler, 'POST', '/openai/voices', { ...service, id: endpoint!.id, locale: 'zh' })
+    expect(JSON.parse(String(listed.body))).toEqual({ ok: true, voices: [{ voice: 'v1', name: 'Ana', about: '' }] })
+    const clip = await speech.speakChoice('Hola', `openai:${endpoint!.id}:${endpoint!.voices[0]!.id}`)
+    expect(clip.contentType).toBe('audio/mpeg')
+    expect(seen.filter(Boolean)).toEqual(['secret-key-123456', 'secret-key-123456'])
+
+    broken = true
+    const denied = await invoke(handler, 'POST', '/openai/voices', { ...service, id: endpoint!.id, locale: 'zh' })
+    expect(denied.statusCode).toBe(502)
+    expect(String(denied.body)).toContain('bad key ***')
+    expect(String(denied.body)).not.toContain('secret-key-123456')
+  })
 
   it('支持 OpenAI 兼容与 GPT-SoVITS 配置、上传音频、合成与 DSH 会话提示词触发', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'dt2-tts-http-'))

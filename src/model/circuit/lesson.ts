@@ -1,4 +1,5 @@
-import { copyCircuit, meter, netlist, num, resistive, units } from './plan.js'
+import { drawnFacts, drawnOnly, wiringProblems } from './drawn.js'
+import { copyCircuit, layout, meter, netlist, num, resistive, units } from './plan.js'
 import type { Circuit, Schematic } from './plan.js'
 import { junction, measured, solveDC } from './solve.js'
 import type { Solved } from './solve.js'
@@ -19,7 +20,13 @@ export function rewired(old:Schematic,move:Rewire):Schematic{
     if(p&&edit.value!==undefined)p.value=edit.value
     if(p&&edit.closed!==undefined)p.closed=edit.closed
   }
-  return {...old,circuit,trace:move.trace??edit?.id??(move.circuit?'path':old.trace)}
+  const next={...old,circuit,trace:move.trace??edit?.id??(move.circuit?'path':old.trace)}
+  // A caption can quote the old inputs or their calculated readings. A
+  // trace only moves the probe. Keep structural names such as “R2 与 R3”.
+  if((edit||move.circuit)&&old.label&&netlist(old.circuit)!==netlist(circuit)&&
+    /(?<![a-z\d])\d|[=＝]\s*[+-]?\d|\d\s*(?:Ω|欧|伏|安|瓦|[μmk]?[VWA]\b)/i.test(old.label.normalize('NFKC')))
+    delete next.label
+  return next
 }
 export function nodeOf(d:Circuit,trace?:string){
   return trace?.startsWith('kcl-')?d.nodes?.find(n=>n.name===trace.slice(4))?.at:undefined
@@ -38,6 +45,16 @@ export function checkDrawing(old:Schematic,move?:Rewire):string[]{
   }
   const {trace,circuit}=move?rewired(old,move):old
   const errors:string[]=[]
+  if(drawnOnly(circuit)){
+    errors.push(...wiringProblems(circuit))
+    const drawn=errors.length?undefined:layout(circuit)
+    if(drawn&&!drawn.ok)errors.push(drawn.issue[1])
+    if((move?undefined:old.guess))errors.push('A guess needs a reading, and this circuit is only drawn. Leave out guess, or end the part with ask.')
+    const names=new Set([...circuit.parts.map(p=>p.id),...(circuit.nodes??[]).map(n=>n.name),...(circuit.ends??[]).flatMap(e=>e.name??[]),'path','nodes'])
+    const lost=trace?.split('-').filter(one=>!names.has(one))??[]
+    if(lost.length)errors.push(`trace: ${lost.join(', ')} is not in this drawing; it has ${[...names].slice(0,-2).join(', ')}`)
+    return errors
+  }
   const s=solveDC(circuit)
   if(!s.ok)errors.push(s.issue[1])
   if(circuit.hide)errors.push('hide is only for a quiz. Give the known inputs on the board.')
@@ -49,6 +66,7 @@ export function checkDrawing(old:Schematic,move?:Rewire):string[]{
   return errors
 }
 export function diagramFacts(d:Circuit,trace?:string){
+  if(drawnOnly(d))return drawnFacts(netlist(d))
   const s=solveDC(d)
   if(!s.ok)return s.issue[1]
   const read=d.parts.filter(p=>p!==s.source).map(p=>{

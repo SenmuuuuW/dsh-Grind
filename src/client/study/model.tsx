@@ -139,7 +139,7 @@ export function ModelButton(): ReactNode {
               {now === 'unread' && <button type="button" className="dt2-btn" style={{ alignSelf: 'flex-start' }} onClick={() => { void look() }}>{copy.retry}</button>}
 
               <section className="dt2-set-sec">
-                <p className="dt2-set-note">{own && efforts.length > 0 ? model.noteApart : model.note}</p>
+                <p className="dt2-set-note">{own ? model.note : model.noteFollow}</p>
               </section>
             </div>
           </div>

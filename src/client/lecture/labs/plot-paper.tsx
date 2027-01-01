@@ -4,7 +4,14 @@ import {Guide,Tag,muted,faint,blue,Pin,Drag,paper} from './paper.js'
 import {digits} from '../../../model/lecture/physics/controls.js'
 import {Label} from './step-paper.js'
 
-export const clean=(v:number,n=3)=>digits(v,n)
+/** 图上给人看的数：1 以上最多三位小数，1 以下最多四位有效数字。收完只剩一两位、看着像个整齐数的（0.200001、1.99999），原样留着。 */
+export function clean(v:number,n=3){
+  const size=Math.abs(v),keep=size<1?4:size<1e5?Math.floor(Math.log10(size))+4:n
+  if(!Number.isFinite(v)||!v||n<=keep)return digits(v,n)
+  const full=digits(v,n),short=digits(v,keep)
+  const left=short.replace(/e.*$/,'').replace(/\D/g,'').replace(/^0+/,'').length
+  return Number(short)!==Number(full)&&(left<=2||Number.isInteger(Number(short)))?full:short
+}
 export const space=(compact=false)=>({w:compact?400:640,h:compact?400:320})
 export function plane(w:number,h:number,x0:number,x1:number,y0:number,y1:number,
   {top=48,bottom=52,left=50,right=32,equal=false}:{top?:number;bottom?:number;left?:number;right?:number;equal?:boolean}={}){

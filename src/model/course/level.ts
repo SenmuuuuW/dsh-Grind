@@ -52,7 +52,7 @@ export const NONE_YET: Record<Locale, string> = { zh: '这些都还没学过', e
 /** 导师自己已经写了这样一项的，就用它那一项。 */
 const OWN_NONE = /^(?:以上|上面|这些|这几个)?\s*(?:全|全部|都|一个|哪个)?\s*(?:都|也)?\s*(?:还)?\s*(?:没有?(?:学|接触|听说?|见)过|不(?:会|懂|知道|了解|认识|熟))(?:这些)?(?:[，,].*)?$|^(?:none of (?:these|them|the above)|(?:i )?(?:have ?n[o'’]t|haven['’]t|never) (?:learned|seen|met|heard of|studied) (?:any|these|them|it).*)$/i
 /** 问的是打算和大纲，不是会不会。 */
-const ABOUT_PLANS = /想(?:用|拿|做|达到|学到)|打算|目的|目标|用它|考纲|大纲|教材|课本|哪(?:一?本|个版本|年级)|多少时间|为什么|怎么会|\b(?:want to|plan to|syllabus|textbook|goal|purpose|which exam|why)\b/i
+const ABOUT_PLANS = /想(?:先|要)?(?:用|拿|做|达到|学到|弄|搞|听|了解|知道|解决|看懂)|(?:感兴趣|好奇|卡在)|打算|目的|目标|用它|考纲|大纲|教材|课本|哪(?:一?本|个版本|年级)|多少时间|为什么|怎么会|想法和你|\b(?:want to|plan to|syllabus|textbook|goal|purpose|which exam|why)\b/i
 
 interface Asked { question: string; options: readonly string[]; multi?: boolean | undefined; newcomer?: boolean | undefined; before?: boolean | undefined; none?: string | undefined }
 export function withWayOut<T extends Asked>(question: T, locale: Locale): T & Asked {

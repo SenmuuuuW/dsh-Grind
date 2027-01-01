@@ -17,6 +17,8 @@ export interface Page {
     readonly rows: Row[];
     readonly links: Link[];
 }
+/** 别处拿来的一小段字：`&amp;` 换回来，多的空白去掉。 */
+export declare const wordsOf: (text: string) => string;
 export declare const sizeOf: (rows: readonly Row[]) => number;
 /** 少于这么多字，就当没读到东西：多半靠脚本才显示，或者只有一张图。 */
 export declare const THIN = 400;

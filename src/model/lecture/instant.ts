@@ -14,6 +14,13 @@ export function preparedReply({ steps }: Pick<Segment, 'steps'>, reply: string |
   return at < 0 ? undefined : ask.replies[at]
 }
 
+/** 马上回的那句话写在板上的气泡里；开头的「对。」「不对。」归下面的字幕说，两处不重复。 */
+const VERDICT = /^(?:不?对。|(?:Right|Not this one)\. )(?=\S)/
+export const splitVerdict = (said: string): { readonly verdict?: string; readonly why: string } => {
+  const verdict = VERDICT.exec(said)?.[0]
+  return verdict === undefined ? { why: said } : { verdict: verdict.trim(), why: said.slice(verdict.length) }
+}
+
 /** 跳过不判对错。旧课缺单独的跳过说明时，只取与正解对应的理由。 */
 export function skipExplanation(ask: AskAction): string | undefined {
   const { options, replies } = ask

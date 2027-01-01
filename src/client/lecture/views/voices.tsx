@@ -13,7 +13,7 @@ import { SelectMenu } from '../../ui/select-menu.js'
 import type { SelectGroup } from '../../ui/select-menu.js'
 import { setBoardPrefs, useBoardPrefs } from '../prefs.js'
 import { useText } from '../text.js'
-import { listVoices } from '../voice.js'
+import { listSapiVoices, listVoices } from '../voice.js'
 
 /** `ownOnly`：只列电脑自带的，存成文件的课用。 */
 export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale; readonly ownOnly?: boolean }): ReactNode {
@@ -21,12 +21,18 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
   const { voice } = useBoardPrefs()
   const tts = useTtsState()
   const [own, setOwn] = useState<readonly { readonly name: string; readonly good: boolean }[]>([])
+  const [sapi, setSapi] = useState<readonly { readonly name: string; readonly culture: string }[]>([])
   const sample = useSamplePlayer(locale)
   const trying = sample.playingId !== null
 
   useEffect(() => {
     let live = true
     void listVoices(locale).then((list) => { if (live) setOwn(list) })
+    if (!ownOnly) {
+      void listSapiVoices(locale).then((list) => { if (live) setSapi(list) })
+    } else {
+      setSapi([])
+    }
     if (!ownOnly) void refreshTtsState()
     return () => { live = false }
   }, [locale, ownOnly])
@@ -35,6 +41,7 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
   const gsVoices = tts.gptsovits?.voices ?? []
   const openAiGroups = tts.openai.filter((ep) => ep.voices.length > 0)
   const cloud = voice.startsWith('deepseek:')
+  const isSapi = voice.startsWith('sapi:')
   const isGs = voice.startsWith('gptsovits:')
   const isOpenAi = voice.startsWith('openai:')
 
@@ -48,6 +55,12 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
         ],
       },
     ]
+    if (!ownOnly && sapi.length > 0) {
+      out.push({
+        label: copy.sapiVoices,
+        options: sapi.map(({ name }) => ({ value: `sapi:${name}`, label: name })),
+      })
+    }
     if (!ownOnly && gsVoices.length > 0) {
       out.push({
         label: copy.gptsovitsVoices,
@@ -67,10 +80,12 @@ export function VoicePick({ locale, ownOnly = false }: { readonly locale: Locale
       })
     }
     return out
-  }, [copy, gsVoices, openAiGroups, own, ownOnly, ready])
+  }, [copy, gsVoices, openAiGroups, own, ownOnly, ready, sapi])
 
   const hint = ready === false && cloud
     ? copy.voiceTrouble('no-account', copy.deepseekVoice, true)
+    : isSapi
+      ? copy.sapiHint
     : isGs
       ? copy.gptsovitsHint
       : isOpenAi

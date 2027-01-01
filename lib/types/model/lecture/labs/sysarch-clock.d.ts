@@ -1,0 +1,40 @@
+import { type Params } from './lab-kit.js';
+export declare const pages = "ABCDE";
+export declare const bitAt: (i: number) => number;
+export declare const maskBits: (n: number) => string;
+export declare const clockRequest: (p: Params) => string;
+type Event = 'start' | 'miss' | 'clear' | 'next' | 'select' | 'save' | 'load' | 'retry' | 'hit';
+type Frame = {
+    event: Event;
+    hand: number;
+    at: number;
+    r: number;
+    d: number;
+    resident: string;
+    seen: string;
+    victim: string;
+    written: string;
+    page: string;
+};
+export declare function clockTrace(p: Params): Frame[];
+export declare function clockAt(p: Params, t: number): {
+    frames: Frame[];
+    i: number;
+    end: number;
+    position: number;
+    fault: number;
+    event: Event;
+    hand: number;
+    at: number;
+    r: number;
+    d: number;
+    resident: string;
+    seen: string;
+    victim: string;
+    written: string;
+    page: string;
+};
+export declare function clockLine(a: Frame, zh: boolean): string;
+export declare const clock: import("./definitions.js").LessonLab;
+export {};
+//# sourceMappingURL=sysarch-clock.d.ts.map

@@ -47,10 +47,10 @@ export function registerLectureHttp(ctx: Context, server: WebServerLike, { study
       quizNext: (key: string) => quizNext(course.store, deps.store, key),
       onward: (key: string) => prepareAfter(course, key),
     } : {}),
-    wake: (key, text, waits) => {
+    wake: (key, text, waits, said) => {
       const { sessionId, lessonId } = splitKey(key)
-      if (lessonId !== undefined && course) return course.wake(sessionId, text, waits)
-      return study.during(sessionId, 'teach', () => wake(ctx, sessionId, text, { midTurn: study.active(sessionId) === 'teach', waits, desk, efforts }))
+      if (lessonId !== undefined && course) return course.wake(sessionId, text, waits, said)
+      return study.during(sessionId, 'teach', () => wake(ctx, sessionId, text, { midTurn: study.active(sessionId) === 'teach', waits, said, desk, efforts }))
     },
   })
   const disposers = [

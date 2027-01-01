@@ -90,6 +90,26 @@ describe('宿主端', () => {
     expect(await again.store.jots('sess-2')).toEqual([])
   })
 
+  it('仅全新的独立提问能接住导师误标为插话的段落，备课卡要后补',async()=>{
+    const {call,teach,store}=await host()
+    await call('/start',{...start,topic:'两站之间的单向连接是什么意思？'})
+    const first={kind:'answer',title:'单向的路线',steps:[
+      {say:'甲站有一趟车直达乙站。',do:{type:'diagram',id:'line',nodes:[
+        {id:'a',label:'甲站',row:0,col:0},{id:'b',label:'乙站',row:0,col:1}],edges:[{from:'a',to:'b'}]}},
+      {say:'想从乙站回去，还得看有没有回程车。'},
+    ]}
+    await expect(teach({...first,replyTo:['q8']})).rejects.toThrow()
+    await expect(teach({...first,steps:[{say:'你刚才选的是第一项。'},...first.steps]})).rejects.toThrow()
+    const result=await teach(first)
+    expect(result).toMatchObject({ok:true,opening:expect.stringContaining('lesson') as string})
+    const view=store.need('sess-1')
+    expect(view.segments.map(s=>s.kind)).toEqual(['lesson'])
+    expect(view.segments[0]?.steps[0]?.do).toMatchObject({id:'line'})
+    expect(view.segments[0]?.card).toBeUndefined()
+    await expect(teach(first)).rejects.toThrow()
+    expect(store.need('sess-1').segments).toHaveLength(1)
+  })
+
   it('有实验能演却只画了框：手上没别的课听就先照讲、下一段再补，还有得听才退回一次', async () => {
     const { call, teach, store } = await host()
     await call('/start', { ...start, topic: '浮力' })
@@ -143,6 +163,30 @@ describe('宿主端', () => {
     await expect(teach(next)).rejects.toThrow(/ordinary board actions/)
     expect(await teach(next)).toMatchObject({ ok:true, droppedActions:[1] })
     expect(store.need('sess-1').segments.flatMap(s=>s.steps).filter(s=>s.do).map(s=>s.do?.type)).toEqual(['write'])
+  })
+
+  it('举手把亲手改的接线带进答疑。按当前游标重算，原稿和未播内容不受影响', async () => {
+    const { call, teach, store, woken } = await host()
+    const sessionId='sess-1'
+    await call('/start', { ...start, topic: '电路原理' })
+    const original={type:'chalk',id:'board',domain:'circuit',parts:[
+      {id:'U',kind:'source',a:'P',b:'0',value:6},{id:'R1',kind:'resistor',a:'P',b:'J',value:2},
+      {id:'R2',kind:'resistor',a:'J',b:'0',value:3},{id:'R3',kind:'resistor',a:'J',b:'0',value:6,find:'current'},
+    ]}
+    const later={type:'revise',target:'board',set:[{id:'U',value:12}]}
+    await teach({kind:'lesson',title:'支路',steps:[{say:'看两条支路。',do:original},{say:'现在把电源换成 12 V。',do:later}]})
+    await call('/cursor',{sessionId,cursor:{segmentId:'s1',step:0}})
+    const edit={type:'revise',target:'board',compare:true,drop:['R2']}
+    const ask=(change:object)=>call('/question',{sessionId,text:'我拆下了 R2，为什么剩下的支路电流反而变大了？',edit:change})
+    expect((await ask({...edit,drop:['absent']})).status).toBe(409)
+    expect((await ask(edit)).status).toBe(200)
+    expect(woken.at(-1)).toMatch(/Changed copy of #board.*(?:750 mA|0\.75 A)/)
+    expect(store.need(sessionId).lecture.hands?.[0]?.edit).toMatchObject(edit)
+    await teach({kind:'answer',title:'分压',steps:[{say:'R3 的电流是 0.75 A。',do:{type:'write',id:'hint',text:'R1 分到的电压减小'}}]})
+    const view=store.need(sessionId)
+    expect(view.segments[1]?.steps[0]?.beside).toMatchObject(edit)
+    expect(view.segments[0]?.steps.map(step=>step.do)).toEqual([original,later])
+    expect(view.lecture.hands).toBeUndefined()
   })
 
   it('同一个工具能讲物理和回答插话。用指定条件保存实验', async () => {
@@ -209,12 +253,12 @@ describe('宿主端', () => {
   it('关掉网上找图，找图的工具就不见了；没有的图上不了板', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'wblecture-pic-'))
     dirs.push(dir)
-    const pictures = new Pictures(dir, async () => { throw new Error('offline') })
+    const pictures = new Pictures({ dir, send: async () => { throw new Error('offline') } })
     const { registry, agent, call, teach } = await host(undefined, pictures)
     await call('/start', start)
     const names = (): string[] => registry.getAll(agent as never).map((t) => t.name)
     expect(names()).toEqual([TOOL_NAME, 'whiteboard_pictures'])
-    await pictures.turn(false)
+    await pictures.choose('off')
     expect(names()).toEqual([TOOL_NAME])
     const part = { kind: 'lesson', title: '看图', steps: [{ say: '先看这张照片。', do: { type: 'picture', id: 'f1', pick: 'p0123456789-960x640' } }, { say: '再写一句。', do: { type: 'write', id: 'n1', text: '记住它' } }] }
     await expect(teach(part)).rejects.toThrow(/unknown/)
@@ -339,8 +383,8 @@ describe('宿主端', () => {
   it('完整一堂课：备课、讲到最后一段叫导师、插话、回答提问', async () => {
     const { call, teach, woken } = await host()
     await call('/start', start)
-    expect(woken).toEqual(['我想学「总线」。请开始在白板上讲。'])
-    await expect(teach(ANSWER)).rejects.toThrow(/has not started/)
+    expect(woken).toEqual(['我想学「总线」。请开始讲。'])
+    await expect(teach(ANSWER)).rejects.toThrow(/has not started[\s\S]*explain something in chat, write the whole explanation in your reply/)
     const [one, two] = LESSON
     const intro = await teach({ kind: 'lesson', title: '开场', steps: [{ say: '先看个大概。' }, { say: '马上开始。' }] })
     await call('/cursor', { sessionId: 'sess-1', cursor: { segmentId: String(intro.part), step: 0 } })
@@ -474,4 +518,84 @@ describe('宿主端', () => {
     expect(view.lecture.cursor).toEqual({ segmentId: part, step: 3 })
     expect(view.segments[0]!.steps).toHaveLength(7)
   })
+})
+
+describe('同一课堂的局部修订',()=>{
+  const whole={kind:'lesson',title:'两次核对',steps:[
+    {say:'这批先放进来 6 个。',do:{type:'write',id:'given',text:'先有 6 个'}},
+    {say:'圈出刚才的 6 个。',do:{type:'mark',target:'missing',snippet:'6 个',style:'circle'}},
+    {say:'还有 3 个，合起来是 9 个。',do:{type:'write',id:'sum',text:'$6 + 3 = 9$'}},
+  ]}
+  const replace={say:'先看原有的 6 个。',do:{type:'mark',target:'given',snippet:'6 个',style:'circle'}}
+  async function rejected(teach:(args:unknown)=>Promise<unknown>) {
+    const receipt=await teach(whole).then(()=>'',e=>String(e))
+    const repair=/repair:"(d\d+:2)"/.exec(receipt)?.[1]
+    expect(repair,receipt).toBeTruthy()
+    return {kind:whole.kind,title:whole.title,repair,steps:[replace]}
+  }
+  it('让老师只重交有问题的一步，原题和后文保持不动，成功后票据失效',async()=>{
+    const f=await host()
+    await f.call('/start',start)
+    const fix=await rejected(f.teach)
+    expect(f.store.need(start.sessionId).segments).toHaveLength(0)
+    expect(await f.teach(fix)).toMatchObject({ok:true,steps:3,repaired:expect.any(String)})
+    expect(f.store.need(start.sessionId).segments[0]?.steps).toEqual([whole.steps[0],replace,whole.steps[2]])
+    await expect(f.teach(fix)).rejects.toThrow(/Rejected edit/)
+  })
+  it('修订票不能把其他行换掉。一次修订后还有问题，可以原位再修一次',async()=>{
+    const f=await host()
+    await f.call('/start',start)
+    const fix=await rejected(f.teach)
+    await expect(f.teach({...fix,repair:fix.repair!.replace(':2',':3')})).rejects.toThrow(/Rejected edit/)
+    const again=await f.teach({...fix,steps:[whole.steps[1]]}).then(()=>'',e=>String(e))
+    const ticket=/repair:"(d\d+:2)"/.exec(again)?.[1]
+    expect(ticket,again).toBeTruthy()
+    expect(ticket).not.toBe(fix.repair)
+    expect(f.store.need(start.sessionId).segments).toHaveLength(0)
+    await expect(f.teach(fix)).rejects.toThrow(/Rejected edit/)
+    expect(await f.teach({...fix,repair:ticket})).toMatchObject({ok:true,steps:3})
+    expect(f.store.need(start.sessionId).segments[0]?.steps).toEqual([whole.steps[0],replace,whole.steps[2]])
+  })
+  it('连续修错两次也不能反复发票或提交坏画面',async()=>{
+    const f=await host()
+    await f.call('/start',start)
+    const fix={...await rejected(f.teach),steps:[whole.steps[1]]}
+    const again=await f.teach(fix).then(()=>'',e=>String(e))
+    const ticket=/repair:"(d\d+:2)"/.exec(again)?.[1]
+    expect(ticket).toBeTruthy()
+    const error=await f.teach({...fix,repair:ticket}).then(()=>'',e=>String(e))
+    expect(error).toContain('rejected')
+    expect(error).not.toContain('repair:"')
+    expect(f.store.need(start.sessionId).segments).toHaveLength(0)
+  })
+  it('错误结果不能借修订跳过重算，也不能替换到新课里',async()=>{
+    const a=await host(),b=await host()
+    await a.call('/start',start);await b.call('/start',start)
+    const fix=await rejected(a.teach)
+    await expect(b.teach(fix)).rejects.toThrow(/Rejected edit/)
+    await expect(a.teach({...fix,steps:[{say:'这样可以吗？',do:{type:'write',id:'r',text:'$6 + 3 = 7$'}}]})).rejects.toThrow()
+    expect(a.store.need(start.sessionId).segments).toHaveLength(0)
+  })
+  it('收到新问题以后不能把原回答的修订放到新问题上',async()=>{
+    const f=await host()
+    await f.call('/start',start)
+    const fix=await rejected(f.teach)
+    await f.store.setAsked(start.sessionId,undefined,'第一行是什么意思？')
+    await expect(f.teach(fix)).rejects.toThrow(/Rejected edit/)
+    expect(f.store.need(start.sessionId).lecture.raised).toBe(true)
+  })
+})
+
+it('只略过备课卡里的空占位，未知有效值和板书参数仍须核对',async()=>{
+  const base={kind:'lesson',title:'按学号找人',wonder:['学这个有什么用？','知道名字就够了吗？'],
+    steps:[{say:'这里有两个同名的学生，用学号才能区分。',do:{type:'write',id:'same',text:'周安 17，周安 23'}}]}
+  const card={kind:'idea',want:'找到要交作业的人',stuck:'两个人重名',because:'学号不同',words:[{word:'编号',en:'identifier',plain:'每人领到的号码'}],try:'找 23 号'}
+  const send=async(more:object)=>{
+    const f=await host()
+    await f.call('/start',start)
+    return f.teach({...base,card:{...card,...more}})
+  }
+  expect(await send({other:null})).toMatchObject({ok:true,steps:1})
+  await expect(send({other:'unrecognized'})).rejects.toThrow(/other/)
+  await expect(send({words:null})).rejects.toThrow(/words/)
 })

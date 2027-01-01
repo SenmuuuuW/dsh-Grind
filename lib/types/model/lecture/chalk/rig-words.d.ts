@@ -1,0 +1,43 @@
+import type { Chalk, Inquiry, Part } from './types.js';
+export declare const topic: RegExp;
+export declare const beamWords: RegExp;
+export declare const changeCues: RegExp;
+export declare const clean: (s: string) => string;
+export declare function follow(q: Inquiry): boolean;
+export declare function original(q: Inquiry): string;
+export declare function score(q: Inquiry): 0 | 3 | 4 | 5;
+export type Dim = 'distance' | 'force' | 'moment' | 'intensity' | 'mass' | 'gravity' | 'angle';
+export interface Measure {
+    dim: Dim;
+    v: number;
+    unit: string;
+    si: number;
+    start: number;
+    end: number;
+    raw: string;
+}
+export declare const number: string;
+export declare function lengthUnit(u: string): "cm" | "m" | "mm";
+export declare const distanceScale: (u: string) => 1 | 0.01 | 0.001;
+export declare const forceScale: (u: string) => 1 | 1000;
+export declare function scan(s: string): Measure[];
+export declare const before: (s: string, m: Measure) => string;
+export declare const after: (s: string, m: Measure) => string;
+export declare const near: (s: string, m: Measure) => string;
+export declare const fromRight: RegExp;
+export declare const mid: RegExp;
+export declare const left: RegExp;
+export declare const right: RegExp;
+export declare const up: RegExp;
+export declare const down: RegExp;
+export declare const toLeft: RegExp;
+export declare const toRight: RegExp;
+export declare const cw: RegExp;
+export declare const ccw: RegExp;
+export declare const inputError: (zh: boolean, a: string, b: string) => never;
+export declare function dir(s: string, a: number | undefined, zh: boolean, gravity?: boolean, tilt?: number, allow?: boolean): number;
+export declare function fresh(parts: Part[], prefix: string): string;
+export declare const point: (id: string, x: number, y: number) => Part;
+export declare const beam: (from: string, to: string, id?: string) => Part;
+export declare function line(q: Inquiry, parts: Part[], settings?: Omit<Part, 'id' | 'kind'>, example?: boolean): Chalk;
+//# sourceMappingURL=rig-words.d.ts.map

@@ -76,6 +76,20 @@ describe('旧课搬进自己的对话', () => {
     expect(await topics(it)).toHaveLength(5)
   })
 
+  it('删掉的课不搬，它留在左栏里的那段普通对话归档；收起来过的不动', async () => {
+    const it = await boot()
+    for (const id of ['gone', 'side']) { await it.agent(id); await startCourse(it, id, id); await it.call(`${STUDY_PREFIX}/remove`, { sessionId: id }) }
+    await it.agent('chat')
+    await startCourse(it, 'chat', 'chat')
+    await it.call(`${STUDY_PREFIX}/arrange`, { sessionId: 'chat', away: true })
+    await it.call(`${STUDY_PREFIX}/remove`, { sessionId: 'chat' })
+    const { archived, fork } = host(it, { origins: { side: 'side' } })
+    await vi.waitFor(async () => { expect(archived).toContain('gone') }, 5000)
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    expect(archived).toEqual(['gone'])
+    expect(fork).not.toHaveBeenCalled()
+  })
+
   it('宿主抄不成，或者备份存不下：原来的课照用，什么都不归档，也不留半份', async () => {
     const it = await boot()
     await it.agent('a')

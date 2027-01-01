@@ -1,5 +1,5 @@
 import type { Link, Row } from './page.js';
-export type SiteTrouble = 'web-link' | 'web-pdf' | 'web-closed' | 'web-thin';
+export type SiteTrouble = 'web-link' | 'web-pdf' | 'web-closed' | 'web-thin' | 'web-video';
 export declare class SiteError extends Error {
     readonly code: SiteTrouble;
     constructor(code: SiteTrouble);

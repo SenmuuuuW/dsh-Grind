@@ -10,8 +10,9 @@ import { createHash } from 'node:crypto'
 import { probe } from '../textbooks/public-web.js'
 import { pageOf, plainPage, sizeOf, THIN } from './page.js'
 import type { Link, Page, Row } from './page.js'
+import { isVideoSite, videoOf } from './video.js'
 
-export type SiteTrouble = 'web-link' | 'web-pdf' | 'web-closed' | 'web-thin'
+export type SiteTrouble = 'web-link' | 'web-pdf' | 'web-closed' | 'web-thin' | 'web-video'
 export class SiteError extends Error { constructor(readonly code: SiteTrouble) { super(code) } }
 export interface Part { readonly title: string; readonly url: string; readonly rows: readonly Row[] }
 /** `by`：字是从哪来的。`deepseek` 是花了他的钱读的。 */
@@ -76,6 +77,8 @@ function cut(rows: readonly Row[], most: number): Row[] {
   let size = 0
   return rows.filter(({ text }) => (size += text.length) <= most)
 }
+/** 解不出来的字太多，说明编码不对或者根本不是字。宁可说没读到，也不把乱码当资料。 */
+const garbled = (text: string): boolean => { const lost = text.split('\ufffd').length - 1; return lost > 20 && lost > text.length / 100 }
 /** 每一页都有的那几行（菜单、版权）只在第一页留着。 */
 function own(rows: readonly Row[], home: ReadonlySet<string>): Row[] { return rows.filter(({ text, level }) => level !== undefined || !home.has(text)) }
 
@@ -91,11 +94,16 @@ export async function readSite(link: URL, outer: AbortSignal, { read = probe, sp
   let at: URL
   try {
     const got = await read(link.href, { signal })
-    home = pageOf(got.text)
+    if (garbled(got.text)) throw new Error('garbled')
     at = new URL(got.url)
+    const video = videoOf(got.text, at)
+    if (video && (video.episodes > 0 || sizeOf(video.rows) >= THIN)) return { title: video.title, url: video.url, by: 'direct', parts: [{ title: video.title, url: video.url, rows: cut(video.rows, MOST_PER_PAGE) }] }
+    if (isVideoSite(at)) throw new SiteError('web-video')
+    home = pageOf(got.text)
   } catch (error) {
     const saved = backup()
     if (saved) return saved
+    if (error instanceof SiteError) throw error
     throw new SiteError(error instanceof Error && error.message === 'a PDF' ? 'web-pdf' : 'web-closed')
   }
   const title = home.title || spare?.title || at.hostname
@@ -108,7 +116,7 @@ export async function readSite(link: URL, outer: AbortSignal, { read = probe, sp
     for (let i = lane; i < queue.length; i += AT_ONCE) {
       if (signal.aborted) return
       const { title: name, url } = queue[i]!
-      const page = await read(url, { signal }).then(({ text, url: landed }) => (new URL(landed).hostname === at.hostname ? pageOf(text) : undefined), () => undefined)
+      const page = await read(url, { signal }).then(({ text, url: landed }) => (new URL(landed).hostname === at.hostname && !garbled(text) ? pageOf(text) : undefined), () => undefined)
       const rows = page && own(page.rows, shared)
       if (rows && sizeOf(rows) >= THIN / 2) got[i] = { title: name, url, rows: cut(rows, MOST_PER_PAGE) }
     }

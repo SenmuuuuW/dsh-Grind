@@ -156,6 +156,14 @@ export const TTS_STYLES = `
 .dt2-tts-vrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 @media (max-width: 480px) { .dt2-tts-vrow { grid-template-columns: 1fr 1fr; } }
 
+.dt2-tts-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dt2-tts-chips > .dt2-chip { min-height: 30px; padding: 4px 11px; background: var(--dt2-raised); font-size: 13px; }
+.dt2-tts-chips > .dt2-chip[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); }
+.dt2-tts-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.dt2-tts-links a { color: var(--dt2-accent); text-decoration: none; }
+.dt2-tts-links a:hover { text-decoration: underline; }
+.dt2-tts-code { min-height: 84px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; }
+
 .dt2-tts-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--dt2-muted); }
 .dt2-tts-crumbs button { padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .dt2-tts-crumbs button:hover { background: var(--dt2-hover); color: var(--dt2-text); }

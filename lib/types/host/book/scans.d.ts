@@ -9,6 +9,8 @@ export declare class Scans {
     private readonly eyes;
     private readonly draws;
     constructor(books: Books, seer: Seer, eyes: Eyes, draws: () => boolean);
+    /** 学习者自己手写的一张，抄成文字给他核对。 */
+    hand(by: ReadBy, png: Uint8Array, signal: AbortSignal): Promise<string[]>;
     ways(): Promise<ReadWays>;
     /** 学习者点了头：请 `by` 认第 `from` 张到第 `to` 张里还没认的。 */
     start(id: string, by: ReadBy, from: number, to: number, picks?: readonly Span[]): Promise<{

@@ -3,6 +3,7 @@ import { addLessons } from '../../src/model/course/add.js'
 import { courseView } from '../../src/model/course/guide.js'
 import { lessonKey, localDay } from '../../src/model/course/types.js'
 import type { Course, CourseKind, CourseView, PlanLesson, Quiz } from '../../src/model/course/types.js'
+import type { Work } from '../../src/model/course/work.js'
 import type { LectureView } from '../../src/model/lecture/types.js'
 import { LESSON_RULES } from '../../src/model/rules.js'
 
@@ -38,7 +39,7 @@ const BIG = (): PlanLesson[] => {
   let no = 0
   return units.flatMap(([unit, titles]) => [...titles, `${unit.split('（')[0]!}检测`].map((title, i, all) => { no += 1; const test = i === all.length - 1; return lesson(`l${no}`, title, `能自己算对一道「${title}」的小题`, test ? ['这个单元'] : ['一个新名字', '怎么算', '哪里容易错'], no, test ? 12 : 10, test ? 'test' : 'lesson', unit) }))
 }
-const quiz = (lessonId: string, no: number, answers: (number | null)[]): Quiz => ({
+const quiz = (lessonId: string, no: number, answers: Quiz['answers']): Quiz => ({
   v: 1, sessionId: 's-now', lessonId, no, createdAt: now, answers,
   questions: [
     { question: '一辆车 2 小时走了 100 公里，中间堵了半小时。它的平均速度是多少？', options: ['50 公里/小时', '40 公里/小时', '说不出来，因为中间停过', '66 公里/小时'], right: 0, point: 1, why: '平均速度只看总路程和总时间，中间停没停都算在里面。常见的错是把堵车的半小时扣掉。' },
@@ -48,9 +49,12 @@ const quiz = (lessonId: string, no: number, answers: (number | null)[]): Quiz =>
   ],
 })
 
+/** 多选题：对的有三项。 */
+const SEVERAL: Quiz['questions'][number] = { question: '罗尔定理要用到下面哪几个条件？', options: ['$f(x)$ 在闭区间 $[a, b]$ 上连续', '$f(x)$ 在开区间 $(a, b)$ 内可导', '$f\'(x)$ 处处为正', '两端函数值相等：$f(a) = f(b)$'], right: [0, 1, 3], point: 2, why: '导数处处为正时函数一直往上走，两端函数值不可能相等。常漏掉的是「在开区间内可导」，少了它，尖角的地方就没有切线。' }
+
 /** `half` 和 `lesson` 一样是上到一半，只是这一节照以前的讲法写的。 */
 export function fakeCourse(state: string, sessionId: string, topic: string, board: LectureView): { view: () => CourseView; busy: () => boolean; call: (path: string, body: Record<string, unknown>) => void } {
-  const kind = state === 'half' ? 'lesson' : state
+  const kind = state === 'half' ? 'lesson' : state === 'several' ? 'quiz' : state
   let marks: { rules?: number; kept?: number } = state === 'half' ? {} : { rules: LESSON_RULES }
   const long = kind === 'long' || kind === 'old' || kind === 'big'
   const lessons = kind === 'big' ? BIG() : long ? LONG(kind === 'long') : LESSONS
@@ -68,7 +72,7 @@ export function fakeCourse(state: string, sessionId: string, topic: string, boar
   let quizzes: Quiz[] = from >= 4 ? [quiz('l1', 1, [0, 2, 2, null]), quiz('l2', 1, [0, 1, 2, 1])] : []
   const taught = new Set(from === 9 ? ['l2', 'l3', 'l4', 'l5'] : from >= 6 ? ['l2', 'l3'] : from >= 4 ? ['l2'] : [])
   const started = new Set([...taught, ...(from >= 5 ? ['l3'] : [])])
-  if (kind === 'quiz') quizzes.push(quiz('l3', 1, []))
+  if (kind === 'quiz') { const plain = quiz('l3', 1, []); quizzes.push(state === 'several' ? { ...plain, questions: [SEVERAL, ...plain.questions.slice(0, 2)] } : plain) }
   if (kind === 'marked') quizzes.push(quiz('l3', 1, [0]))
   if (kind === 'result') quizzes.push(quiz('l3', 1, [0, 2, 2, null]))
   if (from === 9) quizzes = ['l1', 'l2', 'l3', 'l4', 'l5', 'l6'].map((id) => quiz(id, 1, [0, 1, 2, id === 'l1' ? null : 1]))
@@ -92,11 +96,21 @@ export function fakeCourse(state: string, sessionId: string, topic: string, boar
     if (typeof route !== 'string') change({ plan: { rev: plan.rev + 1, by: 'tutor', note: unit === undefined ? '在最后加了一个单元，前面的都没动。' : `「${unit}」拆细了，多了两节，别的都没动。`, lessons: route } })
     writing = false
   }
+  // `result` 是刚做完小测、课后题还没写；交上去以后过几秒导师回话，第一次总说第 3 步不对，第二次说对了
+  let works: Work[] = kind === 'result' ? [{ v: 1, sessionId, lessonId: 'l3', createdAt: now, question: '一辆车 $t$ 秒走了 $s=t^2$ 米。**自己写一遍**：从 $t=1$ 到 $t=1+h$ 的平均速度是多少？$h$ 越来越小的时候，它靠近哪个数？', turns: [] }] : []
+  const review = (): void => { works = works.map((one) => ({ ...one, turns: one.turns.map((turn, i) => (i < one.turns.length - 1 ? turn : { ...turn, review: turn.lines.length === 0
+    ? { at: now, verdict: 'stuck' as const, line: 0, say: '先别管 $h$。从 $t=1$ 到 $t=3$，走了几米、用了几秒？', before: { title: '把 $(1+h)^2$ 拆开', why: '后面每一步都要用到它，现在拆不开就会一直卡在第一步。' } }
+    : one.turns.length > 1 ? { at: now, verdict: 'right' as const, say: '每一步都站得住。最后那句「靠近 2」说得很清楚。' }
+      : { at: now, verdict: turn.stuck ? 'stuck' as const : 'wrong' as const, line: Math.min(3, turn.lines.length), say: '拿 $h=1$ 代进去试一下：左边是 $2^2=4$，右边是 $1+1=2$。中间少了哪一项？' } })) })); writing = false }
   return {
-    view: () => courseView({ course, quizzes, lectureOf }),
+    view: () => courseView({ course, quizzes, works, lectureOf }),
     busy: () => writing,
     call: (path, body) => {
       if (path === '/plan/ask') { writing = true; setTimeout(() => more(String(body.request)), 4000) }
+      if (path === '/work') { works = works.map((one) => ({ ...one, turns: [...one.turns, { at: now, lines: body.lines as string[], ...(body.stuck ? { stuck: true } : {}) }] })); writing = true; setTimeout(review, 4000) }
+      if (path === '/work/skip') works = works.map((one) => ({ ...one, skippedAt: now }))
+      if (path === '/work/bridge') works = works.map((one) => ({ ...one, bridge: body.yes ? 'yes' as const : 'no' as const }))
+      if (path === '/work/switch') change({ homework: body.on as boolean })
       if (path === '/basics') change({ basics: body.answers as Course['basics'] & {}, rounds: [asked] })
       if (path === '/answers') { change({ rounds: [{ ...asked, answers: body.answers as (string | null)[], answeredAt: now }] }); setTimeout(() => change({ plan: { rev: 1, note: '先补地基，再练应用题。', by: 'tutor', lessons } }), 4000) }
       if (path === '/plan/edit') change({ plan: { ...course.plan!, rev: course.plan!.rev + 1, by: 'learner', lessons: (body.lessons as (PlanLesson & { id?: string })[]).map((one, i) => ({ ...one, id: one.id ?? `l${20 + i}` })) } })
@@ -108,7 +122,7 @@ export function fakeCourse(state: string, sessionId: string, topic: string, boar
       }
       if (path === '/lesson/rest') marks = { rules: LESSON_RULES }
       if (path === '/lesson/keep') marks = { kept: LESSON_RULES }
-      if (path === '/quiz/answer') quizzes = quizzes.map((one) => (one.lessonId === body.lessonId && one.no === body.no ? { ...one, answers: [...one.answers, body.choice as number | null] } : one))
+      if (path === '/quiz/answer') quizzes = quizzes.map((one) => (one.lessonId === body.lessonId && one.no === body.no ? { ...one, answers: [...one.answers, body.choice as Quiz['answers'][number]] } : one))
     },
   }
 }

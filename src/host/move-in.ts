@@ -6,6 +6,7 @@
  *   3. 原来的对话归档，不删，学习者在左栏的筛选里还找得到。
  *
  * 哪一步没成，原来的课都原样能用，下次启动再试。收起来的、删掉的、学习者自己归档过的不搬。
+ * 删掉的课不搬，但它那段普通对话也归档，不然课没了，左栏里还留着它。收起来过的除外：那段对话他可能还当普通聊天在用。
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -57,9 +58,16 @@ export class MoveIn {
 
   async #all(host: Host): Promise<void> {
     for (const { sessionId, away, deletedAt } of this.study.topics()) {
-      if (away || deletedAt || this.running(sessionId)) continue
-      try { await this.#one(host, sessionId) } catch (error) { this.#warn(`move ${sessionId}`, error) }
+      if (away || this.running(sessionId)) continue
+      try { await (deletedAt ? this.#shelve(host, sessionId) : this.#one(host, sessionId)) } catch (error) { this.#warn(`move ${sessionId}`, error) }
     }
+  }
+
+  /** 删掉的课留在左栏里的那段普通对话：归档，不删。 */
+  async #shelve({ sessionPersistence, workspaceRegistry }: Host, sessionId: string): Promise<void> {
+    if (workspaceRegistry.archivedSessionIds.includes(sessionId)) return
+    const header = (await sessionPersistence.stat(sessionId))?.header
+    if (header && header.origin === undefined) await workspaceRegistry.archiveSession(sessionId)
   }
 
   async #one({ sessionController, sessionPersistence, workspaceRegistry }: Host, from: string): Promise<void> {

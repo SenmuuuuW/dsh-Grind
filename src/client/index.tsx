@@ -27,6 +27,7 @@ import { bindStudyHost, getStudy, showBoard, shownMode, watchStudy } from './stu
 import { bindHostLocale } from './text.js'
 import { mountBlueprintRow } from './views/blueprint-row.js'
 import { mountQuestionRow } from './views/question-row.js'
+import { mountSaidRow } from './views/said-row.js'
 import { TutorAskToolView, TutorBlueprintToolView, TutorJudgeToolView } from './views/toolviews.js'
 
 export const name = 'diagnostic-tutor-client'
@@ -126,4 +127,5 @@ export function apply(ctx: Context): void {
   // 方案 D：可选挂接 uiConversation，将问题卡片与大纲卡片提升为不被回合折叠的 turn 级对话行
   mountQuestionRow(ctx)
   mountBlueprintRow(ctx, openReviewBoard)
+  mountSaidRow(ctx)
 }

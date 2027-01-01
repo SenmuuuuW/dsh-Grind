@@ -80,7 +80,7 @@ export function EndCard({ groups, onReview, onHome, onReplay, end, sample, share
     <section className="dt2-wb-end" data-dt2-wb-end="">
       <Burst />
       <TutorReaction kind="bye" />
-      <h3>{end?.title ?? copy.done}</h3>
+      <h3><Line text={end?.title ?? copy.done} /></h3>
       <p className="dt2-wb-muted">{shared ? copy.sharedFacts(parts) : (end?.facts ?? copy.doneFacts)(parts, answers)}</p>
       {tell && retell && <RetellOffer side={retell} main={retell.last === undefined} />}
       <div className="dt2-row">

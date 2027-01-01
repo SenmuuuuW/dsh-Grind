@@ -1,7 +1,5 @@
-/** 一张直流电路图。字母 A–E 从左到右，行号 1–6 从上到下。引脚 a 是电源或电表的正端。
- * 只有题设，绝不存颜色、读数、说明文字或 SVG。图中的命名节点与接线坐标分开。
- */
-export type Kind = 'source' | 'resistor' | 'lamp' | 'switch' | 'ammeter' | 'voltmeter';
+import type { DrawnKind, End } from './drawn.js';
+export type Kind = 'source' | 'resistor' | 'lamp' | 'switch' | 'ammeter' | 'voltmeter' | DrawnKind;
 export interface Part {
     id: string;
     kind: Kind;
@@ -10,6 +8,9 @@ export interface Part {
     /** 电源用 V；电阻、定阻灯泡用 Ω。 */
     value?: number | undefined;
     closed?: boolean | undefined;
+    /** 只画不算的电路才有：三只脚的第三只，和写在旁边的数（「10 μF」「β=100」）。 */
+    c?: string | undefined;
+    note?: string | undefined;
 }
 export type Measure = 'current' | 'voltage' | 'power';
 export interface Circuit {
@@ -26,6 +27,8 @@ export interface Circuit {
     } | undefined;
     /** 反求电阻、电源电压或判断开关状态时，作答前连数值或状态也不传。 */
     hide?: string | undefined;
+    /** 地、电源端、输入和输出端。有它就只画不算。 */
+    ends?: End[] | undefined;
 }
 export interface Schematic {
     type: 'schematic';

@@ -16,7 +16,7 @@ import { pilesOf } from '../../model/book/exam.js'
 import { leftOver, sorted, sortIssues } from '../../model/book/sort.js'
 import { checkPlan, checkReading } from '../../model/course/check-plan.js'
 import { readerOf } from '../../model/course/reading.js'
-import { AskArgsSchema, GaugeArgsSchema, PlanArgsSchema, QuizArgsSchema, SortArgsSchema } from '../../model/course/schema.js'
+import { AskArgsSchema, GaugeArgsSchema, PlanArgsSchema, QuizArgsSchema, SortArgsSchema, WorkArgsSchema } from '../../model/course/schema.js'
 import { within } from '../../model/book/types.js'
 import { timingNote } from '../../model/course/schedule.js'
 import type { Course, CourseView } from '../../model/course/types.js'
@@ -25,10 +25,14 @@ import type { Books } from '../book/shelf.js'
 import { toSpec, unwrap } from '../lecture/tool-spec.js'
 import { ASK_DESCRIPTION, PLAN_DESCRIPTION, QUIZ_DESCRIPTION, TOPICS_DESCRIPTION } from './protocol.js'
 import { askBlocks, leftBlocks } from './gauge.js'
+import { undrawn } from './figure.js'
 import { requireIntake } from './guards.js'
 import { GAUGE_DESCRIPTION } from './review-protocol.js'
 import { COURSE_DOMAIN } from './store.js'
 import type { CourseStore } from './store.js'
+import { wantsWork } from '../../model/course/work.js'
+import { reviewed } from './work.js'
+import { WORK_DESCRIPTION } from './work-protocol.js'
 
 /** 有的模型会把整个数组写成一段 JSON 文字，先还原再查。 */
 function read<T>(schema: z.ZodType<T>, raw: unknown): T {
@@ -115,8 +119,16 @@ export function createCourseTools(store: CourseStore, isLinked: (agent: Agent | 
       return { topics: pilesOf(done).map(({ topic, times, papers }) => ({ id: topic.id, name: topic.name, times, papers: papers.length })), ...(left.length ? { left, note: 'These questions stay outside; the learner can see them and sort them.' } : {}) }
     })] : []),
     tool('course_quiz', 'Quiz', QUIZ_DESCRIPTION, QuizArgsSchema, async (sessionId, args) => {
+      // 题里说的东西有形状、却只有字：请它补图。只提一次，省得学习者干等
+      const bare = nagged.has(`quiz ${sessionId}`) ? [] : undrawn(args)
+      if (bare.length > 0) { nagged.add(`quiz ${sessionId}`); throw new Error(`rejected, nothing was shown to the learner. ${bare.join('. ')}. Attach it as "figure" (as "work_figure" for the work). Where the words alone settle it, leave that question as it is and send everything again`) }
       const view = await store.addQuiz(sessionId, args)
-      return { lesson: args.lesson, title: view.lessons.find(({ id }) => id === args.lesson)?.title, questionCount: args.questions.length }
+      nagged.delete(`quiz ${sessionId}`)
+      return { lesson: args.lesson, title: view.lessons.find(({ id }) => id === args.lesson)?.title, questionCount: args.questions.length, ...(args.work && view.lessons.find(({ id }) => id === args.lesson)?.work?.question === args.work ? { work: 'saved; the learner sees it after the quiz' } : {}) }
+    }),
+    tool('course_work', 'Homework', WORK_DESCRIPTION, WorkArgsSchema, async (sessionId, { lesson, ...found }) => {
+      await store.changeWork(sessionId, lesson, (work) => reviewed(work, found))
+      return { lesson, title: store.need(sessionId).lessons.find(({ id }) => id === lesson)?.title, verdict: found.verdict }
     }),
   ]
 }
@@ -142,7 +154,9 @@ export function createCourseRegistry(
   /** 学习者带了资料，才给读资料的工具。排课前也能补书，每轮都查。 */
   const courseOf = (scope: ScopeKey): Course | undefined => store.view(String((scope as Agent).id))?.course
   const brought = (scope: ScopeKey): boolean => { const course = courseOf(scope); return course?.exam !== undefined || (course?.books?.length ?? 0) > 0 }
-  const fits = (name: string, course: Course | undefined): boolean => (name === 'course_topics' ? course?.exam !== undefined : name !== 'course_gauge' || course?.kind === 'review')
+  /** 关掉以后，已经交上来的还要看完。 */
+  const homework = (course: Course): boolean => wantsWork(course) || store.works(course.sessionId).length > 0
+  const fits = (name: string, course: Course | undefined): boolean => (name === 'course_topics' ? course?.exam !== undefined : name === 'course_work' ? course !== undefined && homework(course) : name !== 'course_gauge' || course?.kind === 'review')
   const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? [...tools.filter(({ name }) => scope === undefined || fits(name, courseOf(scope))), ...(book && (scope === undefined || brought(scope)) ? [book] : [])] : [])
   return { getAll, get: (name, scope) => getAll(scope).find((tool) => tool.name === name) }
 }

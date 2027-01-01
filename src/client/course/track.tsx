@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 
 import type { LessonView, PointView } from '../../model/course/types.js'
+import { plainMath } from '../../model/lecture/labels.js'
 import { Icon } from '../ui/icons.js'
 import { usePlain } from '../ui/plain.js'
 import { TutorFace } from '../ui/tutor.js'
@@ -71,7 +72,7 @@ export function Track({ stops, open, onOpen }: { readonly stops: readonly Stop[]
               {state === 'now' ? (plain ? <Icon name="play" size={22} /> : <TutorFace size={48} />) : state === 'done' ? <Icon name="check" size={22} /> : lesson.kind === 'test' ? <Icon name="quiz" size={22} /> : no}
               {(added || today) && <em data-new={added ? '' : undefined}>{added ? copy.more.added : copy.today}</em>}
             </span>
-            <span className="dt2-stop-title" title={lesson.en ? `${lesson.title} ${lesson.en}` : undefined}><Line text={lesson.title} /></span>
+            <span className="dt2-stop-title" title={lesson.en ? `${plainMath(lesson.title)} ${lesson.en}` : undefined}><Line text={lesson.title} /></span>
             {lesson.kind === 'lesson' ? <Pips marks={lesson.marks} /> : lesson.quiz?.done && <span className="dt2-stop-score">{copy.pointScore(lesson.quiz.correct, lesson.quiz.items.length)}</span>}
           </button>
         ))}

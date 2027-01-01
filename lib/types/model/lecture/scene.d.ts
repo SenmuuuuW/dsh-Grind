@@ -1,5 +1,6 @@
 import type { Solid } from './solid.js';
 import type { Thing } from './things.js';
+import type { Liquid, Ware } from './ware.js';
 export declare const FRAME: {
     readonly w: 100;
     readonly h: 70;
@@ -18,7 +19,7 @@ export declare const SIDES: readonly ["above", "below", "left", "right"];
 export type Side = (typeof SIDES)[number];
 export interface ScenePart {
     id: string;
-    is: 'thing' | 'box' | 'block' | 'shape' | 'solid' | 'line' | 'dot' | 'text' | 'word';
+    is: 'thing' | 'box' | 'block' | 'shape' | 'solid' | 'ware' | 'pipe' | 'line' | 'dot' | 'text' | 'word';
     /** 正中间在哪。`line` 是从哪里开始。 */
     x?: number | undefined;
     y?: number | undefined;
@@ -38,6 +39,8 @@ export interface ScenePart {
     /** 正多边形：半径和几条边，不写边数就是圆。连位置和半径都不写，就是正好包住所有小零件的那一圈，由程序算。 */
     r?: number | undefined;
     sides?: number | undefined;
+    /** 椭圆：`r` 是横着的一半，`ry` 是竖着的一半。 */
+    ry?: number | undefined;
     /** 线：从哪样东西到哪样东西，或者从 x,y 到 x2,y2。 */
     from?: string | undefined;
     to?: string | undefined;
@@ -58,8 +61,13 @@ export interface ScenePart {
     letters?: boolean | undefined;
     /** 点落在 `from` 到 `to` 的几成处，不写就是中点。 */
     at?: number | undefined;
-    /** 从哪个立体图形上拆出来的。导师不写，程序填。 */
+    /** 仪器：哪一件，装了几成满，里面什么颜色。接在谁的哪个口上写在 `on`。 */
+    ware?: Ware | undefined;
+    fill?: number | undefined;
+    liquid?: Liquid | undefined;
+    /** 从哪个立体图形、哪件仪器上拆出来的，是哪个口。导师不写，程序填。 */
     of?: string | undefined;
+    port?: string | undefined;
 }
 export interface SceneAction {
     type: 'scene';
@@ -76,6 +84,10 @@ export interface SceneChange {
     look?: Look | undefined;
     tone?: Tone | undefined;
     r?: number | undefined;
+    ry?: number | undefined;
+    on?: string | undefined;
+    fill?: number | undefined;
+    liquid?: Liquid | undefined;
 }
 /** 接着往主图上画。`spread`：每一只空着的手都拉上一块新的，来几遍。`clear`：没在 `change` 里提到的旧东西都收起来，换个远近看同一件事。 */
 export interface GrowAction {
@@ -111,6 +123,7 @@ export declare function freeHands(parts: readonly ScenePart[], places?: Places):
     readonly way: number;
     readonly at: Vec;
 }[];
+export declare const wraps: ({ is, x, y, r }: ScenePart) => boolean;
 /** 画过这一步以后，图上有哪些东西。拿掉的不留。 */
 export declare function grown(parts: readonly ScenePart[], { add, change, spread: rounds, clear }: Pick<GrowAction, 'add' | 'change' | 'spread' | 'clear'>): ScenePart[];
 export declare const FONT: {
@@ -139,17 +152,26 @@ export declare function sizeOf(part: ScenePart): {
 };
 /** `px`：画布的一格是几个像素。 */
 export declare function rectOf(part: ScenePart, at: Vec, px?: number): Rect;
+/** 点的名字写在哪一块：朝 `hands[0]` 那边，正好让开点。字长就多让一点，不压在点上。 */
+export declare function nameOf(part: ScenePart, at: Placed, px: number): Rect;
+export declare const cross: (a: Rect, b: Rect) => number;
+export declare const outside: ({ x, y, w, h }: Rect) => number;
+/** 线段在框里走了多长。 */
+export declare function through([a, b]: readonly [Vec, Vec], { x, y, w, h }: Rect): number;
+type Ends = readonly [Vec, Vec];
+export declare const linesOf: (parts: readonly ScenePart[], places: Places, px: number) => Ends[];
 /** 贴着别的东西的说明和新词摆在哪。照先后一样一样挑，先摆好的不会因为后来多了东西又挪地方。 */
 export declare function tagsOf(parts: readonly ScenePart[], places?: Places, px?: number): ReadonlyMap<string, Vec>;
 /** 一条线的两头。连着东西的，停在它的边上。 */
 export declare function endsOf(part: ScenePart, parts: readonly ScenePart[], places: Places, px?: number): readonly [Vec, Vec] | undefined;
 /** 线上的字写在哪：平时在正中间；那里有别的东西挡着就沿着线挪一挪，线太短、写上去会把线整条盖住，就写到旁边。 */
-export declare function labelAt([a, b]: readonly [Vec, Vec], text: string, parts: readonly ScenePart[], places: Places, px?: number): Vec;
+export declare function labelAt([a, b]: readonly [Vec, Vec], text: string, parts: readonly ScenePart[], places: Places, px?: number, busy?: readonly Rect[]): Vec;
+/** 每条线上的字占着哪一块，先画的先占，后来的让开。 */
+export declare function lineNames(parts: readonly ScenePart[], places: Places, px: number): ReadonlyMap<string, Rect>;
 export declare const turned: ({ x, y }: Vec, about: Vec, deg: number) => Vec;
+/** 圆和椭圆占的一半宽、一半高；斜着的按转过以后算。 */
+export declare function halves({ r, ry, sides, turn }: ScenePart): readonly [number, number];
 export declare const centreOf: (part: ScenePart, places: Places) => Vec;
 export declare const corners: ({ r, sides, turn }: ScenePart, at: Vec) => Vec[];
-/** 整张图占多大。平时就是整块画布；零件多得伸出去了，才跟着变大。 */
-export declare function boundsOf(parts: readonly ScenePart[], places?: Places): Rect;
-/** 这几样东西能不能加到图上。没问题就是空的。 */
-export declare function checkGrow(before: readonly ScenePart[], action: Pick<GrowAction, 'add' | 'change' | 'spread' | 'clear'>): string[];
+export {};
 //# sourceMappingURL=scene.d.ts.map

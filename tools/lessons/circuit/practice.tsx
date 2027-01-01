@@ -119,7 +119,7 @@ export function Practice({zh,review,bank}:{zh:boolean;review:boolean;bank?:Probl
     </div>:<section className="dt2-cq" data-dt2-course="quiz">
       <QuestionCard key={at} item={item} at={at} total={all.length} busy={false} failed={false}
         from={completed.length?<a href="#review">{pick('回顾','Review')}</a>:undefined}
-        onPick={choice=>change({...picks,[at]:choice})} onNext={advance}/>
+        onPick={choice=>{if(!Array.isArray(choice))change({...picks,[at]:choice})}} onNext={advance}/>
       <nav className="dt2-circuit-links">
         {at>0?<a href={'#q'+at}>← {pick('上一题','Previous')}</a>:<span/>}
         {answers&&<button type="button" onClick={()=>retry(at)}>{pick('重做这题','Retry')}</button>}

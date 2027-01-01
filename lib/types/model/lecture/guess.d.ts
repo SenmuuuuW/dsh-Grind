@@ -1,10 +1,15 @@
+/**
+ * 先猜再讲：学习者先画一笔、拖几根柱子、动一动活模型，再和真的比。
+ * 差在哪由程序算，说法也由程序写，所以马上就能说，不用等导师，也不会说错。不打分，只说事实。
+ */
+import type { Chalk } from './chalk/types.js';
 import type { Schematic } from '../circuit/plan.js';
 import type { LiveAction } from './live.js';
 import type { Action, BarsAction, Guess, Locale, PhysicsAction, PlotAction } from './types.js';
 /** 一条曲线记成横轴上等距的这么多个高度。 */
 export declare const GUESS_POINTS = 41;
 type Drawn = PlotAction | BarsAction;
-export type GuessAction = Drawn | LiveAction | PhysicsAction | Schematic;
+export type GuessAction = Drawn | LiveAction | PhysicsAction | Schematic | Chalk;
 /** 这一步画之前可以先猜，就给出导师的那句邀请。 */
 export declare const inviteOf: (action: Action | undefined) => string | undefined;
 export declare const guessXs: ({ xMin, xMax }: Pick<PlotAction, "xMin" | "xMax">) => number[];

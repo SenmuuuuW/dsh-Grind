@@ -9,6 +9,7 @@ import { alignLines } from '../../model/book/align.js'
 import { inkRows } from '../../model/book/ink.js'
 import type { Book, ReadBy, Reader, Reading, ReadTrouble, ReadWays, Span } from '../../model/book/types.js'
 import type { Eyes } from './eyes.js'
+import { readHand } from './hand.js'
 import { grayOf, turnedPng } from './png.js'
 import { scannedLines, tidy } from './scan.js'
 import { ReadError } from './seer.js'
@@ -30,6 +31,8 @@ export class Scans {
 
   constructor(private readonly books: Books, private readonly seer: Seer, private readonly eyes: Eyes, private readonly draws: () => boolean) {}
 
+  /** 学习者自己手写的一张，抄成文字给他核对。 */
+  hand(by: ReadBy, png: Uint8Array, signal: AbortSignal): Promise<string[]> { return readHand(this.seer, this.eyes, by, png, signal) }
   async ways(): Promise<ReadWays> { return { ...await this.seer.choices(), draws: this.draws(), mac: this.eyes.ready() } }
 
   /** 学习者点了头：请 `by` 认第 `from` 张到第 `to` 张里还没认的。 */

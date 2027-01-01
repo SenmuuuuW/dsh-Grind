@@ -380,7 +380,7 @@ export function broughtNow(): { readonly books: { id: string; picks: Span[]; art
   const [good, exams, articles] = [booksIn(tray), examsIn(tray), articlesIn(tray)]
   return {
     books: [...articles.map(({ book }) => ({ id: book.id, picks: [[1, book.pages] as Span], article: true as const })), ...good.map((paper) => ({ id: paper.book.id, picks: pagesIn(paper) === 0 ? [[1, paper.book.pages] as Span] : spansOf(paper) }))],
-    articles: articles.map((paper) => shortName(nameOfPaper(paper), 120)),
+    articles: articles.map((paper) => shortName(nameOfPaper(paper), 120, 120)),
     exams: exams.map(({ book }) => book.id), papers: exams.reduce((sum, { book }) => sum + Math.max(1, book.exam?.papers.length ?? 1), 0),
     names: (good.length > 0 ? good : exams).map(({ book }) => shortName(book.name)), chapter: good.length === 1 && !good[0]!.byPage && exams.length === 0 ? onlyChapter(good[0]!.book, good[0]!.chosen) : undefined,
   }

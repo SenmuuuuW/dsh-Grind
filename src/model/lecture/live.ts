@@ -71,7 +71,7 @@ export function checkSaid(states: readonly LiveAction[], say: string): string | 
   const near = (value: number, known: readonly number[], room: number): boolean => known.some((right) => Math.abs(right - value) <= room)
   const wrong = now.type === 'circuit'
     ? said(/(\d+(?:\.\d+)?)\s*(?:安|A\b|amps?\b)/g).find((value) => !near(value, states.flatMap((state) => { const { lamps, total } = solve((state as CircuitAction).ohms, circuitStart(state as CircuitAction)); return [total, ...lamps.map(({ amps }) => amps)] }), 0.02))
-    : said(/(\d+(?:\.\d+)?)\s*(?:度|°|degrees?\b)/g).find((value) => !near(value, [0, 90, 180, ...states.flatMap((state) => {
+    : said(/(\d+(?:\.\d+)?)\s*(?:度|°|degrees?\b(?! (?:Celsius|Fahrenheit)))/g).find((value) => !near(value, [0, 90, 180, ...states.flatMap((state) => {
       if (state.type === 'molecule') return [MOLECULES[state.formula].angle, 109.5, 120]
       const { out, critical } = bend(state as RayAction)
       return [state.type === 'ray' ? state.angle : 0, out ?? 0, critical ?? 0]

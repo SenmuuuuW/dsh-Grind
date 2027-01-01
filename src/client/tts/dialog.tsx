@@ -8,7 +8,7 @@ import { CLOUD_VOICES } from '../../model/lecture/timing.js'
 import { inferVoiceVersion, parseVoiceChoice } from '../../model/tts-types.js'
 import { setBoardPrefs, useBoardPrefs } from '../lecture/prefs.js'
 import { useText as useLectureText } from '../lecture/text.js'
-import { listVoices } from '../lecture/voice.js'
+import { listSapiVoices, listVoices } from '../lecture/voice.js'
 import { openPlainSession } from '../study/state.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
@@ -17,7 +17,7 @@ import type { SelectGroup } from '../ui/select-menu.js'
 import { triggerGptSovitsSession } from './api.js'
 import { CommunityTab } from './community-tab.js'
 import { GptSovitsTab } from './gptsovits-tab.js'
-import { OpenAiTab } from './openai-tab.js'
+import { ServicesTab } from './services-tab.js'
 import { useSamplePlayer } from './sample.js'
 import {
   cancelVoiceBlocking,
@@ -53,6 +53,7 @@ export function activeVoiceLabel(
 ): string | null {
   const parsed = parseVoiceChoice(voice)
   if (parsed.provider === 'system') return parsed.name ?? null
+  if (parsed.provider === 'sapi') return parsed.name
   if (parsed.provider === 'deepseek') return cloudNames[parsed.voice]
   if (parsed.provider === 'gptsovits') {
     return tts.gptsovits?.voices.find((v) => v.id === parsed.voiceId)?.name ?? parsed.voiceId
@@ -129,6 +130,7 @@ export function VoiceSettingsDialog(): ReactNode {
   const tts = useTtsState()
   const { voice } = useBoardPrefs()
   const [ownVoices, setOwnVoices] = useState<readonly { readonly name: string; readonly good: boolean }[]>([])
+  const [sapiVoices, setSapiVoices] = useState<readonly { readonly name: string; readonly culture: string }[]>([])
   const box = useRef<HTMLDialogElement | null>(null)
   const hostId = useRef<symbol>(Symbol('voice-dialog')).current
   const player = useSamplePlayer(locale)
@@ -150,6 +152,7 @@ export function VoiceSettingsDialog(): ReactNode {
     if (!isOwner) return
     let live = true
     void listVoices(locale).then((list) => { if (live) setOwnVoices(list) })
+    void listSapiVoices(locale).then((list) => { if (live) setSapiVoices(list) })
     return () => { live = false }
   }, [isOwner, locale])
 
@@ -166,6 +169,12 @@ export function VoiceSettingsDialog(): ReactNode {
         ],
       },
     ]
+    if (sapiVoices.length > 0) {
+      out.push({
+        label: lectureCopy.sapiVoices,
+        options: sapiVoices.map(({ name }) => ({ value: `sapi:${name}`, label: name })),
+      })
+    }
     if (gsVoices.length > 0) {
       out.push({
         label: lectureCopy.gptsovitsVoices,
@@ -187,7 +196,7 @@ export function VoiceSettingsDialog(): ReactNode {
       options: CLOUD_VOICES.map((id) => ({ value: `deepseek:${id}`, label: lectureCopy.cloudNames[id], disabled: tts.loaded && !tts.deepseekReady })),
     })
     return out
-  }, [gsVoices, lectureCopy, openAiGroups, ownVoices, tts.deepseekReady, tts.loaded])
+  }, [gsVoices, lectureCopy, openAiGroups, ownVoices, sapiVoices, tts.deepseekReady, tts.loaded])
 
   if (!isOwner) return <VoiceBlockingOverlay />
 
@@ -195,13 +204,15 @@ export function VoiceSettingsDialog(): ReactNode {
   const parsed = parseVoiceChoice(voice)
   const activeGsVoice = parsed.provider === 'gptsovits' ? gsVoices.find((v) => v.id === parsed.voiceId) : undefined
   const activeGsVer = activeGsVoice ? inferVoiceVersion(activeGsVoice, tts.gptsovits?.version) : undefined
-  const sourceTag = parsed.provider === 'deepseek' ? 'DeepSeek' : parsed.provider === 'gptsovits' ? (activeGsVer ? `GPT-SoVITS · ${activeGsVer}` : 'GPT-SoVITS') : parsed.provider === 'openai' ? 'OpenAI' : lectureCopy.ownVoices
+  const sourceTag = parsed.provider === 'deepseek' ? 'DeepSeek' : parsed.provider === 'gptsovits' ? (activeGsVer ? `GPT-SoVITS · ${activeGsVer}` : 'GPT-SoVITS') : parsed.provider === 'openai' ? (tts.openai.find((one) => one.id === parsed.endpointId)?.name ?? copy.tabs.openai) : parsed.provider === 'sapi' ? lectureCopy.sapiVoices : lectureCopy.ownVoices
   const hint = parsed.provider === 'deepseek'
     ? (tts.loaded && !tts.deepseekReady ? `${lectureCopy.voiceTrouble('no-account', lectureCopy.deepseekVoice, true)}${locale === 'zh' ? '。' : '.'}` : lectureCopy.cloudHint)
     : parsed.provider === 'gptsovits'
       ? lectureCopy.gptsovitsHint
       : parsed.provider === 'openai'
         ? lectureCopy.openaiHint
+        : parsed.provider === 'sapi'
+          ? lectureCopy.sapiHint
         : lectureCopy.ownHint
 
   return (
@@ -294,7 +305,7 @@ export function VoiceSettingsDialog(): ReactNode {
 
           {tts.tab === 'gptsovits' && <GptSovitsTab player={player} />}
           {tts.tab === 'community' && <CommunityTab />}
-          {tts.tab === 'openai' && <OpenAiTab player={player} />}
+          {tts.tab === 'openai' && <ServicesTab player={player} />}
         </div>
       </div>
     </dialog>

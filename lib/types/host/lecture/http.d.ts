@@ -2,7 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { followThrough } from './resume.js';
 import type { AskEfforts } from './effort.js';
-import type { Waits, WakeResult } from './prompt.js';
+import type { Wake } from './prompt.js';
 import type { LectureStore } from './store.js';
 export declare const API_PREFIX = "/diagnostic-tutor/lecture";
 type Handler = (req: IncomingMessage, res: ServerResponse, peer?: unknown) => Promise<void>;
@@ -17,7 +17,7 @@ export interface WebServerLike {
 export interface HttpDeps {
     readonly store: LectureStore;
     /** 学习者正干等着的，带上 `waits`。 */
-    readonly wake: (sessionId: string, text: string, waits?: Waits) => WakeResult;
+    readonly wake: Wake;
     readonly running: (sessionId: string) => boolean;
     /** 这个会话还在教学模式。切走以后，迟到的进度报告不能再叫导师备课。 */
     readonly teaching?: (sessionId: string) => boolean;

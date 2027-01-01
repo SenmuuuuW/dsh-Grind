@@ -3,16 +3,17 @@ import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
+import { isRight, textOf } from '../../model/course/picks.js'
 import type { CourseView, LessonView, PauseView, QuizItem, QuizView } from '../../model/course/types.js'
 import { midQuiz } from '../../model/course/types.js'
 import { PAUSE_ICONS, pauseName } from '../lecture/views/pauses.js'
 import { Hero } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
-import { Line, Words } from '../ui/words.js'
+import { Line, Roomy, Words } from '../ui/words.js'
 import { Waiting } from './parts.js'
 import { Answers, Astray, QuestionCard } from './question-card.js'
-import { answerQuiz, askAbout, openLesson, quizSource, showRoute, showTab, startCheck, useCourse } from './state.js'
+import { answerQuiz, askAbout, openLesson, quizSource, showRoute, showTab, skipQuiz, startCheck, useCourse } from './state.js'
 import { useCourseText } from './text.js'
 
 /** 这一处叫什么，前面带着当时是怎么停下来的。 */
@@ -29,12 +30,12 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
   const { busy, error } = useCourse()
   const places = lesson.pauses.flatMap((pause) => {
     const items = check.items.filter((item) => item.pause === pause.id)
-    return items.length === 0 ? [] : [{ pause, items, right: items.every(({ chosen, right }) => chosen === right) }]
+    return items.length === 0 ? [] : [{ pause, items, right: items.every(({ chosen, right }) => isRight(chosen, right)) }]
   })
   const right = places.filter((place) => place.right).length
   const explain = async (item: QuizItem): Promise<void> => {
-    const chose = item.chosen === null || item.chosen === undefined ? copy.unsure : item.options[item.chosen] ?? ''
-    if (await askAbout(lesson, copy.explainAsk(item.question, chose, item.options[item.right ?? 0] ?? ''), quizSource(lesson, check, item)) === 'chat') onChat?.()
+    const chose = textOf(item.options, item.chosen) || copy.unsure
+    if (await askAbout(lesson, copy.explainAsk(item.question, chose, textOf(item.options, item.right)), quizSource(lesson, check, item)) === 'chat') onChat?.()
   }
   const quizDone = lesson.quiz?.done === true
   return (
@@ -53,7 +54,7 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
         </div>
         {error && <p className="dt2-error" role="alert">{copy.failed}</p>}
       </header>
-      <ul>
+      <Roomy><ul>
         {[...places].sort((a, b) => Number(a.right) - Number(b.right)).map(({ pause, items, right: ok }) => (
           <li key={pause.id} data-right={ok}>
             <Icon name={ok ? 'check' : 'close'} size={18} />
@@ -62,18 +63,18 @@ function Result({ lesson, check, onChat }: { readonly lesson: LessonView; readon
               {items.map((item, index) => (
                 <div key={index} className="dt2-place-item">
                   <p className="dt2-missed-q"><Words text={item.question} /></p>
-                  <QuestionFigure circuit={item.circuit} lab={item.lab} compact />
+                  <QuestionFigure circuit={item.circuit} lab={item.lab} figure={item.figure} compact />
                   <Answers of={item} />
                   <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
                   <Astray of={item} />
-                  {item.chosen !== item.right && <button type="button" className="dt2-btn-link" data-dt2-action="explain" disabled={busy} onClick={() => { void explain(item) }}><Icon name="hand" size={16} />{copy.explain}</button>}
+                  {!isRight(item.chosen, item.right) && <button type="button" className="dt2-btn-link" data-dt2-action="explain" disabled={busy} onClick={() => { void explain(item) }}><Icon name="hand" size={16} />{copy.explain}</button>}
                 </div>
               ))}
               <button type="button" className="dt2-btn-link" data-dt2-action="look-at" disabled={busy} onClick={() => lookAt(lesson, pause)}><Icon name="board" size={16} />{copy.pauseLook}</button>
             </div>
           </li>
         ))}
-      </ul>
+      </ul></Roomy>
     </div>
   )
 }
@@ -94,8 +95,8 @@ export function Check({ view, lesson, onChat }: { readonly view: CourseView; rea
   return (
     <div className="dt2-cq" data-dt2-course="check">
       <QuestionCard
-        key={`${check.no}:${at}`} item={item} at={at} total={check.items.length} busy={busy} failed={error !== null} from={pause && <Place pause={pause} />}
-        onPick={(choice) => { stay(at); void answerQuiz(lesson.id, check.no, at, choice) }} onNext={() => stay(at + 1)}
+        key={`${check.no}:${at}:${item.question}`} item={item} at={at} total={check.items.length} busy={busy} failed={error !== null} from={pause && <Place pause={pause} />}
+        onPick={(choice) => { stay(at); void answerQuiz(lesson.id, check.no, at, choice) }} onNext={() => stay(at + 1)} onBack={() => stay(at - 1)} onSkip={() => { stay(at); void skipQuiz(lesson.id, check.no, at) }}
       />
     </div>
   )

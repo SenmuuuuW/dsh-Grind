@@ -7,10 +7,10 @@ import { readExpr } from './read.js'
 import type { Expr } from './read.js'
 
 /** 这些地方的 = 或 + 不是普通算术。 */
-const OTHER_RULES = /\bmod\b|\\p?mod|\\bmod|同余|取余|余数|模\s*\d|进制|布尔|逻辑|异或|\bXOR\b|\bbinary\b|\bboolean\b|\bhex|\bmodulo\b|时钟|点钟|\bo'clock\b|有限域|相对论/i
+export const OTHER_RULES = /\bmod\b|\\p?mod|\\bmod|同余|取余|余数|模\s*\d|进制|布尔|逻辑|异或|\bXOR\b|\bbinary\b|\bboolean\b|\bhex|\bmodulo\b|时钟|点钟|\bo'clock\b|有限域|相对论/i
 /** 数后面跟着这些字，等号两边的单位可能不同：3 km = 3000 m、1 万 = 10000。 */
 const UNIT = /^\s*(?:[万亿千百兆]|million\b|billion\b|thousand\b|°|℃|[a-zA-Zμ]{1,4}(?:\/|(?=[^a-zA-Z]|$)))/
-const MATH = /\$\$([^$]+)\$\$|\$(?!\s)([^$\r\n]*[^$\s])\$(?!\d)/g
+export const MATH = /\$\$([^$]+)\$\$|\$(?!\s)([^$\r\n]*[^$\s])\$(?!\d)/g
 const NOTHING: ReadonlyMap<string, number> = new Map()
 
 const close = (a: number, b: number, slack: number): boolean => Math.abs(a - b) <= slack + 1e-9 * Math.max(1, Math.abs(a), Math.abs(b))
@@ -41,7 +41,7 @@ function sameAs(work: Expr, result: Expr): boolean {
   return written > digits && within(a, b, slackOf(work, false))
 }
 
-function sameNumber(left: Expr, right: Expr, about: boolean, exact: boolean): boolean {
+export function sameNumber(left: Expr, right: Expr, about: boolean, exact: boolean): boolean {
   const [a, b] = [valueOf(left), valueOf(right)]
   if (!Number.isFinite(a) || !Number.isFinite(b) || close(a, b, 0)) return true
   if (exact) return false
@@ -53,7 +53,7 @@ function sameNumber(left: Expr, right: Expr, about: boolean, exact: boolean): bo
 
 /** 每次都一样的几组数，不挑特殊值：都是正的、互不相同。 */
 const TRIES = [[0.37, 0.53, 0.71, 0.29, 0.83, 0.61, 0.47, 0.19], [1.7, 2.3, 3.1, 1.3, 4.7, 2.9, 5.3, 3.7], [0.6, 1.9, 0.23, 2.7, 1.1, 0.41, 3.3, 1.45]]
-function envs(letters: Iterable<string>): ReadonlyMap<string, number>[] {
+export function envs(letters: Iterable<string>): ReadonlyMap<string, number>[] {
   const names = [...new Set(letters)].sort()
   return TRIES.map((row) => new Map(names.map((name, i) => [name, row[i % row.length]! + Math.floor(i / row.length)])))
 }
@@ -73,7 +73,7 @@ function constantOf(expr: Expr): number | undefined {
   return values.every((value) => Number.isFinite(value) && close(value, values[0]!, 1e-7)) ? values[0] : undefined
 }
 const sameLetters = (a: Expr, b: Expr): boolean => a.letters.size === b.letters.size && [...a.letters].every((letter) => b.letters.has(letter))
-const numberText = (value: number): string => String(Number(value.toPrecision(6)))
+export const numberText = (value: number): string => String(Number(value.toPrecision(6)))
 
 /** 有不等号、箭头、函数、单位的整条不看。 */
 const NOT_SUMS = /[<>≠≤≥→⇒∈,，;；|!]|\\(?:ne|neq|le|leq|ge|geq|lt|gt|to|implies|Rightarrow|rightarrow|in|equiv|pm|mp|propto|sim|quad|qquad|text|mathrm|operatorname|begin|sum|int|prod|lim|log|ln|sin|cos|tan|exp|max|min|vec|mathbf|boldsymbol|cup|cap|land|lor|oplus|binom|infty|ldots|dots|cdots|circ)(?![a-zA-Z])/
@@ -112,6 +112,14 @@ export function wrongSums(tex: string, chain = false, exact = false): string[] {
   return read.sides.slice(0, -1).flatMap((left, i) => wrongPair(left, read.sides[i + 1]!, read.about[i]!, chain || i > 0, exact) ?? [])
 }
 
+/** 算式后面跟着毫安、千欧这样的单位：1 ÷ 2000 = 0.5 毫安，数差一千倍，正好是「毫」。 */
+const PREFIXED = /^\s*(?:毫|微|纳|皮|千|兆|[mμunpkMG](?:[AVWNJFHsmgL](?![a-zA-Z])|Ω|Hz|Pa))/
+const sameButPrefix = (tex: string): boolean => {
+  const [work, result, ...more] = tex.split('=')
+  return work !== undefined && result !== undefined && !more.length && wrongSums(tex).length > 0 &&
+    [-9, -6, -3, 3, 6, 9, 12].some((power) => wrongSums(`(${work}) \\times 10^{${power}} = ${result}`).length === 0)
+}
+
 /** 有普通句号或紧接单位也可能在陈述算式。只有明确的数字运算才检查裸写，绝不把方程的一截拿来单算。 */
 const NUMERIC_WORK = /[-+*/×÷−^]|\\(?:times|cdot|div|frac|sqrt)/
 function formulae(text: string): string[] {
@@ -119,7 +127,9 @@ function formulae(text: string): string[] {
   const maths = [...text.matchAll(MATH)].flatMap(found => {
     const tex = (found[1] ?? found[2])!
     if (/(?:向量|矩阵|\bvector|\bmatri)/i.test(text) && /[a-zA-Z]/.test(tex.replace(/\\(?:times|cdot|div|frac|sqrt)/g, ''))) return []
-    if (!NUMERIC_WORK.test(tex) && UNIT.test(text.slice(found.index + found[0].length))) return []
+    const after = text.slice(found.index + found[0].length)
+    if (!NUMERIC_WORK.test(tex) && UNIT.test(after)) return []
+    if (PREFIXED.test(after) && sameButPrefix(tex)) return []
     return [tex]
   })
   const rest = text.replace(MATH, '#').replace(/`[^`]*`/g, '#')

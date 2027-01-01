@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LecturePlayer } from '../../src/client/lecture/player.js'
 import { Board } from '../../src/client/lecture/views/board.js'
 import { setLocale } from '../../src/client/text.js'
-import { idFor, mendAction } from '../../src/host/lecture/mend.js'
+import { idFor, mendAction, mendPour } from '../../src/host/lecture/mend.js'
 import { checkTex } from '../../src/host/lecture/tools.js'
 import { bitWith } from '../../src/model/lecture/bits.js'
 import { checkSteps } from '../../src/model/lecture/check.js'
@@ -82,4 +82,30 @@ describe('画出来', () => {
     expect(at('.dt2-wb-versus td + td')?.textContent).toBe('顺序没了')
     expect(document.querySelector('.dt2-wb-marks')).toBeNull()
   })
+})
+
+it('现场图的单项与字符串数组也能接入，题中数字名、括号文字和结构校验不变',()=>{
+  const v={kind:'vertex',id:'007',label:'[1,2]'}
+  const a=mendAction({type:'chalk',id:'站点',domain:'graph',parts:JSON.stringify([v]),focus:'007'})
+  expect(ActionSchema.parse(a)).toMatchObject({id:idFor('站点'),parts:[v],focus:['007']})
+  const move={id:'007',label:'[3]'}
+  const b=mendAction({type:'revise',target:'站点',add:'[{"kind":"vertex","id":"2"}]',set:move})
+  expect(ActionSchema.parse(b)).toMatchObject({target:idFor('站点'),add:[{kind:'vertex',id:'2'}],set:[move]})
+  const bad=JSON.stringify([{kind:'vertex',id:'v',click:{run:'not a field'}}])
+  expect(ActionSchema.safeParse(mendAction({type:'chalk',domain:'graph',id:'v',parts:bad})).success).toBe(false)
+})
+describe('滴定的方向照这一段的话来', () => {
+  const lab = (params: unknown = [{ key: 'acid', value: 0.1 }]) => ({ type: 'physics', id: 'curve', model: 'titration', params })
+  const order = (say: string, params?: unknown): unknown => {
+    const [step] = mendPour([{ say, do: lab(params) }]) as { do: { params: { key: string; value: number }[] } }[]
+    return step!.do.params.find(({ key }) => key === 'order')?.value
+  }
+  it.each([
+    '每滴盐酸带来 0.0050 mmol 的 H⁺，正好换走同样多的 OH⁻。', '取 20 mL 氢氧化钠，用同浓度的盐酸一点点加进去。', '把盐酸滴进氢氧化钠溶液。', '再滴一滴，加入的盐酸就过量了；每滴盐酸 0.05 mL。',
+    'Each drop of HCl removes a little base.', 'Adding hydrochloric acid slowly to NaOH.',
+  ])('酸滴进碱：%s', (say) => expect(order(say)).toBe(1))
+  it.each([
+    '用氢氧化钠滴定盐酸，看 pH 怎么变。', '锥形瓶里装 25 mL 盐酸，每滴氢氧化钠 0.05 mL。', '加入酚酞指示剂，再看酸碱滴定的曲线。', '酸碱滴定快到终点时要一滴一滴加。', 'Adding NaOH drop by drop to the acid.',
+  ])('碱滴进酸或没说清，不动：%s', (say) => expect(order(say)).toBeUndefined())
+  it('导师自己写了方向，听导师的', () => expect(order('每滴盐酸 0.05 mL。', [{ key: 'order', value: 0 }])).toBe(0))
 })

@@ -23,7 +23,7 @@ function sized(image: ImageBitmap, longest: number): Picture {
   return { w, h, data: pen.getImageData(0, 0, w, h).data }
 }
 
-export async function asJpeg(file: File): Promise<Blob> {
+async function straight(file: File): Promise<HTMLCanvasElement> {
   const image = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => undefined)
   // iPhone 默认存的 HEIC，浏览器打不开
   if (!image) throw new ApiError('cannot open', /\.hei[cf]$/i.test(file.name) || /hei[cf]/i.test(file.type) ? 'heic' : 'bad-photo', [])
@@ -32,7 +32,22 @@ export async function asJpeg(file: File): Promise<Blob> {
   const { w, h, data } = whitened(corners ? flattened(whole, corners) : whole)
   const pen = penOn(w, h)
   pen.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0)
-  const out = await new Promise<Blob | null>((resolve) => { pen.canvas.toBlob(resolve, 'image/jpeg', 0.88) })
+  return pen.canvas
+}
+export async function saved(canvas: HTMLCanvasElement, type: 'image/jpeg' | 'image/png'): Promise<Blob> {
+  const out = await new Promise<Blob | null>((resolve) => { canvas.toBlob(resolve, type, 0.88) })
   if (!out) throw new ApiError('cannot save', 'bad-photo', [])
   return out
+}
+export const asJpeg = async (file: File): Promise<Blob> => saved(await straight(file), 'image/jpeg')
+
+/** 手写的一张不用那么大：字比书上的大得多，小一点传得快、也省额度。 */
+const HAND_LONGEST = 1800
+export async function asHandPng(file: File): Promise<Blob> {
+  const from = await straight(file)
+  const scale = Math.min(1, HAND_LONGEST / Math.max(from.width, from.height))
+  const pen = penOn(Math.round(from.width * scale), Math.round(from.height * scale))
+  pen.imageSmoothingQuality = 'high'
+  pen.drawImage(from, 0, 0, pen.canvas.width, pen.canvas.height)
+  return saved(pen.canvas, 'image/png')
 }

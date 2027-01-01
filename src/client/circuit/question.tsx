@@ -1,13 +1,16 @@
 /** 题图只读。解析和动手只在出示答案以后挂载，退出动手仍是同一道题的同一步。 */
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { drawnOnly } from '../../model/circuit/drawn.js'
 import { copyCircuit } from '../../model/circuit/plan.js'
 import { ExperimentQuestion } from './experiment.js'
-import type { Circuit, LabFigure } from '../../model/circuit/plan.js'
+import type { Circuit } from '../../model/circuit/plan.js'
 import { solveDC } from '../../model/circuit/solve.js'
 import { reading } from '../../model/circuit/steps.js'
 import { useLocale } from '../text.js'
 import { Line } from '../ui/words.js'
+import { StillFigure } from '../lecture/views/still.js'
+import type { Pictured } from '../../model/course/figure.js'
 import { Drawing } from './drawing.js'
 import { Workpad } from './workpad.js'
 
@@ -47,11 +50,10 @@ function Explanation({d,compact}:{d:Circuit;compact:boolean}){
   </div>
 }
 
-export function QuestionFigure({circuit,lab,answered=true,compact=false}:{
-  lab?:LabFigure|undefined;circuit?:Circuit|undefined;answered?:boolean;compact?:boolean
-}):ReactNode{
+export function QuestionFigure({circuit,lab,figure,answered=true,compact=false}:Pictured&{answered?:boolean;compact?:boolean}):ReactNode{
+  if(figure)return <StillFigure figure={figure} answered={answered}/>
   if(lab)return <ExperimentQuestion lab={lab} answered={answered}/>
   if(!circuit)return null
-  if(!answered)return <div className="dt2-dc" data-dc-mode="question"><Drawing circuit={copyCircuit(circuit,true)}/></div>
+  if(!answered||drawnOnly(circuit))return <div className="dt2-dc" data-dc-mode="question"><Drawing circuit={copyCircuit(circuit,!answered)}/></div>
   return <Explanation key={JSON.stringify(circuit)} d={circuit} compact={compact}/>
 }

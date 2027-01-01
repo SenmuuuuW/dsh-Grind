@@ -4,6 +4,8 @@
  * - 中性色、蓝色和阴影都取宿主的主题变量，跟着深浅色变；宿主没给时用同样的数值兜底。
  * - 宿主之外只加四支「马克笔」（珊瑚、琥珀、青、绿），用在板书、封面和知识点状态上，不用在普通按钮上。
  */
+import { WRITE_STYLES } from '../write/styles.js'
+
 const ROOTS = ['home', 'shell', 'mirror', 'wb-root', 'toolcard', 'wb-toolcard', 'return']
 const each = (prefix = ''): string => ROOTS.map((name) => `${prefix}.dt2-${name}`).join(', ')
 
@@ -101,6 +103,7 @@ ${each('body[data-ds-dark-theme] ')} {
 .dt2-btn-accent:disabled { box-shadow: none; }
 .dt2-btn-quiet { background: transparent; color: var(--dt2-muted); }
 .dt2-btn-quiet:hover:not(:disabled) { background: var(--dt2-hover); color: var(--dt2-text); }
+.dt2-btn-tint { background: var(--dt2-tint); color: var(--dt2-accent-ink); } .dt2-btn-tint:hover:not(:disabled) { background: var(--dt2-tint-2); }
 .dt2-btn-danger { background: color-mix(in srgb, var(--dt2-red) 11%, transparent); color: var(--dt2-red); font-weight: 600; } .dt2-btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--dt2-red) 18%, transparent); }
 .dt2-btn-lg { min-height: 44px; padding: 0 22px; border-radius: 14px; font-size: 15px; }
 .dt2-btn-icon { width: 34px; padding: 0; }
@@ -144,6 +147,30 @@ button.dt2-choice .dt2-rich-text code, button.dt2-choice code { padding: 0; back
 .dt2-answer-text::placeholder { color: var(--dt2-faint); opacity: 1; }
 .dt2-answer-row .dt2-btn { min-height: 38px; border-radius: 13px; }
 .dt2-answer-row .dt2-btn-icon { width: 38px; }
+/* 地方窄、按钮又多：打字的地方自己占一行，按钮排到底下，不然字挤成一两个一行 */
+@container (max-width: 480px) { .dt2-answer-row:has(> button:nth-of-type(3)) { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; } .dt2-answer-row:has(> button:nth-of-type(3)) > .dt2-answer-text { flex: 1 0 100%; } }
+/* 打数学符号：面板和打字框连成一块。听课时打字框贴着底边，面板往上长，按钮就不会从鼠标底下跑掉；别处往下长，正在写的字不动 */
+.dt2-answer-row:has(> .dt2-sym) { flex-wrap: wrap; }
+.dt2-answer-row > .dt2-btn[aria-expanded="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); }
+.dt2-sym { order: 1; flex: 1 0 100%; min-width: 0; padding: 8px 5px 4px; border-top: 1px solid var(--dt2-line); } .dt2-wb-board .dt2-sym { scroll-margin-bottom: 48px; }
+.dt2-wb-dock .dt2-sym { order: -1; padding: 4px 5px 9px; border-top: 0; border-bottom: 1px solid var(--dt2-line); }
+.dt2-sym-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; margin-bottom: 6px; }
+.dt2-sym-tabs { display: flex; min-width: 0; margin: -4px; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+.dt2-sym-tab { flex: none; min-height: 32px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--dt2-muted); font: inherit; font-size: 13px; line-height: 1.3; white-space: nowrap; cursor: pointer; transition: background-color 160ms, color 160ms; }
+.dt2-sym-tab:hover { color: var(--dt2-text); } .dt2-sym-tab[aria-selected="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-weight: 600; }
+.dt2-sym-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; max-height: min(34vh, 194px); margin: -3px; padding: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.dt2-sym-key { display: inline-flex; align-items: center; justify-content: center; min-width: 0; min-height: 38px; padding: 0 2px; border: 0; border-radius: 10px; background: var(--dt2-raised); box-shadow: 0 0 0 0.5px var(--dt2-line), 0 1.5px 0 0.5px var(--dt2-line); color: var(--dt2-text); font: inherit; font-size: 17px; line-height: 1; white-space: nowrap; cursor: pointer; user-select: none; touch-action: manipulation; transition: background-color 120ms, color 120ms, transform 120ms var(--dt2-out); }
+.dt2-sym-key:is([data-dt2-symbol="ℱ"], [data-dt2-symbol="ℒ"], [data-dt2-symbol="ℝ"]) { font-size: 23px; } .dt2-sym-key:is([data-dt2-symbol^="∫"], [data-dt2-symbol^="∑"]) { font-size: 19px; }
+body[data-ds-dark-theme] .dt2-sym-key { background: color-mix(in srgb, var(--dt2-text) 9%, var(--dt2-raised)); }
+.dt2-sym-key:hover:not(:disabled) { background: color-mix(in srgb, var(--dt2-accent) 14%, var(--dt2-raised)); color: var(--dt2-accent-ink); }
+.dt2-sym-key:active:not(:disabled) { transform: translateY(1px) scale(0.96); } .dt2-sym-key:disabled { cursor: default; opacity: 0.45; }
+.dt2-sym-key :is(sup, sub), .dt2-sym-tip :is(sup, sub) { font-size: 0.66em; line-height: 1; } .dt2-sym-key > span > span { display: inline-flex; flex-direction: column; gap: 3px; margin-left: 1px; vertical-align: middle; } .dt2-sym-key > span > span > :is(sup, sub) { vertical-align: 0; }
+/* 空着等人写的格子 */
+.dt2-sym-key i, .dt2-sym-tip i { display: inline-block; width: 0.62em; height: 0.68em; margin: 0 1px; border: 1px dashed currentColor; border-radius: 2px; opacity: 0.75; }
+.dt2-sym-tip { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 9px; border: 0; border-radius: 10px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font: inherit; font-size: 12.5px; line-height: 1; white-space: nowrap; cursor: pointer; } .dt2-answer-row > .dt2-sym-tip { min-height: 38px; border-radius: 13px; }
+.dt2-sym-tip > b { font-size: 16px; font-weight: 600; } .dt2-sym-tip > kbd { padding: 3px 5px; border-radius: 5px; box-shadow: inset 0 0 0 1px currentColor; font: inherit; font-size: 10.5px; opacity: 0.8; }
+/* 手指点：键大一点；没有 Tab 键，就不写 */
+@media (pointer: coarse) { .dt2-sym-keys { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); max-height: min(38vh, 236px); } .dt2-sym-key, .dt2-sym-tab { min-height: 44px; } .dt2-sym-tip > kbd { display: none; } }
 
 /* 从卷子上剪下来的一道题：白纸条，右边撕得不太齐 */
 .dt2-clip { display: block; } .dt2-clip-piece { position: relative; display: block; width: 100%; overflow: hidden; background: #fff; color: #23262d; } .dt2-clip-piece + .dt2-clip-piece { margin-top: 6px; border-top: 1px dashed #c8cedb; }
@@ -184,6 +211,7 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
 /* 四支马克笔轮着用：流程图的方框、学习路线的模块 */
 /* 宿主会把公式放大 1.21 倍，这里压回跟旁边的字一样大 */
 .dt2-math > span, .dt2-math > span > span { margin: 0; font-size: 1em; }
+.dt2-held { white-space: nowrap; }
 .dt2-tone-0 { --n: var(--dt2-accent); } .dt2-tone-1 { --n: var(--dt2-teal); } .dt2-tone-2 { --n: var(--dt2-amber); } .dt2-tone-3 { --n: var(--dt2-coral); } .dt2-tone-4 { --n: var(--dt2-plum); } .dt2-tone-5 { --n: var(--dt2-moss); }
 
 /* 开场、备课、读不出来：一幅画、一句话、一个按钮 */
@@ -204,6 +232,8 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
 }
 
 /* 电路图。题面和白板共享一张纸。图内的点沿传统电流方向走，不表示电子速度。 */
+.dt2-still { width: 100%; max-width: 640px; min-width: 0; margin: 10px auto 16px; }
+.dt2-still:not([data-dt2-figure="table"], [data-dt2-figure="diagram"], [data-dt2-figure="bars"]) { max-width: min(640px, max(420px, 64vh)); }
 .dt2-dc {
   --dc-paper: var(--dt2-raised); --dc-ink: #25386b; --dc-current: #142369;
   --dc-active: var(--dt2-accent-ink); --dc-warm: var(--dt2-coral-ink); --dc-teal: var(--dt2-teal); --dc-light: #ffda72;
@@ -213,6 +243,8 @@ body[data-ds-dark-theme] .dt2-art img, body[data-ds-dark-theme] .dt2-face img { 
 }
 body[data-ds-dark-theme] .dt2-dc { --dc-ink: #d8e2ff; --dc-current: #ffffff; --dc-light: #b97f1f; }
 .dt2-dc-paper { display: block; width: 100%; height: auto; margin: 0 auto; color: var(--dc-ink); font-family: inherit; user-select: none; overflow: visible; }
+/* 题图再高也要露出选项 */
+.dt2-dc[data-dc-mode="question"] > .dt2-dc-paper { max-height: max(220px, 34vh); }
 .dt2-dc-paper text { font-family: inherit; letter-spacing: normal; }
 .dt2-dc-hot, .dt2-dc-pins g { cursor: pointer; outline: none; }
 .dt2-dc-pins { touch-action: none; }
@@ -257,7 +289,7 @@ body[data-ds-dark-theme] .dt2-dc { --dc-ink: #d8e2ff; --dc-current: #ffffff; --d
   .dt2-dc-row { gap: 5px 6px; }
   .dt2-dc .dt2-dc-btn { padding: 6px 8px; min-height: 38px; }
 }
-`
+` + WRITE_STYLES
 
 /** 放进宿主自己界面里的小按钮。每段回答下面都有一个，所以单独一小份，只用宿主的变量，和旁边的图标一个样子。 */
 export const LEARN_STYLES = `

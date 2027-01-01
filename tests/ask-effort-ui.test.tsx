@@ -76,7 +76,7 @@ it('以前选的那一档，现在这个模型没有：显示「和上课一样�
 
 it('一段讲完，「也可以先问」那几句点了就发：点之前就能选推理等级，手一碰就不自己往下讲', async () => {
   await open()
-  await press('[data-dt2-wb-question] .dt2-btn-quiet')
+  await press('[data-dt2-wb-question] .dt2-btn-quiet:not([data-dt2-wb-act]):not([data-dt2-hand])')
   for (let i = 0; i < 4 && !find('[data-dt2-wb-act="next-part"]'); i++) await press('[data-dt2-wb-act="skip"]')
   expect(find('[data-dt2-wb-question]')).toBeNull()
   expect(document.querySelectorAll('[data-dt2-wb-effort]')).toHaveLength(1)

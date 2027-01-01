@@ -5,7 +5,7 @@
 1. 配平 H₂、O₂ 和水，只示范原子守恒。先让 1 个氢分子、1 个氧分子对应 1 个水分子，再把水改为 2，最后氢分子也改为 2。移动顺序只为看清计数。
 2. 分子形状只支持 CO₂、H₂O 和 CH₄。相邻单位向量的点积决定键角，视角改变后空间夹角保持不变。水的 104.5° 为已知近似值，不从孤对数硬算。
 3. 平衡先看 1 s 瞬间的跳变。A 初始 0.4、B 初始 0.6 mol/L。只加 0.6 mol/L 的 A，A 跳到 1，B 不跳，最后 B 趋近 0.96 mol/L。横轴把扰动前的 1 s 放宽，前后刻度不同。
-4. 滴定只算一元强酸和强碱的理想稀溶液。D 用 mol/L。碱过量时用等价形式 2Kw/(√(D²+4Kw)−D)，避免相消。浓度均为 0.1 mol/L，酸 25 mL 时当量体积为 25 mL，pH 为 7。pH 曲线另在当量点附近密集取样。
+4. 滴定只算一元强酸和强碱的理想稀溶液。碱滴进酸、酸滴进碱都行，用 `order` 选。D 用 mol/L。碱过量时用等价形式 2Kw/(√(D²+4Kw)−D)，避免相消。浓度均为 0.1 mol/L，酸 25 mL 时当量体积为 25 mL，pH 为 7。pH 曲线另在当量点附近密集取样。
 5. 一级反应每过一个半衰期，减少的是当时浓度的一半。起初 1 mol/L，半衰期 2 s 时，第 4 s 剩 0.25 mol/L。
 
 ## 逐项核对
@@ -44,12 +44,12 @@ $A\rightleftharpoons B,\quad \frac{dB}{dt}=k_f A-k_r B$ · $B=B_\infty+(B_0-B_\i
 
 ### 酸碱滴定曲线 Acid–base titration curve (`titration`)
 
-每次加入同样多的碱，pH 也会每次升高一样多吗？
+每次滴进同样多，pH 也会每次变一样多吗？
 
 $D=\frac{c_a V_a-c_b V_b}{V_a+V_b}$ · $[H^+]=\frac{D+\sqrt{D^2+4K_w}}{2}$ · $\mathrm{pH}=-\log_{10}([H^+]/1\,\mathrm{M})$
 
-- 条件范围为初始酸浓度 (acid) 0.01–0.2 mol/L，碱浓度 (base) 0.01–0.2 mol/L，初始酸体积 (initial) 10–50 mL，最多加到 (maxVolume) 10–150 mL。
-- 读数为pH ，加碱体积 mL，当量体积 mL，酸的过量 mmol。一元强酸、强碱等物质的量反应。25 °C，Kw=10⁻¹⁴ (mol/L)²，浓度代替活度，体积可加。只画计算曲线。 · `start` 未加碱、`before` 差 1%、`eq` 当量点、`after` 多 1%、`end` 加到上限
+- 条件范围为酸浓度 (acid) 0.01–0.2 mol/L，碱浓度 (base) 0.01–0.2 mol/L，锥形瓶里的体积 (initial) 10–50 mL，最多加到 (maxVolume) 10–150 mL，谁滴进谁 (order) 0 碱滴进酸、1 酸滴进碱。
+- 读数为pH ，加入体积 mL，当量体积 mL，酸的过量 mmol。一元强酸、强碱等物质的量反应。25 °C，Kw=10⁻¹⁴ (mol/L)²，浓度代替活度，体积可加。只画计算曲线。 · `start` 还没滴、`before` 差 1%、`eq` 当量点、`after` 多 1%、`end` 加到上限
 - 根据 [OpenStax · 酸碱滴定](https://openstax.org/books/chemistry-2e/pages/14-7-acid-base-titrations)。
 
 ### 一级反应与半衰期 First-order reaction (`firstorder`)

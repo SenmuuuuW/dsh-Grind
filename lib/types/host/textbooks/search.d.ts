@@ -13,7 +13,7 @@ export declare function hostSearch(ctx: Context): Search;
 /** 查询不拼接原话、文件名或任意模型输出。所有可发送的词都来自固定词表。 */
 export declare function searchFor(course: Course): {
     topic: string;
-    subject: "earth" | "physics" | "math" | "chem" | "bio" | "cs" | "stats";
+    subject: "math" | "earth" | "physics" | "chem" | "bio" | "cs" | "stats";
     query: string;
 } | undefined;
 export type Outcome = {

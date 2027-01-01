@@ -91,6 +91,8 @@ ${FLOATS} { background: linear-gradient(150deg, var(--dt2-glow), transparent 40%
 [data-dt2-back="glass"] .dt2-today { padding: 30px 26px 26px; border-radius: 34px; }
 [data-dt2-back="glass"] :is(.dt2-resume, .dt2-recall) { margin-top: 0; border-radius: 24px; }
 [data-dt2-back="glass"] :is(.dt2-home-new, .dt2-shelf, .dt2-remove) { padding: 24px 26px 26px; border-radius: 34px; }
+/* 第一次来的，「想学什么」在「今天」那一片里面，不再叠一片 */
+[data-dt2-back="glass"] .dt2-today > .dt2-home-new { padding: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 [data-dt2-back="glass"] .dt2-home-sample { align-self: center; border-radius: 99px; }
 [data-dt2-back="glass"] .dt2-home-credit { align-self: center; padding: 4px 14px; border-radius: 99px; }
 [data-dt2-back="glass"] .dt2-about-open { margin-bottom: 0; padding: 5px; border-radius: 99px; } [data-dt2-back="glass"] .dt2-about-open > .dt2-btn { border-radius: 99px; }

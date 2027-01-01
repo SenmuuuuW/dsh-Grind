@@ -7,31 +7,25 @@ import type { CourseBook } from '../../model/book/types.js';
 import type { Course, CourseKind, CourseSource, CourseView, LessonView, Quiz, Told } from '../../model/course/types.js';
 import type { LectureView, Locale } from '../../model/lecture/types.js';
 import type { Outcome } from '../textbooks/search.js';
+import type { Choice } from './pick-books.js';
 import type { Carried } from '../carry.js';
-export declare const COURSE_DOMAIN = "dtcourse";
-declare const domainDef: {
-    name: string;
-    version: number;
-    layout: "per-record";
-    invalidRecords: "backup-and-skip";
-    tables: {
-        courses: import("@deepseek-ai/dsh-storage-domain").DomainTableSpec<string, Course>;
-        quizzes: import("@deepseek-ai/dsh-storage-domain").DomainTableSpec<string, Quiz>;
-    };
-};
+import type { Work } from '../../model/course/work.js';
+import { courseTables } from './tables.js';
 export { CourseError } from './guards.js';
+export { COURSE_DOMAIN } from './tables.js';
 export declare class CourseStore {
     #private;
     private readonly domain;
     private readonly lectures;
-    constructor(domain: Domain<typeof domainDef>, lectures: {
+    constructor(domain: Domain<typeof courseTables>, lectures: {
         tellings(id: string): LectureView[];
     } | undefined);
     close(): Promise<void>;
     has(sessionId: string): boolean;
     sessionIds(): string[];
     quizzes(sessionId: string): Quiz[];
-    /** 整门课真的删掉，连同小测。课最后删，中途断了下次还找得到。 */
+    works(sessionId: string): Work[];
+    /** 整门课真的删掉，连同小测和课后题。课最后删，中途断了下次还找得到。 */
     erase(sessionId: string): Promise<void>;
     /** 整门课照抄到另一个对话名下，返回抄了什么。 */
     carry(from: string, to: string): Promise<Carried>;
@@ -53,7 +47,8 @@ export declare class CourseStore {
     /** 改什么由别处算：复习之前看看忘了多少在 `gauge.ts`，别人发来的课在 `received.ts`。 */
     change(sessionId: string, make: (view: CourseView) => Partial<Course>): Promise<CourseView>;
     saveDraft(sessionId: string, draft: DraftBook[]): Promise<CourseView>;
-    chooseBooks(sessionId: string, choice: 'own' | 'find' | 'use' | 'skip' | 'revise', books?: CourseBook[], topic?: string): Promise<CourseView>;
+    /** 怎么算在 `pick-books.ts`。 */
+    chooseBooks(sessionId: string, choice: Choice, books?: CourseBook[], topic?: string): Promise<CourseView>;
     /** 补书后的第一条路线必须先读过实页。记编号，不额外保存书中文字。 */
     recordReading(sessionId: string, id: string): Promise<void>;
     /** 请求之前先在磁盘记一笔，重复点击、重启都不重复扣搜索额度。 */
@@ -89,9 +84,11 @@ export declare class CourseStore {
     /** 学习者点了「考我这几处」。题出好以后就清掉。 */
     setChecking(sessionId: string, lessonId: string, pauses: string[]): Promise<CourseView>;
     /** 学习者点过「考我这几处」，写了 `place` 的这一份就只算考那几处的，和这一节的小测分开放。 */
-    addQuiz(sessionId: string, { lesson: lessonId, questions: sent }: QuizArgs): Promise<CourseView>;
-    /** 一题一题答，按顺序来，答过的不能改。 */
-    answerQuiz(sessionId: string, lessonId: string, no: number, index: number, choice: number | null): Promise<CourseView>;
+    addQuiz(sessionId: string, { lesson: lessonId, questions: sent, work, work_circuit: circuit, work_figure: drawing }: QuizArgs): Promise<CourseView>;
+    /** 课后题怎么改在 `work.ts`。 */
+    changeWork(sessionId: string, lessonId: string, change: (work: Work) => Work): Promise<CourseView>;
+    /** 一题一题答，按顺序来，答过的不能改。答一题、跳过一题：怎么改在 `answering.ts`。 */
+    changeQuiz(sessionId: string, lessonId: string, no: number, change: (quiz: Quiz) => Quiz): Promise<CourseView>;
 }
 export declare function openCourseStore(facility: DomainFacility, lectures: ConstructorParameters<typeof CourseStore>[1]): Promise<CourseStore>;
 //# sourceMappingURL=store.d.ts.map

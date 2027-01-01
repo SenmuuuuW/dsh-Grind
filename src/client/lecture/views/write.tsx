@@ -8,10 +8,13 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { findSnippet, parseInk, unitsOf, weightOf } from '../../../model/lecture/ink.js'
 import type { Block, Unit } from '../../../model/lecture/ink.js'
 import type { CrossAction, MarkAction, NoteStyle } from '../../../model/lecture/types.js'
+import { closing, Held, opening } from '../../ui/hold.js'
 import { Icon } from '../../ui/icons.js'
 import type { IconName } from '../../ui/icons.js'
 import { tex } from '../../ui/tex.js'
 import type { At, Item } from '../fold.js'
+import type { Beat } from '../../../model/lecture/order.js'
+import { LevelSetup } from './plot-level.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { Aside, asidesOf } from './aside.js'
@@ -24,6 +27,24 @@ export function UnitView({ unit, index, shown }: { readonly unit: Unit; readonly
   return <span data-u={index} className={shown ? 'dt2-wb-on' : unit.code ? 'dt2-wb-code' : unit.bold ? 'dt2-wb-bold' : undefined}>{unit.ch}</span>
 }
 
+/** 公式和贴着它的标点捆在一起，别让逗号掉到下一行开头。`first`：这一行第一个字在整块里是第几个。 */
+export function heldUnits(units: readonly Unit[], first: number, shown?: boolean): ReactNode[] {
+  const views = units.map((unit, i) => <UnitView key={first + i} unit={unit} index={first + i} {...(shown ? { shown } : {})} />)
+  const out: ReactNode[] = []
+  const sign = (at: number, test: (text: string) => string): boolean => { const unit = units[at]; return unit !== undefined && unit.kind !== 'math' && !unit.code && test(unit.ch) !== '' }
+  for (let i = 0; i < units.length;) {
+    let at = i
+    while (sign(at, opening)) at++
+    const unit = units[at]
+    let end = at + 1
+    while (sign(end, closing)) end++
+    if (unit?.kind === 'math' && !unit.display && end - i > 1) out.push(<Held key={`h${first + i}`}>{views.slice(i, end)}</Held>)
+    else { end = Math.max(at, i + 1); out.push(...views.slice(i, end)) }
+    i = end
+  }
+  return out
+}
+
 /** 圈边上的一句：接在第几个字所在的那一行底下。 */
 interface Beside { readonly mark: At<MarkAction>; readonly from: number; readonly no: number }
 /** 文字内容不变就不重画，已经显示出来的字才不会被 React 改回去。 */
@@ -31,7 +52,8 @@ const Ink = memo(function Ink({ blocks, asides, player }: { readonly blocks: rea
   let index = 0
   return blocks.map((block, at) => {
     const first = index
-    const units = block.units.map((unit) => <UnitView key={index} unit={unit} index={index++} />)
+    const units = heldUnits(block.units, first)
+    index += block.units.length
     return (
       <div key={at} className={`dt2-wb-line dt2-wb-line-${block.kind}`}>
         {block.marker !== undefined && <span className="dt2-wb-marker" data-u={first}>{block.marker}</span>}
@@ -108,7 +130,7 @@ export function Mark({ mark, boxes, player, lit = false, edge }: { readonly mark
 
 const STICKERS: Record<NoteStyle, IconName> = { key: 'spark', example: 'edit', careful: 'alert' }
 
-export function WriteCard({ item, player }: { readonly item: Extract<Item, { kind: 'write' }>; readonly player: LecturePlayer }): ReactNode {
+export function WriteCard({ item, player, beat }: { readonly beat?: Beat|undefined; readonly item: Extract<Item, { kind: 'write' }>; readonly player: LecturePlayer }): ReactNode {
   const copy = useText()
   const root = useRef<HTMLDivElement | null>(null)
   const pen = useRef<SVGSVGElement | null>(null)
@@ -182,8 +204,9 @@ export function WriteCard({ item, player }: { readonly item: Extract<Item, { kin
 
   return (
     <div ref={root} className="dt2-wb-note" data-style={style}>
-      {style && <span className="dt2-wb-sticker"><Icon name={STICKERS[style]} size={15} />{copy.stickers[style]}</span>}
+      {style && <span className="dt2-wb-sticker"><Icon name={STICKERS[style]} size={15} />{style === 'example' && /…\s*[?？]/.test(item.action.text) ? copy.stickers.yours : copy.stickers[style]}</span>}
       <svg className="dt2-wb-marks" aria-hidden="true">{marks.map((mark, i) => <Mark key={mark.beat} mark={mark} boxes={boxes[i] ?? []} player={player} />)}</svg>
+      {beat && <LevelSetup beat={beat} />}
       <Ink blocks={blocks} asides={asides} player={player} />
       <svg ref={pen} className="dt2-wb-pen" width="18" height="20" viewBox="0 0 18 20" aria-hidden="true">
         <g transform="rotate(38 1 19)">

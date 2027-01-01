@@ -4,16 +4,18 @@
  * - 四种学法共用这一套：复习（赶在考试前）、长期自学、短时间搞懂、读懂一篇论文。区别只在问什么、排多少节、怎么安排日子。
  * - 这里只有类型和几个小函数，两边都能直接用；zod 定义在 `schema.ts`，推导在 `guide.ts`。
  */
-import type { Circuit, LabFigure } from '../circuit/plan.js';
+import type { Pictured } from './figure.js';
 import type { SelectionState } from '../book/textbook.js';
 import type { CourseExam } from '../book/exam.js';
 import type { CourseBook, LessonPages } from '../book/types.js';
 import type { Pause } from '../lecture/pauses.js';
 import type { Locale } from '../lecture/types.js';
 import type { Depth, Gauge } from './gauge.js';
+import type { Picked } from './picks.js';
 import type { Schedule } from './schedule.js';
 import type { FromOther } from './shared.js';
 import type { Mend, Slip } from './slips.js';
+import type { Begins, Work } from './work.js';
 export type CourseKind = 'review' | 'long' | 'short' | 'paper';
 export declare const COURSE_KINDS: readonly CourseKind[];
 /** 一道已经答了的摸底题。`answer` 是选中的几项连起来，或者自己写的话；null 是「你看着办」。 */
@@ -133,6 +135,8 @@ export interface Course {
     startOn?: string | undefined;
     /** 已经用过的课号，新课接着往下编，删掉的号不再用。 */
     lastLesson: number;
+    /** 课后留不留题，学习者说的。没说过就看是哪种课（`work.ts` 的 `wantsWork`）。 */
+    homework?: boolean | undefined;
     /** 正在上的（或正在回看的）那一节。 */
     open?: string | undefined;
     /** 学习者点了「考我这几处」，导师还没出好题：哪一节、哪几处（`Pause.id`）。 */
@@ -146,13 +150,12 @@ export interface Course {
         after: number;
     } | undefined;
 }
-export interface QuizQuestion {
-    circuit?: Circuit | undefined;
-    lab?: LabFigure | undefined;
+export interface QuizQuestion extends Pictured {
     question: string;
     options: string[];
-    right: number;
     why: string;
+    /** 对的是第几项。多选题是一组。 */
+    right: Picked;
     /** 考的是这一节的第几个知识点，从 1 数起。 */
     point?: number | undefined;
     /** 考的是以前哪一节的第几个知识点。带着它的不写 `point`。 */
@@ -175,20 +178,19 @@ export interface Quiz {
     no: number;
     createdAt: string;
     questions: QuizQuestion[];
-    /** 一题一题答：选了第几项，null 是「说不准」。 */
-    answers: (number | null)[];
+    /** 一题一题答：选了第几项（多选题是一组），null 是「说不准」。 */
+    answers: (Picked | null)[];
     /** 每一题是什么时候答的。以前的没有。 */
     times?: string[] | undefined;
     answeredAt?: string | undefined;
 }
-/** 给界面的题：没答的题不带答案。 */
-export interface QuizItem {
-    circuit?: Circuit | undefined;
-    lab?: LabFigure | undefined;
+/** 给界面的题：没答的题不带答案。`multi`：能选好几个，有几个对的不说。 */
+export interface QuizItem extends Pictured {
     question: string;
     options: string[];
-    chosen?: number | null | undefined;
-    right?: number | undefined;
+    multi?: boolean | undefined;
+    chosen?: Picked | null | undefined;
+    right?: Picked | undefined;
     why?: string | undefined;
     point?: number | undefined;
     pause?: string | undefined;
@@ -294,7 +296,13 @@ export interface LessonView extends PlanLesson {
         readonly rest: boolean;
         readonly kept?: boolean | undefined;
     } | undefined;
-    /** 这一节该做的都做了。 */
+    /** 课后留的那道要写过程的题。 */
+    work?: Work | undefined;
+    /** 开头从前面哪一节的课后题讲起，停在第几步。 */
+    begins?: Begins | undefined;
+    /** 开头备好以后，学习者才交了课后题（或者自己改对了）：趁没听，要重写。 */
+    outdated?: boolean | undefined;
+    /** 这一节该做的都做了。课后题不算在内。 */
     done: boolean;
 }
 /** 正在重讲，还没听完。 */

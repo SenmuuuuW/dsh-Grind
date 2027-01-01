@@ -31,6 +31,8 @@ export declare function balance(p: Params, t: number): {
     total: number;
 };
 export declare const models: Collection;
+/** 滴定管里装的是酸：把酸滴进碱。以前的课没写这一项，都是碱滴进酸。 */
+export declare const acidIn: (p: Params) => boolean;
 /** 电荷平衡 [H⁺]−[OH⁻]=D。碱过量时改用等价的共轭式，避免相消。 */
 export declare function pH(p: Params, t: number): {
     dose: number;

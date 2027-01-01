@@ -2,7 +2,9 @@
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 
-import { copyCircuit, copyLab } from '../model/circuit/plan.js'
+import { pictureOf } from '../model/course/figure.js'
+import { fits, isMulti, isRight } from '../model/course/picks.js'
+import type { Picked } from '../model/course/picks.js'
 import { localDay } from '../model/course/types.js'
 import { keepsOrder, pointsByPlace } from '../model/options.js'
 import { CARDS_MAX, comingUp, dueToday, planRecall, recallId, RecallSchema, turnAfter } from '../model/recall.js'
@@ -45,9 +47,9 @@ export class Recall {
     const planned = this.#planned()
     const cards = dueToday(planned, today).slice(0, CARDS_MAX).map(({ id, quiz, index }): RecallCard => {
       const { sessionId, lessonId } = quiz
-      const { question, options, why, circuit, lab } = quiz.questions[index]!
+      const { question, options, right, why, ...rest } = quiz.questions[index]!
       const lesson = this.sides.course?.view(sessionId)?.lessons.find((entry) => entry.id === lessonId)?.title ?? ''
-      return { id, sessionId, lessonId, topic: this.sides.topic(sessionId)?.title ?? '', lesson, question, options, ...(lab && {lab: copyLab(lab)}), ...(circuit&&{circuit:copyCircuit(circuit,true)}), ...(keepsOrder({ question, options, why }) ? { fixed: true } : {}) }
+      return { id, sessionId, lessonId, topic: this.sides.topic(sessionId)?.title ?? '', lesson, question, options, ...(isMulti(right) ? { multi: true } : {}), ...pictureOf(rest, true), ...(keepsOrder({ question, options, why }) ? { fixed: true } : {}) }
     })
     return { today, cards, coming: comingUp(planned, today) }
   }
@@ -67,16 +69,16 @@ export class Recall {
   async carry(from: string, to: string): Promise<Carried> { return { cards: await carryRows(this.domain.table('cards'), from, to) } }
 
   /** 今天没到时候、或者已经答过的，不再算一次。 */
-  answer(id: string, choice: number | null, today = localDay()): Promise<RecallReply | undefined> {
+  answer(id: string, choice: Picked | null, today = localDay()): Promise<RecallReply | undefined> {
     const run = this.#queue.then(async () => {
       const card = dueToday(this.#planned(), today).find((entry) => entry.id === id)
       const question = card?.quiz.questions[card.index]
-      if (!card || !question || (choice !== null && choice >= question.options.length)) return undefined
-      const correct = choice === question.right
+      if (!card || !question || !fits(choice, question)) return undefined
+      const correct = isRight(choice, question.right)
       const turn = turnAfter(card.step, correct, today)
       await this.domain.table('cards').put(id, { v: 1, id, sessionId: card.quiz.sessionId, ...turn })
       this.sides.onAnswer?.()
-      return { right: question.right, why: question.why, ...(question.lab && {lab: copyLab(question.lab)}), ...(question.circuit&&{circuit:copyCircuit(question.circuit)}), correct, due: turn.due, ...(!question.kept && pointsByPlace(question.why, question.options.length) ? { astray: true } : {}) }
+      return { right: question.right, why: question.why, ...pictureOf(question), correct, due: turn.due, ...(!question.kept && pointsByPlace(question.why, question.options.length) ? { astray: true } : {}) }
     })
     this.#queue = run.catch(() => undefined)
     return run

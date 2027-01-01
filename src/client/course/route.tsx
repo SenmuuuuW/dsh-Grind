@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { isWalk, placed } from '../../model/course/gauge.js'
 import { isSprint } from '../../model/course/sprint.js'
+import { isRight } from '../../model/course/picks.js'
 import { dayDate, dayNumber, localDay, waysOf } from '../../model/course/types.js'
 import type { CourseView, LessonView } from '../../model/course/types.js'
 import { useLocale } from '../text.js'
@@ -24,7 +25,8 @@ import { RouteEditor } from './route-edit.js'
 import { askPlan, confirmPlan, freshen, openLesson, pickStop, showList, showNotes, showPiles, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import { Actions, Legend, Units } from './units.js'
-import { Ways } from './ways.js'
+import { PictureNow, Ways } from './ways.js'
+import { WorkSwitch } from './work.js'
 import { Answers, Astray } from './question-card.js'
 import { AXES, wayName, waysCopy } from './ways-text.js'
 
@@ -32,7 +34,7 @@ import { AXES, wayName, waysCopy } from './ways-text.js'
 function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): ReactNode {
   const copy = useCourseText()
   const missed = lessons.flatMap((lesson, at) => (lesson.quiz?.items ?? []).flatMap((item, i) =>
-    (item.right === undefined || item.chosen === item.right ? [] : [{ lesson, no: at + 1, item, key: `${lesson.id}:${i}` }])))
+    (item.right === undefined || isRight(item.chosen, item.right) ? [] : [{ lesson, no: at + 1, item, key: `${lesson.id}:${i}` }])))
   if (missed.length === 0) return null
   return (
     <details className="dt2-missed" data-dt2-missed={missed.length}>
@@ -42,7 +44,7 @@ function Missed({ lessons }: { readonly lessons: readonly LessonView[] }): React
         {missed.map(({ lesson, no, item, key }) => (
           <li key={key}>
             <p className="dt2-missed-q"><Line text={item.question} /></p>
-            <QuestionFigure circuit={item.circuit} lab={item.lab} compact />
+            <QuestionFigure circuit={item.circuit} lab={item.lab} figure={item.figure} compact />
             <Answers of={item} />
             <p className="dt2-muted"><Line text={item.why ?? ''} /></p>
             <Astray of={item} />
@@ -141,8 +143,8 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       <OldRoute view={view} />
       {phase !== 'finished' && (
         <details className="dt2-route-ways">
-          <summary><Icon name="tune" size={16} />{AXES.map((axis) => <span key={axis}>{waysCopy(locale)[axis].label}<b>{wayName(axis, ways[axis], locale)}</b></span>)}<em>{waysCopy(locale).change}</em></summary>
-          <Ways course={course} />
+          <summary><Icon name="tune" size={16} />{AXES.map((axis) => <span key={axis}>{waysCopy(locale)[axis].label}<b>{wayName(axis, ways[axis], locale)}</b></span>)}<PictureNow /><em>{waysCopy(locale).change}</em></summary>
+          <Ways course={course} /><WorkSwitch course={course} />
         </details>
       )}
       </aside>

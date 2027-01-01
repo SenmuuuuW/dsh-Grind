@@ -2,7 +2,7 @@
 interface Question {
     readonly question: string;
     readonly options: string[];
-    readonly answer: string;
+    readonly answer: string | string[];
     readonly why: string;
 }
 export declare function namedOnce<T extends Question>(one: T): T;

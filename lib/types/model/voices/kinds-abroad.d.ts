@@ -1,0 +1,9 @@
+/** 国外的配音服务。照各家官方文档填，2026 年 12 月核对。声音只放几个常用的，别的在设置里取回来挑。 */
+import type { ReadyVoice, VoiceKind } from './kind.js';
+/** `名字=编号`，编号和名字一样的只写一个。 */
+export declare const some: (list: string, model?: string) => ReadyVoice[];
+export declare const EDGE_VOICES = "\u6653\u6653 \u4E2D\u6587\u5973=zh-CN-XiaoxiaoNeural|\u6653\u4F0A \u4E2D\u6587\u5973=zh-CN-XiaoyiNeural|\u4E91\u5E0C \u4E2D\u6587\u7537=zh-CN-YunxiNeural|\u4E91\u626C \u4E2D\u6587\u7537=zh-CN-YunyangNeural|\u4E91\u5065 \u4E2D\u6587\u7537=zh-CN-YunjianNeural|Elvira \u897F\u8BED\u5973=es-ES-ElviraNeural|\u00C1lvaro \u897F\u8BED\u7537=es-ES-AlvaroNeural|Dalia \u58A8\u897F\u54E5\u5973=es-MX-DaliaNeural|Jenny \u82F1\u8BED\u5973=en-US-JennyNeural|Christopher \u82F1\u8BED\u7537=en-US-ChristopherNeural";
+export declare const KOKORO_VOICES = "\u5C0F\u6653 \u4E2D\u6587\u5973=zf_xiaoxiao|\u5C0F\u8D1D \u4E2D\u6587\u5973=zf_xiaobei|\u4E91\u5E0C \u4E2D\u6587\u7537=zm_yunxi|\u4E91\u626C \u4E2D\u6587\u7537=zm_yunyang|Dora \u897F\u8BED\u5973=ef_dora|Alex \u897F\u8BED\u7537=em_alex|Heart \u82F1\u8BED\u5973=af_heart|Bella \u82F1\u8BED\u5973=af_bella";
+export declare const MINIMAX_VOICES = "\u65B0\u95FB\u5973\u58F0=Chinese (Mandarin)_News_Anchor|\u6C89\u7A33\u9AD8\u7BA1=Chinese (Mandarin)_Reliable_Executive|\u6210\u719F\u5973\u58F0=Chinese (Mandarin)_Mature_Woman|\u6E29\u6DA6\u7537\u58F0=Chinese (Mandarin)_Gentleman|\u7535\u53F0\u7537\u4E3B\u64AD=Chinese (Mandarin)_Radio_Host|\u897F\u8BED\u65C1\u767D=Spanish_Narrator|\u897F\u8BED\u5973\u58F0=Spanish_SereneWoman|\u897F\u8BED\u7537\u58F0=Spanish_RationalMan";
+export declare const ABROAD_KINDS: readonly VoiceKind[];
+//# sourceMappingURL=kinds-abroad.d.ts.map

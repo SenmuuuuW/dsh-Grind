@@ -28,7 +28,7 @@ export declare function findSnippet(units: readonly Unit[], snippet: string): {
 } | null;
 /** 整块板书里的公式，宿主端逐个试排。 */
 export declare function formulasIn(source: string): string[];
-/** 一整条都是公式的地方（推导的一行、矩阵的一格），导师多写的 $ 去掉。 */
+/** 一整条都是公式的地方（推导的一行、矩阵的一格），导师多写的 $ 去掉，写坏的补好。 */
 export declare const bareTex: (tex: string) => string;
 export { plainMath } from './labels.js';
 /** 写这一样要花几份工夫：一个字一份，公式按长短算，免得长公式一下子蹦出来。 */

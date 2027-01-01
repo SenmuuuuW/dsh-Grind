@@ -26,8 +26,8 @@ import { mkdtemp, mkdir, readdir, readFile, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { resolveChrome } from './lib/cdp.mjs'
 
-const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
@@ -173,7 +173,7 @@ const report = {
 
 const chromeProfile = await mkdtemp(join(tmpdir(), 'dtutor-m0-chrome-'))
 const chrome = spawn(
-  CHROME,
+  resolveChrome(),
   [
     '--headless=new',
     `--remote-debugging-port=${options.port}`,

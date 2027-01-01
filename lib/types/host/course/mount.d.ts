@@ -2,7 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { BookSide } from '../book/mount.js';
 import type { WebServerLike } from '../http.js';
-import type { Waits, WakeResult } from '../lecture/prompt.js';
+import type { Wake } from '../lecture/prompt.js';
 import type { LectureStore } from '../lecture/store.js';
 import type { TeachRoute } from '../lecture/tools.js';
 import type { CourseStore } from './store.js';
@@ -13,7 +13,7 @@ export interface CourseSide {
     readonly running: (sessionId: string) => boolean;
     /** 导师这一轮在按课程的规则做事。 */
     readonly active: (sessionId: string) => boolean;
-    readonly wake: (sessionId: string, text: string, waits?: Waits) => WakeResult;
+    readonly wake: Wake;
     readonly onAnswer: (count: number) => void;
     /** 小测里答错的题，后来在每天回顾里答对了没有。 */
     readonly settled?: (sessionId: string, lessonId: string, quizNo: number, index: number) => boolean;

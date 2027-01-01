@@ -72,7 +72,8 @@ function Fact({ label, big, unit, note }: { readonly label: string; readonly big
   )
 }
 
-export function Today({ now = new Date() }: { readonly now?: Date }): ReactNode {
+/** `children` 夹在中间：第一次来的人还没有记录，先让他说想学什么，日历排到下面。`log`：知道他是不是第一次来了再画日历，免得画好又被挤下去。 */
+export function Today({ now = new Date(), log = true, children }: { readonly now?: Date; readonly log?: boolean; readonly children?: ReactNode }): ReactNode {
   const copy = useStudyText()
   const locale = useLocale()
   const { activity } = useStudy()
@@ -102,15 +103,16 @@ export function Today({ now = new Date() }: { readonly now?: Date }): ReactNode 
         </div>
         <CheerFigure turn={at} />
       </div>
+      {children}
       {/* 记录还没读到，就先空着，不写「0 天」 */}
-      <div className="dt2-today-log" data-waiting={activity === null ? '' : undefined}>
+      {log && <div className="dt2-today-log" data-waiting={activity === null ? '' : undefined}>
         <Heatmap days={activity?.days ?? []} today={today} />
         <div className="dt2-today-facts">
           <Fact label={copy.firstTime} big={since === 0 ? copy.firstToday : String(since)} unit={since === 0 ? '' : copy.daysAgoUnit} note={first === null || since === 0 ? copy.firstTodayNote : copy.firstNote(short(first))} />
           <Fact label={copy.thisWeek} big={String(week)} unit={copy.daysUnit} note={copy.thisWeekNote(steps, answers)} />
         </div>
         <Releases today={today} />
-      </div>
+      </div>}
     </section>
   )
 }

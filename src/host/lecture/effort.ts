@@ -20,7 +20,8 @@ import type { LectureView } from '../../model/lecture/types.js'
 import type { AskEffortReply } from '../../model/own-model.js'
 import { PickSchema } from '../../model/own-model.js'
 import type { ModelPick } from '../../model/own-model.js'
-import type { OwnModels } from '../own-model.js'
+import { pickOf, same, switchOf } from '../own-model.js'
+import type { OwnModels, Switch } from '../own-model.js'
 import type { LectureStore } from './store.js'
 
 /** 他讲了一遍，等导师听完。 */
@@ -28,11 +29,7 @@ export const RETELL = 'retell'
 /** `board`：在哪块白板上问的。`was`：这门课原来的。`now`：为这一问换上的。`reply`：等着回应的是哪一段里他写的答案，或者他讲的那一遍；举手的没有。 */
 const TurnedSchema = z.object({ board: z.string(), was: PickSchema, now: PickSchema, reply: z.string().optional() })
 type Turned = z.infer<typeof TurnedSchema>
-/** 宿主给每个对话留的模型开关。旧版没有。 */
-interface Switch { current(): ModelPick | undefined; select(next: ModelPick): void }
 
-const pickOf = ({ provider, model, reasoningEffort }: ModelPick): ModelPick => ({ provider, model, ...(reasoningEffort === undefined ? {} : { reasoningEffort }) })
-const same = (a: ModelPick, b: ModelPick): boolean => a.provider === b.provider && a.model === b.model && a.reasoningEffort === b.reasoningEffort
 /** 他写的答案、讲的那一遍，导师还没回应。 */
 const owed = (view: LectureView, reply: string | undefined): boolean => (reply === RETELL ? openRetell(view.lecture) !== undefined : reply !== undefined && pending(view).ids.includes(reply))
 
@@ -41,7 +38,7 @@ export class AskEfforts {
   #saving: Promise<void> = Promise.resolve()
 
   /** `open`：这门课现在开着哪一节。 */
-  constructor(private readonly ctx: Context, private readonly store: Pick<LectureStore, 'view'>, private readonly models: Pick<OwnModels, 'dir' | 'effortsOf' | 'answering'>, private readonly open: (sessionId: string) => string | undefined = () => undefined) {}
+  constructor(private readonly ctx: Context, private readonly store: Pick<LectureStore, 'view'>, private readonly models: Pick<OwnModels, 'dir' | 'effortsOf' | 'answering' | 'newer' | 'follow'>, private readonly open: (sessionId: string) => string | undefined = () => undefined) {}
 
   async load(): Promise<this> {
     // 收起插件时，等正在写的写完
@@ -53,14 +50,17 @@ export class AskEfforts {
   }
   get #file(): string { return join(this.models.dir, 'ask-effort.json') }
 
-  #switch(sessionId: string): Switch | undefined {
-    return (this.ctx.get('agents')?.get(sessionId as never) as { readonly model?: Switch } | undefined)?.model
+  #switch(sessionId: string): Switch | undefined { return switchOf(this.ctx, sessionId) }
+  /** 这门课自己用的，不算为这一问换上的那一档。 */
+  #usual(sessionId: string): ModelPick | undefined {
+    const [had, current] = [this.#turned.get(sessionId), this.#switch(sessionId)?.current()]
+    return had && current && same(had.now, current) ? had.was : current
   }
 
   /** 这门课的模型有哪几档，不另选的话用哪一档。模型不分档、一时问不到，就是空的。 */
   async list(board: string): Promise<AskEffortReply> {
     const { sessionId } = splitKey(board)
-    const was = this.#turned.get(sessionId)?.was ?? this.#switch(sessionId)?.current()
+    const was = this.models.newer(sessionId) ?? this.#usual(sessionId)
     if (!was) return { efforts: [] }
     const { efforts, usual } = await this.models.effortsOf(was)
     const named = (effort: string | undefined): string | undefined => efforts.find(({ id }) => id === effort)?.name
@@ -72,7 +72,8 @@ export class AskEfforts {
   /** 要回答他了，换上该用的那一档。这个模型没有那一档，就用这门课原来的。`reply` 见 `TurnedSchema`。 */
   async turn(board: string, effort?: string, reply?: string): Promise<void> {
     const { sessionId } = splitKey(board)
-    const course = this.#turned.get(sessionId)?.was ?? this.#switch(sessionId)?.current()
+    this.models.follow(sessionId)
+    const course = this.#usual(sessionId)
     if (!course) return
     const wanted = [effort, this.models.answering(course)].filter((one) => one !== undefined)
     const { efforts } = wanted.length > 0 ? await this.models.effortsOf(course) : { efforts: [] }
@@ -87,6 +88,12 @@ export class AskEfforts {
     else this.#turned.set(sessionId, { board, was, now, ...(reply === undefined ? {} : { reply }) })
     if (!same(now, current)) model.select(now)
     if (had || !same(now, was)) await this.#save()
+  }
+
+  /** 要叫导师了：上一问已经答完、等级还没换回来的（比如中途关过 DSH），先换回来；他另选过模型的，跟着换。 */
+  ready(sessionId: string, preparing: boolean): void {
+    this.settle(sessionId, preparing)
+    this.models.follow(sessionId)
   }
 
   /**

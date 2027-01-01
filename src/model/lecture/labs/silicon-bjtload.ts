@@ -1,3 +1,4 @@
+import {domain} from '../physics/controls.js'
 import {clamp,ctl,fmt,lab,stop,tex,type Params} from './lab-kit.js'
 import {niceTop} from '../physics/controls.js'
 
@@ -39,8 +40,8 @@ export const bjtload=lab({
   cue:/^(?:BJT|NPN|(?:NPN\s*|双极(?:结|型)?|共射极)?三极管|(?:NPN\s*|双极(?:结|型)?)晶体管|NPN transistor|bipolar junction transistor)$|(?:三极管|双极(?:型|结)?晶体管|共射(?:极)?|NPN|BJT).{0,25}(?:负载线|工作点|工作区|工作原理|截止|放大|饱和|基极|集电极|增益|开关|load.line|gain|saturat|cutoff|base.current|operating.point|switch)|(?:基极|集电极)电流|(?:load.line|saturat\w*|bias\w*|common.emitter).{0,14}(?:NPN|BJT|transistor)|(?:base|collector) current|transistor.{0,20}(?:load.line|saturat|operating.point)/i,
   why:['增大基极电流，总能让集电极电流更大吗？','Does more base drive always raise collector current?'],
   controls:[ctl('ib','基极电流终值 IB','Final base current IB',0,100,80,1,'μA'),
-    ctl('rc','集电极电阻 RC','Collector resistor RC',.5,3,1,.05,'kΩ'),
-    ctl('vcc','电源 VCC','Supply VCC',3,9,5,.1,'V'),ctl('beta','放大区 β','Active gain β',20,200,100,2)],
+    domain(ctl('rc','集电极电阻 RC','Collector resistor RC',.5,3,1,.05,'kΩ'),.5,10),
+    domain(ctl('vcc','电源 VCC','Supply VCC',3,9,5,.1,'V'),3,24),ctl('beta','放大区 β','Active gain β',20,200,100,2)],
   primary:'ib',duration:6,compare:['rc',2,1],
   fields:[['ic','集电极电流 IC','Collector current IC','mA',5],['vce','管压降 VCE','VCE','V',5],
     ['region','工作区','Region'],['ib','基极电流 IB','Base current IB','μA',4],
@@ -65,7 +66,7 @@ export const bjtload=lab({
   given:(p,zh)=>(zh?'NPN 发射极接地，集电极经 RC 接电源。':'NPN with grounded emitter and collector fed through RC. ')+
     `VCC = ${p.vcc} V, RC = ${p.rc} kΩ, β = ${p.beta}, IB = ${p.ib} μA, VCE(sat) = 0.2 V.`,
   hint:['横拖基极电流点或电阻上的箭头，点 β 换放大倍数。','Drag the base marker or the resistor arrow sideways. Tap β to change gain.'],
-  caption:['橙线是放大区估算 βIB，青线是负载线。蓝点是实际工作点。剖面箭头只表示常规电流方向。','Orange shows the active estimate βIB. Teal is the load line. Blue marks the operating point. Section arrows indicate conventional current direction only.'],
+  caption:['橙线为 βIB，青线为负载线，蓝点为工作点。剖面箭头表示电流方向。模型取饱和压降 0.2 V。','Orange shows the active estimate βIB. Teal is the load line. Blue marks the operating point. Arrows show conventional current. Saturation floor assumed at 0.2 V.'],
   assume:['直流分段近似，发射极接地，理想基极电流驱动，放大区 β 恒定，饱和时 VCE 固定为 0.2 V。忽略漏电、厄利效应和开关延迟。剖面不按比例。','Piecewise DC model with grounded emitter, ideal base drive, constant active β and fixed 0.2 V saturated VCE. Ignore leakage, Early effect and switching delays. Section not to scale.'],
   math:[tex`V_{CE}=V_{CC}-I_C R_C`,tex`I_{\rm lim}=\frac{V_{CC}-V_{CE(\rm sat)}}{R_C}`,
     tex`I_C=\min(\beta I_B, I_{\rm lim}),\quad I_E=I_C+I_B`],

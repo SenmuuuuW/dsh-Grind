@@ -105,7 +105,7 @@ export function cancelVoiceBlocking(): void {
   fn?.()
 }
 
-/** 学习者给 OpenAI 兼容服务起的名字。 */
+/** 学习者给自己接的服务起的名字。 */
 export function endpointName(choice: string): string | undefined {
   const parsed = parseVoiceChoice(choice)
   return parsed.provider === 'openai' ? state.openai.find((one) => one.id === parsed.endpointId)?.name : undefined

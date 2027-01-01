@@ -1,5 +1,5 @@
 /**
- * 宿主合成的声音（DeepSeek、GPT-SoVITS、OpenAI 兼容服务）：宿主负责合成，这里只管提前备好和播放。学习者自己选了才会用。
+ * 宿主合成的声音（DeepSeek、GPT-SoVITS、学习者自己接的服务）：宿主负责合成，这里只管提前备好和播放。学习者自己选了才会用。
  *
  * - 哪一句没拿到，就换电脑自带的声音接着讲，不让课停下来；念到一半断了，也从断的地方接着念。只换那一句，后面的接着试。
  * - 没有账号、余额不够、没设置好的，再试也没用，才一直换下去。
@@ -13,6 +13,8 @@ import type { SpeakOptions, Voice } from './voice.js'
 const BASE = '/diagnostic-tutor/voice'
 /** 一句话等这么久还没合成好，就先用别的声音。 */
 const WAIT_MS = 12_000
+/** 学习者自己接的服务，有装在自己电脑上现算的，多等一会儿。 */
+const WAIT_OWN_MS = 25_000
 /** 上一句刚断过，这一句就不等那么久。 */
 const WAIT_AGAIN_MS = 4_000
 /** GPT-SoVITS 头一次开口前要加载模型，最多等这么久。 */
@@ -80,9 +82,11 @@ export interface RemoteVoiceOptions {
   readonly onStatus?: ((status: RemoteStatus) => void) | undefined
   readonly legacy?: boolean | undefined
   readonly warmed?: boolean | undefined
+  /** 仅在发给远端合成接口前转换朗读文本，不影响字幕进度和本地兜底声音。 */
+  readonly read?: ((text: string) => string) | undefined
 }
 
-export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatus, legacy, warmed: initiallyWarm }: RemoteVoiceOptions): Voice {
+export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatus, legacy, warmed: initiallyWarm, read }: RemoteVoiceOptions): Voice {
   const isGptSovits = choice.startsWith('gptsovits:')
   const clips = new Map<string, Promise<string>>()
   let warmed = initiallyWarm ?? !isGptSovits
@@ -103,7 +107,8 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
   const load = (text: string, priority: 'play' | 'prefetch'): Promise<string> => {
     const known = clips.get(text)
     if (known) return known
-    const next = clip({ text, voice: choice, locale, priority, legacy })
+    const spoken = read ? read(text) : text
+    const next = clip({ text: spoken, voice: choice, locale, priority, legacy })
     clips.set(text, next)
     // 没拿到的不留着，下次再要
     next.catch(() => clips.delete(text))
@@ -193,7 +198,7 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
         if (broken || missed === 1) onTrouble(known, detail)
         stop = instead()
       }
-      const patience = isGptSovits ? (missed > 0 ? GPTSOVITS_AGAIN_MS : cold ? GPTSOVITS_COLD_MS : GPTSOVITS_WARM_MS) : missed > 0 ? WAIT_AGAIN_MS : WAIT_MS
+      const patience = isGptSovits ? (missed > 0 ? GPTSOVITS_AGAIN_MS : cold ? GPTSOVITS_COLD_MS : GPTSOVITS_WARM_MS) : missed > 0 ? WAIT_AGAIN_MS : choice.startsWith('openai:') ? WAIT_OWN_MS : WAIT_MS
       const late = setTimeout(() => giveUp('busy'), patience)
       const needsFetch = isGptSovits && !clips.has(text)
       if (needsFetch) pendingPlays += 1
@@ -227,8 +232,8 @@ export function remoteVoice(choice: string, { locale, backup, onTrouble, onStatu
 }
 
 /** DeepSeek 的声音。 */
-export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble: (problem: CloudProblem, detail?: string) => void): Voice {
-  return remoteVoice(id, { backup, onTrouble, legacy: true })
+export function cloudVoice(id: CloudVoice, backup: Voice | undefined, onTrouble: (problem: CloudProblem, detail?: string) => void, read?: (text: string) => string): Voice {
+  return remoteVoice(id, { backup, onTrouble, legacy: true, read })
 }
 
 function play(url: string, text: string, { rate, from = 0, onStart, onProgress, onEnd }: SpeakOptions, heard: () => void, fail: () => void): () => void {

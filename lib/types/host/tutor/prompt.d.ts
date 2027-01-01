@@ -10,6 +10,8 @@
 import type { Context } from '@deepseek-ai/cordis';
 import type { SystemPrompt } from '@deepseek-ai/dsh-system-prompt';
 import type { PromptResult } from '../http.js';
+import type { Said } from '../lecture/prompt.js';
+import type { OwnModels } from '../own-model.js';
 import type { DtutorStore } from '../store.js';
 export declare const PLUGIN_SOURCE = "diagnostic-tutor";
 export declare const TUTOR_SECTION_NAME = "diagnostic-tutor:protocol";
@@ -18,6 +20,7 @@ declare module '@deepseek-ai/dsh-llm/types' {
     interface MessageSourceMap {
         'diagnostic-tutor': {
             readonly kind: 'diagnostic-tutor';
+            readonly said?: Said;
         };
     }
 }
@@ -26,6 +29,6 @@ export type SystemPromptLike = Pick<SystemPrompt, 'section' | 'context'>;
 export declare function registerTutorPrompt(systemPrompt: SystemPromptLike, store: DtutorStore, isActive?: (sessionId: string) => boolean): () => void;
 /** 这个会话的导师是不是正在跑。没有 agent 注册表，或会话没有活着的 agent，都算没在跑。 */
 export declare function isTutorRunning(ctx: Context, sessionId: string): boolean;
-/** 用插件自有 source 唤醒目标会话的 agent（不会唤醒其他无关会话）。 */
-export declare function promptSession(ctx: Context, sessionId: string | undefined, text: string): PromptResult;
+/** 用插件自有 source 唤醒目标会话的 agent（不会唤醒其他无关会话）。`said` 见 `lecture/prompt.ts`：学习者自己说的，对话里要露出来。 */
+export declare function promptSession(ctx: Context, sessionId: string | undefined, text: string, said?: Said, models?: Pick<OwnModels, 'follow'>): PromptResult;
 //# sourceMappingURL=prompt.d.ts.map

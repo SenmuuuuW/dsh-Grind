@@ -23,15 +23,15 @@ function picture(Scene:ComponentType<SceneProps>,name:string,changes:Params,part
 
 it('P14 · all four clocks use ms on the shortest ramp',()=>{
   const {spot}=picture(Race,'rollrace',{length:1e-6,gravity:9.8})
-  expect(spot('raceClock').textContent).toContain('0.90351 ms')
-  for(const [i,value] of ['0.75593','0.78246','0.90351'].entries())
+  expect(spot('raceClock').textContent).toContain('0.9035 ms')
+  for(const [i,value] of ['0.7559','0.7825','0.9035'].entries())
     expect(spot('finishTime'+i).textContent).toContain(value+' ms')
 })
 
 it('P16 · level travel accounts for friction before any compression',()=>{
   const {spot,box}=picture(CartRun,'energytrack',{gravity:10,height:.1},.41)
   expect(spot('flatTravel').textContent).toBe('平地已走 0.08671 m')
-  expect(spot('energy3').getAttribute('data-name')).toContain('0.43355 J')
+  expect(spot('energy3').getAttribute('data-name')).toContain('0.4335 J')
   expect(spot('compression').textContent).toBe('弹簧压缩 x = 0 m')
   expect(box.querySelector('[data-spot=stroke]')).toBeNull()
 })
@@ -53,6 +53,6 @@ it('P29 and P76 · keep the independent scales and signed acceleration legible',
   expect(spot('line-scale').textContent).toContain('×')
   for(const id of ['start-rings','bob-size'])expect(Number(spot(id).getAttribute('font-size'))).toBeGreaterThanOrEqual(15)
   const u=picture(Background,'lastscatter',{view:1,lambda:.7,hubble:70},.41)
-  expect(u.spot('accel').textContent).toContain('−0.46145')
+  expect(u.spot('accel').textContent).toContain('−0.4614')
   expect(u.spot('accel').getAttribute('y')).not.toBe(u.spot('age').getAttribute('y'))
 })

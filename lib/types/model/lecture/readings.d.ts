@@ -8,4 +8,10 @@
  */
 /** 交给语音去念的字。长短和原来一样。 */
 export declare const asRead: (text: string) => string;
+/**
+ * 只给 Mac 自带的婷婷换（2026-12-30 念出来再听写量的）：
+ * - 单独一个 a、e 会当拼音，「a₁」念成「啊 1」、「E 的旋度」念成「鹅的旋度」。换成「诶」「伊」就是字母的念法。
+ * - 「卷积」念成「倦积」。「锩」少见，别的声音不一定认得，它们本来就念得对。
+ */
+export declare const asTingtingReads: (text: string) => string;
 //# sourceMappingURL=readings.d.ts.map

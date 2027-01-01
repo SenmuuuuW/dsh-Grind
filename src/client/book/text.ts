@@ -52,7 +52,7 @@ const zh = {
   much: (count: number) => `已选 ${count} 页。可以按这个范围排课，也可以先挑一两章。`,
   stay: '资料只存在这台电脑上。导师备课时读到哪几页，才把那几页发给模型。',
   topic: '有特别想弄懂的就写在这，不写就照着资料从头学', wait: '还在读…', pick: '先勾上要学的章节', folderFirst: '先挑好文件夹里要放哪几份',
-  title: (names: readonly string[], chapter: string | undefined) => names.map((name) => `《${name}》`).join('') + (chapter ? ` ${chapter}` : ''),
+  title: (names: readonly string[], chapter: string | undefined) => (names.length > 3 ? `《${names[0]}》等 ${names.length} 份资料` : names.map((name) => `《${name}》`).join('')) + (chapter ? ` ${chapter}` : ''),
   examTitle: (names: readonly string[], papers: number, book: boolean) => (book ? `${names.map((name) => `《${name}》`).join('')}和 ${papers} 张往年卷子` : papers === 1 ? `《${names[0]}》` : `《${names[0]}》等 ${papers} 张往年卷子`),
   role: '这一份是什么', roles: { book: '教材、资料', exam: '往年卷子', article: '论文' } satisfies Record<PaperRole, string>,
   article: {
@@ -125,7 +125,7 @@ const en: BookCopy = {
   much: (count) => `You selected ${count} pages. Use this range or start with a chapter or two.`,
   stay: 'Your files stay on this computer. Only the pages the tutor reads for a lesson are sent to the model.',
   topic: 'Anything you really want to understand? Leave it empty to go through the material', wait: 'Reading…', pick: 'Tick the chapters first', folderFirst: 'Choose which files from the folder to add first',
-  title: (names, chapter) => names.join(' + ') + (chapter ? `: ${chapter}` : ''),
+  title: (names, chapter) => (names.length > 3 ? `${names[0]} and ${names.length - 1} more` : names.join(' + ')) + (chapter ? `: ${chapter}` : ''),
   examTitle: (names, papers, book) => (book ? `${names.join(' + ')} and ${papers} past ${papers === 1 ? 'paper' : 'papers'}` : papers === 1 ? names[0]! : `${names[0]} and ${papers - 1} more past ${papers === 2 ? 'paper' : 'papers'}`),
   role: 'What is this', roles: { book: 'Textbook or notes', exam: 'Past exam', article: 'Research paper' },
   article: {

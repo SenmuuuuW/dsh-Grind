@@ -1,13 +1,11 @@
-import type { Circuit, LabFigure } from '../circuit/plan.js';
+import type { Pictured } from './figure.js';
 import type { AskAction, LectureView, Segment } from '../lecture/types.js';
 import type { PlanLesson, Quiz } from './types.js';
-export interface Slip {
+export interface Slip extends Pictured {
     /** 是在哪一节里错的。 */
     readonly in: string;
     readonly on: 'board' | 'quiz' | 'words';
     readonly question: string;
-    readonly circuit?: Circuit | undefined;
-    readonly lab?: LabFigure | undefined;
     /** 选了什么，或者自己写了什么；null 是「说不准」。 */
     readonly chose: string | null;
     /** 正确的是哪一项。自己写的回答没有。 */
@@ -51,5 +49,5 @@ export declare const keepsGoingWrong: ({ slips, recent, since }: Pick<PointTries
 /** 每个知识点的来历。保留历史，连续做对两道新题后开启下一轮。 */
 export declare function pointTries(lessons: readonly PlanLesson[], quizzes: readonly Quiz[], boards: Boards): ReadonlyMap<string, PointTries>;
 /** 一次错，写给导师看。 */
-export declare const slipLine: ({ in: lesson, on, question, circuit, lab, chose, right }: Slip) => string;
+export declare const slipLine: ({ in: lesson, on, question, chose, right, ...rest }: Slip) => string;
 //# sourceMappingURL=slips.d.ts.map

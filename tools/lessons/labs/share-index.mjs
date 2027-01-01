@@ -44,7 +44,8 @@ function register(node, key, value, replace) {
   const from = ts.isIdentifier(value) ? declarations.get(symbol(value))?.initializer : value
   const text = from && !ts.isArrowFunction(from) ? from.getText(file) : ''
   if (text.includes('cue:') || text.includes('controls:')) models.add(key)
-  else if (ts.isIdentifier(value)) drawings.add(key)
+  // 画面可以外面再包一层：{emfollower: circuitry(EmFollower)}
+  else if (ts.isIdentifier(value) || ts.isCallExpression(value) && value.arguments.length>0 && value.arguments.every(ts.isIdentifier)) drawings.add(key)
 }
 for (const d of globals) {
   const obj = d.initializer

@@ -11,6 +11,7 @@ import { safeName, saveAs } from '../lecture/share.js'
 import { useLocale } from '../text.js'
 import { useDismiss } from '../study/remove.js'
 import { Icon } from '../ui/icons.js'
+import { Line } from '../ui/words.js'
 import { findBooks, packed, setLevel, useCourse } from './state.js'
 import type { Unused } from './state.js'
 import { sharedText } from './shared-text.js'
@@ -60,7 +61,7 @@ function Level({ view }: { readonly view: CourseView }): ReactNode {
     <div data-dt2-received="level">
       <b>{copy.level}</b>
       <div className="dt2-more-ways">
-        {asked.options.map((option) => <button key={option} type="button" className="dt2-chip" data-dt2-level={option} aria-pressed={said === option} disabled={busy} onClick={() => { void setLevel(asked.question, option) }}>{option}</button>)}
+        {asked.options.map((option) => <button key={option} type="button" className="dt2-chip" data-dt2-level={option} aria-pressed={said === option} disabled={busy} onClick={() => { void setLevel(asked.question, option) }}><Line text={option} /></button>)}
       </div>
     </div>
   )

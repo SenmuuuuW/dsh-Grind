@@ -1,0 +1,120 @@
+import type { Chalk, Part } from './types.js';
+import { type Ratio, type Unit } from './flow-time.js';
+export declare const limits: {
+    stations: number;
+    capacity: number;
+    visits: number;
+    jobs: number;
+    operations: number;
+    groups: number;
+};
+export type Ask = 'last' | 'first' | 'bottleneck' | 'wait';
+export declare function fail(message: string): never;
+export declare function symptom(err: unknown): string;
+export declare const edgeKey: (from: string, to: string) => string;
+declare function station(p: Part, base: Unit): {
+    id: string;
+    name: string;
+    unit: Unit;
+    service: number | undefined;
+    rate: number | undefined;
+    capacity: number;
+    distance: number | undefined;
+    speed: number | undefined;
+    delay: number | undefined;
+    transit: Ratio;
+};
+export type Station = ReturnType<typeof station>;
+declare function transfer(p: Part, names: Set<string>, base: Unit): {
+    id: string;
+    from: string;
+    to: string;
+    delay: number;
+    unit: Unit;
+    travel: Ratio;
+};
+export type Transfer = ReturnType<typeof transfer>;
+declare function batch(p: Part, names: Set<string>, base: Unit, order: number): {
+    id: string;
+    name: string;
+    unit: Unit;
+    route: string[];
+    order: number;
+    count: number;
+    start: number;
+    interval: number;
+    times: number[] | undefined;
+    bytes: number | undefined;
+    bits: number | undefined;
+    ask: Ask | undefined;
+    cycle: number | "slowest" | undefined;
+    inspect: number | undefined;
+};
+export type Batch = ReturnType<typeof batch>;
+export declare function assemble(scene: Chalk): {
+    stations: {
+        id: string;
+        name: string;
+        unit: Unit;
+        service: number | undefined;
+        rate: number | undefined;
+        capacity: number;
+        distance: number | undefined;
+        speed: number | undefined;
+        delay: number | undefined;
+        transit: Ratio;
+    }[];
+    batches: {
+        id: string;
+        name: string;
+        unit: Unit;
+        route: string[];
+        order: number;
+        count: number;
+        start: number;
+        interval: number;
+        times: number[] | undefined;
+        bytes: number | undefined;
+        bits: number | undefined;
+        ask: Ask | undefined;
+        cycle: number | "slowest" | undefined;
+        inspect: number | undefined;
+    }[];
+    indexed: Map<string, {
+        id: string;
+        name: string;
+        unit: Unit;
+        service: number | undefined;
+        rate: number | undefined;
+        capacity: number;
+        distance: number | undefined;
+        speed: number | undefined;
+        delay: number | undefined;
+        transit: Ratio;
+    }>;
+    network: boolean;
+    links: Map<string, {
+        id: string;
+        from: string;
+        to: string;
+        delay: number;
+        unit: Unit;
+        travel: Ratio;
+    }>;
+    unit: Unit;
+    timer: {
+        unit: Unit;
+        ticks: ({ n, d }: Ratio) => bigint;
+        base: (u: Unit) => bigint;
+        value: (t: bigint, u?: Unit) => number;
+        label: (t: bigint, u?: Unit) => string;
+        withUnit: (t: bigint, u?: Unit) => string;
+    };
+    rates: Map<string, Ratio>;
+    inspect: bigint | undefined;
+    ask: Ask;
+    cycle: bigint | undefined;
+};
+export type Network = ReturnType<typeof assemble>;
+export {};
+//# sourceMappingURL=flow-input.d.ts.map

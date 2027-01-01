@@ -2,6 +2,7 @@
  * 图上的标签。图里只能写普通的字，把公式换成 λ₁、x²、√(x+1) 这样的写法，不露出 $ 和反斜杠。
  * 没有现成小字符的上下标写成 `V_(CC)`、`e^(−x)`，画的时候由 `piecesOf` 拆开，真的放低、抬高。
  */
+import { WORD_BARE } from './heal.js'
 import { dollared } from './loose.js'
 
 const SIGNS: Readonly<Record<string, string>> = {
@@ -13,8 +14,8 @@ const SIGNS: Readonly<Record<string, string>> = {
 }
 const BOARD: Readonly<Record<string, string>> = { R: 'ℝ', N: 'ℕ', Z: 'ℤ', Q: 'ℚ', C: 'ℂ', E: '𝔼', P: 'ℙ' }
 const HATS: Readonly<Record<string, string>> = { hat: '\u0302', widehat: '\u0302', bar: '\u0304', overline: '\u0304', tilde: '\u0303', dot: '\u0307', ddot: '\u0308' }
-const UP: Readonly<Record<string, string>> = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻', '+': '⁺', n: 'ⁿ', T: 'ᵀ' }
-const DOWN: Readonly<Record<string, string>> = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', n: 'ₙ', i: 'ᵢ', k: 'ₖ' }
+const UP: Readonly<Record<string, string>> = { 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹', '-': '⁻', '+': '⁺', n: 'ⁿ', T: 'ᵀ', a: 'ᵃ', b: 'ᵇ', c: 'ᶜ', m: 'ᵐ', x: 'ˣ', t: 'ᵗ' }
+const DOWN: Readonly<Record<string, string>> = { 0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄', 5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉', n: 'ₙ', i: 'ᵢ', k: 'ₖ', a: 'ₐ', '=': '₌' }
 const shifted = (text: string, table: Readonly<Record<string, string>>, mark: string): string => {
   const inner = text.trim()
   if (inner === '∘' || inner === '°') return '°'
@@ -27,7 +28,7 @@ const held = (text: string): string => (/.[+\-−±/ ]/.test(text.trim()) ? `(${
 export function plainMath(text: string): string {
   let out = dollared(text)
   if (!/[$\\]/.test(out)) return out
-  out = out.replace(/\$/g, '').replace(/\\(?:left|right|[bB]igg?[lr]?)\s*(\.)?(?![a-zA-Z])|\\(?:displaystyle|limits|nolimits)(?![a-zA-Z])/g, '').replace(/\\[dtc]frac/g, '\\frac')
+  out = out.replace(/\$/g, '').replace(WORD_BARE, '_{$1}').replace(/\\(?:left|right|[bB]igg?[lr]?)\s*(\.)?(?![a-zA-Z])|\\(?:displaystyle|limits|nolimits)(?![a-zA-Z])/g, '').replace(/\\[dtc]frac/g, '\\frac')
     .replace(/\\not\s*(=|\\in(?![a-zA-Z]))/g, (_, sign: string) => (sign === '=' ? '≠' : '∉'))
     .replace(/\\frac\s*(\d)\s*(\d)/g, '\\frac{$1}{$2}').replace(/\\([a-zA-Z]+)/g, (all, name: string) => SIGNS[name] ?? all)
   // 从最里面的花括号往外拆
@@ -42,7 +43,7 @@ export function plainMath(text: string): string {
     out = next
   }
   return out.replace(/\^([^({\s])/g, (_, one: string) => shifted(one, UP, '^')).replace(/_([^({\s])/g, (_, one: string) => shifted(one, DOWN, '_'))
-    .replace(/\\\\/g, '; ').replace(/&/g, ' ').replace(/\\(?:begin|end)\{[^{}]*\}/g, '').replace(/\\([a-zA-Z]+)/g, '$1')
+    .replace(/\\\\/g, '; ').replace(/&/g, ' ').replace(/\\(?:begin|end)\{[^{}]*\}/g, '').replace(/\\(?:[dtc]?frac|d?binom|sqrt|left|right|middle|begin|end|text\w*|math\w+|operatorname|overline|underline|displaystyle|limits|quad|qquad)(?![a-zA-Z])/g, ' ').replace(/\\([a-zA-Z]+)/g, '$1')
     .replace(/\\[,;:! ]/g, ' ').replace(/[{}\\]/g, '').replace(/ {2,}/g, ' ').trim()
 }
 
@@ -73,3 +74,5 @@ export function piecesOf(label: string): Piece[] {
 export const SMALL = 0.72
 /** 折行时不能从中间断开的一块：上下标跟着前面的字走。 */
 export const UNBROKEN = /[_^]\((?:[^()]|\([^()]*\))*\)|[\s\S]/gu
+/** 说明文字折行的一块：在上面的基础上，数和它的单位也不拆开。 */
+export const CHUNK = /[+−-]?(?:\d*\.)?\d+\s?(?:[mkμµnGMc]?m(?:[²³])?|[mkμµn]?s|kg|[mk]?N|[mkμµ]?A|[mkμµ]?V|k?Ω|[kMG]?Hz)(?![a-zA-Z])|[_^]\((?:[^()]|\([^()]*\))*\)|[\s\S]/gu

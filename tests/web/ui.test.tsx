@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PaperPicker } from '../../src/client/book/picker.js'
 import { broughtNow, resetTrayForTests, traysNow } from '../../src/client/book/tray.js'
-import { isLink } from '../../src/client/book/web.js'
+import { isLink, linkIn } from '../../src/client/book/web.js'
 import { FindBooks } from '../../src/client/course/find-books.js'
 import { setLocale } from '../../src/client/text.js'
 
@@ -170,6 +170,10 @@ describe('照网上的课学', () => {
   })
   it('分得清网址和课题', () => {
     for (const one of ['https://a.edu', 'csdiy.wiki/操作系统', 'pdos.csail.mit.edu/6.828/2021/schedule.html', 'www.bilibili.com']) expect(isLink(one), one).toBe(true)
+    // 从 App 里分享出来的一整段
+    expect(linkIn('【周志华老师亲讲-西瓜书-哔哩哔哩】 https://b23.tv/BV1gG411f7zX')).toBe('https://b23.tv/BV1gG411f7zX')
+    expect(linkIn('跟这门课学（https://www.bilibili.com/video/BV1gG411f7zX/?p=2），谢谢')).toBe('https://www.bilibili.com/video/BV1gG411f7zX/?p=2')
+    expect(linkIn('操作系统')).toBeUndefined()
     for (const one of ['操作系统', 'C++', 'node.js', '6.824', 'MIT 6.S081', 'asp.net 入门', 'https://']) expect(isLink(one), one).toBe(false)
   })
 })

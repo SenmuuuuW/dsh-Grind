@@ -25,6 +25,7 @@ export declare const branches: {
     engineering: {
         structures: string;
         signals: string;
+        control: string;
         drives: string;
         devices: string;
         foundry: string;
@@ -79,6 +80,10 @@ export declare const branches: {
     };
     chemistry: {
         chemistry: string;
+    };
+    biochemistry: {
+        molecules: string;
+        metabolism: string;
     };
     biology: {
         biology: string;

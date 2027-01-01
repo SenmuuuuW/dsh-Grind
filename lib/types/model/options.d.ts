@@ -10,6 +10,14 @@ export declare function tidied({ options, answer }: {
     options: string[];
     answer: string;
 };
+/** 小测的一道题：答案可以是一组。只剩一项的就是单选。 */
+export declare function keyed({ options, answer }: {
+    readonly options: readonly string[];
+    readonly answer: string | readonly string[];
+}): {
+    options: string[];
+    answer: string | string[];
+};
 /** 解析里有没有用字母或者「第几项」来指选项。宁可多认：认错了，这一题只是不打乱。 */
 export declare function pointsByPlace(text: string, count: number): boolean;
 /** 这几个选项只能照原来的顺序放：选项里说「以上都对」「A 和 C」，或者题干、解析里点着位置说话。 */

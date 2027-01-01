@@ -112,10 +112,23 @@ export function pageName(book: Numbered, from: number, to = from, locale: Locale
 }
 /** 这一份叫什么。论文写它印在上面的题目，文件名常常只是一串数字。 */
 export const nameOfBook = ({ name, article }: { readonly name: string; readonly article?: { readonly title?: string | undefined } | undefined }): string => article?.title ?? name
-/** 书名去掉后缀，太长就截短。 */
-export function shortName(name: string, most = 24): string {
-  const plain = bareName(name).trim() || name
-  return plain.length > most ? `${plain.slice(0, most - 1)}…` : plain
+/** 文件名里拿点和下划线当空格用的，换回空格：「The.Princeton.Companion」。本来就有空格的不动，「3.5」「node.js」里的点也不动。 */
+function spaced(name: string): string {
+  const plain = name.replace(/_+/g, ' ')
+  return !/\s/.test(plain) && (plain.match(/(?<=\p{L})\.(?=\p{L})/gu) ?? []).length > 1 ? plain.replace(/\.+(?=[\p{L}\d])/gu, ' ') : plain
+}
+/** 汉字算一格，字母、数字和空格算半格。 */
+const cells = (text: string): number => Array.from(text).reduce((sum, ch) => sum + (/[\u2e80-\uffef]/.test(ch) ? 1 : 0.5), 0)
+/** 书名去掉后缀，太长就截短：最多 `most` 个汉字那么宽，不从一个英文词的中间切开。`letters`：要存进白板和卷子的，另外管住一共几个字。 */
+export function shortName(name: string, most = 24, letters = most * 2): string {
+  const plain = spaced(bareName(name)).trim() || name
+  if (cells(plain) <= most && plain.length <= letters) return plain
+  let kept = ''
+  for (const ch of plain) { if (cells(kept + ch) > most - 1 || kept.length + ch.length > letters - 1) break; kept += ch }
+  const word = /^(.*[^\p{L}\d'’-])[\p{Script=Latin}\d'’-]+$/u.exec(kept)?.[1]
+  // 正好切在词尾就不用往回退；只有一个长词的，退回去就没剩什么了
+  const whole = word !== undefined && /^[\p{Script=Latin}\d'’-]/u.test(plain.slice(kept.length)) && cells(word) > cells(kept) * 0.4 ? word : kept
+  return `${whole.replace(/[\s\-–—:：,，、]+$/u, '')}…`
 }
 
 /** 挨着的、重叠的并成一段，按先后排好。 */

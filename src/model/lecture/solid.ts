@@ -5,6 +5,7 @@
  * 导师只写一样东西，这里把它拆成顶点和棱。拆出来的各有编号（`cube-A1`、`cube-AB`），后面能单独点亮、连线。
  */
 import type { ScenePart, Vec } from './scene.js'
+import { openedWare } from './ware.js'
 
 export const SOLIDS = ['cuboid', 'prism', 'pyramid'] as const
 export type Solid = (typeof SOLIDS)[number]
@@ -64,6 +65,7 @@ function clearWay(at: Vec, ends: readonly Vec[], middle: Vec): number {
 
 /** 拆成一条条棱和一个个顶点。那一样东西自己还留着，挪它、点亮它、拿掉它，就是对整个立体做。 */
 export function opened(part: ScenePart): ScenePart[] {
+  if (part.is === 'ware') return openedWare(part)
   if (part.is !== 'solid') return [part]
   const { id, x = 50, y = 35, r = SOLID_R, look, tone, text, letters = true } = part
   const [points, names, faces] = [pointsOf(part), cornerNames(part), facesOf(part)]

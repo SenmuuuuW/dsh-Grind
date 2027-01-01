@@ -76,6 +76,21 @@ const EDGES = [
     { say: '取数据要来回两趟。', do: { type: 'diagram', id: 'd4', nodes: [{ id: 'cpu', label: 'CPU', row: 0, col: 0 }, { id: 'ram', label: '内存', row: 0, col: 1 }], edges: [{ from: 'cpu', to: 'ram', label: '地址' }, { from: 'ram', to: 'cpu', label: '数据' }] } },
   ]),
 ]
+/** 方块在箭头上走，箭头上本来就写着字：知乎上有人截到过两样字叠在一起。 */
+const MOVES = [
+  board('同步复制：等复制完再确认', [
+    { say: '应用写进主库，主库再复制给从库。', do: { type: 'diagram', id: 'm0', nodes: [{ id: 'app', label: '应用', row: 0, col: 0, value: '确认写入、发出读取' }, { id: 'main', label: '主库', row: 1, col: 0, value: '唯一接收写入' }, { id: 'copy', label: '从库', row: 1, col: 1, value: '只读副本' }], edges: [{ from: 'app', to: 'main', label: '写' }, { from: 'main', to: 'copy', label: '复制' }, { from: 'copy', to: 'app', label: '读' }] } },
+    { say: '这一步正在复制。', do: { type: 'send', target: 'm0', from: 'main', to: 'copy', label: '复制中' } },
+  ]),
+  board('写进去', [
+    { say: '还是这张图。', do: { type: 'diagram', id: 'm1', nodes: [{ id: 'app', label: '应用', row: 0, col: 0, value: '确认写入、发出读取' }, { id: 'main', label: '主库', row: 1, col: 0, value: '唯一接收写入' }, { id: 'copy', label: '从库', row: 1, col: 1, value: '只读副本' }], edges: [{ from: 'app', to: 'main', label: '写' }, { from: 'main', to: 'copy', label: '复制' }, { from: 'copy', to: 'app', label: '读' }] } },
+    { say: '应用把新的预约写进主库。', do: { type: 'send', target: 'm1', from: 'app', to: 'main', label: '新的预约' } },
+  ], 2),
+  board('两趟', [
+    { say: '取数据要来回两趟。', do: { type: 'diagram', id: 'm2', nodes: [{ id: 'cpu', label: 'CPU', row: 0, col: 0 }, { id: 'ram', label: '内存', row: 0, col: 1 }], edges: [{ from: 'cpu', to: 'ram', label: '地址' }, { from: 'ram', to: 'cpu', label: '数据' }] } },
+    { say: '数据回来了。', do: { type: 'send', target: 'm2', from: 'ram', to: 'cpu', label: '第 7 格里的数' } },
+  ], 3),
+]
 /** 贴照片的两段：一张方的一张宽的。预览里照片用现成的画代替，想看真照片就给 `PICTURES`（见 `serve.mjs`）。 */
 const PHOTO = [
   board('红细胞为什么长成这样', [
@@ -138,4 +153,4 @@ const RINGS = [
   ], 2),
 ]
 
-export const BOARDS: Readonly<Record<string, Segment[]>> = { rings: RINGS, live: LIVE, names: NAMES,  photo: PHOTO, edges: EDGES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, limit: LIMIT, facts: FACTS }
+export const BOARDS: Readonly<Record<string, Segment[]>> = { rings: RINGS, live: LIVE, names: NAMES,  photo: PHOTO, edges: EDGES, moves: MOVES, vectors: VECTORS, matrix: MATRIX, curve: CURVE, limit: LIMIT, facts: FACTS }

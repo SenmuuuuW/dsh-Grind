@@ -46,6 +46,12 @@ describe('哪些算停下来', () => {
     // 在听回答时又问一句，排在那份回答后面；还没播到的排最后
     expect(ids([lesson, ALL[1]!, answer('s5', 5, { question: '再问', anchor: 's2:0' }), answer('s6', 6, { question: '还没播', anchor: undefined })])).toEqual(['s2', 's5', 's1:1', 's6'])
   })
+  it('自己写的答案，导师说有错的才算，还带上错在哪', () => {
+    const asked = part('s1', 1, { steps: [{ say: '算一下。', do: { type: 'ask', question: '面积是多少？' } }], reply: '16/3 - 4 = 2/3' })
+    const back = answer('s2', 2, { title: '最后一步的通分', replyTo: ['s1'] })
+    expect(pausesOf(heard([asked, back]))).toEqual([])
+    expect(pausesOf(heard([{ ...asked, missed: [2] }, back]))).toMatchObject([{ kind: 'wrote', id: 's1:0', what: '面积是多少？', said: '最后一步的通分', answer: { id: 's2' } }])
+  })
   it('同一处圈了两次算一处：编号不变，说的是最近那次', () => {
     const twice = pausesOf(heard([ALL[1]!, lesson, answer('s4', 4, { circled, question: '还是不懂' })])).filter(({ kind }) => kind === 'circle')
     expect(twice).toMatchObject([{ id: 's2', said: '还是不懂', answer: { id: 's4' } }])

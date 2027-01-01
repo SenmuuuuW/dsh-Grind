@@ -8,10 +8,17 @@ declare module '@deepseek-ai/dsh-llm/types' {
     interface MessageSourceMap {
         'whiteboard-lecture': {
             readonly kind: 'whiteboard-lecture';
+            readonly said?: Said;
         };
     }
 }
 export declare function registerPrompt(systemPrompt: Pick<SystemPrompt, 'section' | 'context'>, store: LectureStore, isActive?: (sessionId: string) => boolean): () => void;
+/**
+ * 学习者自己点的、写的、问的，要在对话里露出来，不然只剩导师的回答，分不清哪句答的是哪句（见 `client/views/said-row.tsx`）。
+ * `true` 是整句照写；导师要看的交代太长时，另给一句他自己的话。不写就是插件自己催的，比如提前备下一段，对话里不出现。
+ */
+export type Said = true | string;
+export type Wake = (sessionId: string, text: string, waits?: Waits, said?: Said) => WakeResult;
 export interface WakeResult {
     readonly prompted: boolean;
     readonly reason?: string;
@@ -24,9 +31,10 @@ export type { Waits };
  * 光插进去不够：它手头那一段要整个写完才算一步，学习者举了手也得干等。所以他等着的事来了，手头只是提前备课的，先停下（`desk` 分得清）。
  * 它正忙的是另一种模式的事时改用 `followup`，等那一轮结束、换成讲课规则以后再说。
  */
-export declare function wake(ctx: Context, sessionId: string, text: string, { midTurn, waits, desk, efforts }?: {
+export declare function wake(ctx: Context, sessionId: string, text: string, { midTurn, waits, said, desk, efforts }?: {
     readonly midTurn?: boolean;
     readonly waits?: Waits | undefined;
+    readonly said?: Said | undefined;
     readonly desk?: Desk;
     readonly efforts?: AskEfforts | undefined;
 }): WakeResult;

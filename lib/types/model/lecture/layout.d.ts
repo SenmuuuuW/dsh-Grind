@@ -42,12 +42,22 @@ export interface DiagramLayout {
 /** 方框里有小图时，字往下让这么多。 */
 export declare const THING_H = 56;
 export declare const LINE_H = 17;
+export declare const NODE_PAD = 28;
+/** 箭头上的字：字号、行高，一行最宽多少；离方框至少留这么多，箭头也露得出来。 */
+export declare const NOTE = 12;
 export declare const NOTE_H = 15;
 export declare const textWidth: (text: string, size: number) => number;
 /** 按宽度折行：先在空格和标点后面断，一个词自己就放不下时才从中间断。 */
 export declare function wrapText(text: string, width: number, size: number): string[];
 export declare const wrapValue: (box: Pick<NodeBox, "w">, value: string) => string[];
 export declare function curveAt({ a, c, b }: Pick<EdgeCurve, 'a' | 'b' | 'c'>, t: number): Pt;
+export interface Area {
+    readonly left: number;
+    readonly right: number;
+    readonly top: number;
+    readonly bottom: number;
+}
+export declare const overlap: (p: Area, q: Area) => boolean;
 /** `values` 是这张图以后还会换上的值，排版时一起算进去。 */
 export declare function layoutDiagram(action: DiagramAction, available: number, values?: readonly {
     readonly node: string;
@@ -55,8 +65,6 @@ export declare function layoutDiagram(action: DiagramAction, available: number, 
 }[]): DiagramLayout;
 /** 找两点之间的线，反着走也行。 */
 export declare function findRoute(layout: DiagramLayout, from: string, to: string): Pick<EdgeCurve, 'a' | 'b' | 'c'> | undefined;
-/** 方块沿线走的起止位置：停在方框外面，不盖住框里的字。两框离得太近时只好全程走。 */
-export declare function tokenSpan(layout: DiagramLayout, route: Pick<EdgeCurve, 'a' | 'b' | 'c'>, from: string, to: string, width: number): readonly [number, number];
 export interface PlotLayout {
     readonly width: number;
     readonly height: number;
@@ -85,8 +93,6 @@ export interface PlotLayout {
 export declare function tidyStep(raw: number): number;
 /** 数值很大而变化很小时增补有效位，刻度、点和校验提示保持一致。 */
 export declare function plotNumber(value: number, span?: number): string;
-/** abs、relu 内的仿射式在零处换边。折线、纵轴和手写的节点值用同一组位置。 */
-export declare function plotKnots({ xMin, xMax, fn }: PlotAction): number[];
 /** 去掉算不出来的点；再去掉两头 2% 的极端值，像 1/x 这样冲到天上的曲线也能看清主体。 */
 export declare function plotRange(action: PlotAction, marked?: readonly number[]): {
     min: number;

@@ -34,6 +34,8 @@ export declare function spotsFrom(chars: readonly PageChar[]): string[];
 export declare function captionOf({ lines }: Pick<BookPage, 'lines'>, area: Spot): string | undefined;
 /** 说的是一张图的标题：图多半在它上面。 */
 export declare const overFigure: (snippet: string) => boolean;
+/** 只抄了标题的后半截，也是在说那张图：看它印在哪一行上。 */
+export declare function onFigure(page: Pick<BookPage, 'lines'>, snippet: string): boolean;
 /** 一行的字。中间隔着一段空白的（表格的两格、公式和它的编号）空开，免得几个数粘成一个。 */
 export declare const lineText: ({ runs }: Pick<PageLine, "runs">) => string;
 /** 一页的字，一行一行的。 */

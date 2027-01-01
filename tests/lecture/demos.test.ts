@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { demosFor } from '../../src/host/lecture/demos.js'
 import type { PlanLesson } from '../../src/model/course/types.js'
-import { stateSummary } from '../../src/model/lecture/guide.js'
+import { nextHint, stateSummary } from '../../src/model/lecture/guide.js'
 import { modelOf } from '../../src/model/lecture/physics/registry.js'
 import { unshown } from '../../src/model/lecture/seen.js'
 import type { LectureView, LessonCard, Segment, Step } from '../../src/model/lecture/types.js'
@@ -20,6 +20,20 @@ const card = (see?: LessonCard['see']): LessonCard => ({ ...PREPARED.card, ...(s
 const isModel = (name: string): boolean => modelOf(name) !== undefined
 
 describe('给导师看的现成实验', () => {
+  it('答疑、续答和听复述的时机由课堂状态决定，画法说明不能另开一节', () => {
+    const topic='数据结构中图的邻接表'
+    const lesson=part(1,[{say:'这些站之间怎么直达？'}])
+    const next=part(2,[{say:'接着看第二个站。'}],{kind:'answer',anchor:'s1:0',more:true})
+    for(const parts of [[{...lesson,reply:'我觉得不能。',owed:true}],[lesson,next]]){
+      const v=view(parts,{topic,cursor:{segmentId:'s1',step:0}})
+      expect(nextHint(v)).toContain('kind "answer"')
+      const guide=demosFor(v,undefined,undefined)
+      expect(guide).not.toMatch(/kind:"lesson"|Include card|Start with do=/)
+    }
+    const retelling=view([lesson],{topic,retells:[{no:1,lines:[],toldAt:'now'}]})
+    expect(nextHint(retelling)).toContain('whiteboard_listen')
+    expect(demosFor(retelling,undefined,undefined)).toBe('')
+  })
   it('课名没点出来的，也报上名字、对应第几个知识点、能让人看见什么；参数先不给', () => {
     const text = demosFor(undefined, ...planned('标准误'))
     expect(text).toMatch(/- sampling \(Sampling distribution of the mean\), near point 2: When the averages cluster/)

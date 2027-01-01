@@ -22,6 +22,8 @@ const WAIT = 260
 const PATIENCE = 40_000
 /** 像不像网址。写「C++」「node.js」不算，要有路径或者像样的域名。 */
 export const isLink = (text: string): boolean => /^https?:\/\/\S+\.\S+$/i.test(text.trim()) || /^[\w-]+(\.[\w-]+)*\.(com|org|net|edu|cn|io|wiki|dev|ai|uk|jp|de|fr|ch|tw|hk|me|info)(\/\S*)?$/i.test(text.trim())
+/** 从 App 里分享出来的是一整段：「【课名】 https://…」。里面有网址就用那个网址。 */
+export const linkIn = (text: string): string | undefined => (isLink(text) ? text.trim() : /https?:\/\/[^\s<>"'“”‘’（）【】，。；]+\.[^\s<>"'“”‘’（）【】，。；]+/i.exec(text)?.[0])
 const hostOf = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, '') } catch { return url } }
 
 function Item({ title, facts, about, url, taken, onTake }: { readonly title: string; readonly facts: string; readonly about?: string | undefined; readonly url: string; readonly taken: boolean; readonly onTake?: (() => void) | undefined }): ReactNode {
@@ -65,7 +67,7 @@ export function WebPut({ topic, start = false, beside }: { readonly topic: strin
   const [state, setState] = useState<'idle' | 'busy' | string>('idle')
   const box = useRef<HTMLInputElement | null>(null)
   const text = typed ?? topic.slice(0, 60)
-  const link = isLink(text)
+  const link = linkIn(text)
   // 输入变化后旧查询马上失效，不能在等新提示的 260 ms 内提交另一句话。
   const offer: Offer = result?.text === text && result.locale === locale ? result.offer : { courses: [], direct: false }
   useEffect(() => {
@@ -88,7 +90,7 @@ export function WebPut({ topic, start = false, beside }: { readonly topic: strin
       setState('idle')
     } catch (error) { setState((error instanceof ApiError && error.code) || 'ds-failed') }
   }
-  const go = (): void => { if (link) take(hostOf(/^https?:/i.test(text.trim()) ? text.trim() : `https://${text.trim()}`), text.trim(), { url: text.trim() }) }
+  const go = (): void => { if (link) take(hostOf(/^https?:/i.test(link) ? link : `https://${link}`), link, { url: link }) }
   const hits = found && found.query === offer.query ? found.hits : undefined
   return (
     <div className="dt2-web" data-open={open || undefined}>

@@ -1,5 +1,5 @@
 import type { Element } from '../../model/lecture/elements.js'
-import type { LectureView, Step } from '../../model/lecture/types.js'
+import { stepActions, type LectureView, type Step } from '../../model/lecture/types.js'
 import { moments } from '../../model/lecture/physics/moments.js'
 import { quizModels } from '../../model/circuit/plan.js'
 import { diagramFacts, rewired } from '../../model/circuit/lesson.js'
@@ -24,13 +24,13 @@ export function modelLine(name: string): string {
     : name === 'projectile' ? 'landing position (landing)' : study?.forecast?.en
   return [`${name} (${spec.en})`, study?.whyEn, study?.assumptionEn, controls.join(' '),
     spec.controls.some(c=>c.key==='field') && 'For teslas use fieldT instead of field (mT)',
-    name === 'titration' && 'Leave maxVolume out unless a limit was given. It sets the axis in mL, not the equivalence volume',
-    name === 'lens' && 'One thin converging lens with a real object. Distances refer to this lens only. Use a signed table for virtual objects or a separate area table for an aperture',
+    name === 'titration' && 'Set order to the direction of your example. Leave maxVolume out unless a limit was given. It sets the axis in mL, not the equivalence volume',
+    name === 'lens' && 'Thin convex lens, one real object. The flag represents its height. Draws the three principal rays. Give distance and focal in cm at first use. Use a signed table for virtual objects',
     name === 'roundtrip' && 'Fixed 2×10^8 m/s. Read Elapsed in ms. Playback time is separate. sent = last bit sent, bit = first bit arrives, reply = whole request received, end = reply received. Set reply=0 for one-way only and stop at reply',
     name === 'tcpwindow' && 'loss=0 means no loss. At burst count the first sends. At firstAck and batch check unused slots = min(8, contiguous + window) minus distinct sent. Duplicate ACKs do not advance the cap',
     name === 'descent' && 'start=0 is already the minimum, so nothing moves. Each update multiplies x by (1-rate): below 1 it closes in from one side, from 1 to 2 it crosses and still settles, above 2 it runs away. Below 0.05 six steps barely move. Pick the rates you ask them to try from these ranges, another loss has other thresholds',
     name === 'motion' && 'Constant acceleration continues past rest. For braking, stop at turn (v=0) when it lies inside the time window', stops.length && `at: ${stops.join('/')}`,
-    focus.length && `focus: ${focus.join('/')}`, invitation && `guess: ${invitation}`,
+    spec.illustrative && 'at:0 = the setup alone: readings, rays and image stay hidden until you tune it or show it again. Omit at to show the result now', focus.length && `focus: ${focus.join('/')}`, spec.predictAt && invitation ? `guess: ${invitation}` : 'omit guess',
     quizModels.some(id => id === name) && `quiz lab: ask only this prediction (${study?.forecast?.unit || 'unitless'})`].filter(Boolean).join(' · ')
 }
 
@@ -71,8 +71,8 @@ export function experimentsFor(view?: LectureView, lesson?: PlanLesson, course?:
 export function demoInstructions(selected: ReadonlyMap<string, string>): string {
   if (!selected.size) return ''
   return `\nWorking demonstrations for this topic only:
-physics {id, model, params?:[{key,value}], at?, focus?, guess?}. Match the example and units already in use. Defaults and [ranges] below. Never change the exercise to fit a demonstration. If its assumptions do not fit, use ordinary board actions in this part. Prefer named moments when valid. Read back the computed values and explain the change, one quantity at a time.
-Use guess only for the listed prediction when genuinely useful. It may ask for a point or a reading. Give the conditions first. Keep the answer out of earlier speech, writing and guess. Put the explanation in say. They can skip the mark.
+physics {id, model, params?:[{key,value}], at?, focus?}. Match the example and units already in use. Defaults and [ranges] below. Never change the exercise to fit a demonstration. If its assumptions do not fit, use ordinary board actions in this part. Prefer named moments when valid. Read back the computed values and explain the change, one quantity at a time.
+Only a line marked “guess:” permits that one prediction. Give the setup first. Reveal the answer in say, never earlier. Otherwise omit guess. For a question worth pausing on, end with ask and show the outcome in the next part.
 tune {target, params?, at?, focus?}: change one condition, or advance at the same settings. It also works in a later part or a reply: the program puts a copy of the experiment, as it stands now, next to your words. Start a fresh physics id only for a different set-up.
 ${[...selected.values()].join('\n')}`
 }
@@ -82,7 +82,7 @@ export function measurements(steps: readonly Step[], onBoard: ReadonlyMap<string
   const models = new Map([...onBoard.values()].flatMap((one) => (one.type === 'physics' ? [[one.id, one] as const] : [])))
   const out: string[] = []
   const drawings=new Map([...onBoard.values()].flatMap(q=>q.type==='schematic'?[[q.id,q] as const]:[]))
-  steps.forEach(({ do: action }, i) => {
+  steps.forEach((step, i) => stepActions(step).forEach(action => {
     if(action?.type==='schematic'||action?.type==='rewire'){
       const original=action.type==='rewire'&&drawings.get(action.target)
       const diagram=action.type==='schematic'?action:original&&rewired(original,action)
@@ -107,7 +107,7 @@ export function measurements(steps: readonly Step[], onBoard: ReadonlyMap<string
       if (elapsed?.unit === 'ms' && typeof elapsed.value === 'number') event = `, ${experiment.at}=${Number(elapsed.value.toPrecision(15))}ms`
     }
     out.push(`step ${i + 1}, ${experiment.id}: ${facts}${event}`)
-  })
+  }))
   return out
 }
 
@@ -120,7 +120,7 @@ export function motionless(steps: readonly Step[], onBoard: ReadonlyMap<string, 
   const models = new Map([...onBoard.values()].flatMap((one) => (one.type === 'physics' ? [[one.id, one] as const] : [])))
   const stuck = new Map<string, string>()
   const moved = new Set<string>()
-  for (const { do: action } of steps) {
+  for (const action of steps.flatMap(stepActions)) {
     if (action?.type !== 'physics' && action?.type !== 'tune') continue
     const prev = action.type === 'tune' ? models.get(action.target) : undefined
     const experiment = action.type === 'physics' ? action : prev && tuned(prev, action)

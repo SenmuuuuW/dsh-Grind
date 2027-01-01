@@ -211,6 +211,19 @@ function sure(terms: readonly Term[], ops: readonly Op[]): boolean {
   return terms.every(({ power }, i) => !power || i === 0 || terms[0]!.power || numbers(i))
 }
 
+/** 「图 5-1」「第 2-3 页」「2026-12-31」：两头都是数、中间不空格的短横是编号、范围、日期，不是减。旁边还有别的运算，才是算式。 */
+const HYPHENED = /\d+(?:\.\d+)?(?:-\d+(?:\.\d+)?)+/y
+const SUM_AFTER = /^\s*(?:[-−+*×÷·/^=<>≤≥≈≠²³]|等于|约等于|不等于|大于|小于|加|减|乘|除|的(?:平方|立方))|^\s*[a-zA-Z(](?![a-zA-Z])/
+const SUM_BEFORE = /(?:[-−+*×÷·/=<>≤≥≈≠√(]|等于|加上?|减去?|乘以?|除以|根号)\s*$/
+const NUMBERED = /[图表式例题程理章节]\s*[(（]$/
+function hyphened(text: string, at: number): number | undefined {
+  if (/[\d.a-zA-Z]$/.test(text.slice(0, at))) return undefined
+  const found = match(HYPHENED, text, at)
+  if (!found) return undefined
+  const [before, end] = [text.slice(0, at), at + found[0].length]
+  return NUMBERED.test(before) || !(SUM_BEFORE.test(before) || SUM_AFTER.test(text.slice(end))) ? end : undefined
+}
+
 /** 换一段不带 $ 的中文。 */
 function swap(text: string): string {
   let out = ''
@@ -220,6 +233,8 @@ function swap(text: string): string {
     if (/[\u3400-\u9fff]/.test(text[end] ?? '')) out += ' '
   }
   for (let at = 0; at < text.length;) {
+    const label = hyphened(text, at)
+    if (label !== undefined) { out += text.slice(at, label); at = label; continue }
     const term = termAt(text, at)
     if (term === undefined) { out += text[at]; at += 1; continue }
     const [terms, ops]: [Term[], Op[]] = [[], []]
@@ -281,5 +296,5 @@ export function withSymbols(text: string): string {
   return text.replace(RANGE, (all, minusA: string, a: string, to: string, minusB: string, b: string, at: number) => {
     const [low, high] = [[minusA, a] as const, [minusB, b] as const].map(([minus, one]) => { const value = /^\d/.test(one) ? one : numberOf(one); return minus && value ? `$-${value}$` : value })
     return low === undefined || high === undefined ? all : `从 ${low} ${to.trim()} ${high}${/[\u3400-\u9fff]/.test(text[at + all.length] ?? '') ? ' ' : ''}`
-  }).split(/(\$[^$]+\$)/).map((piece, i) => (i % 2 === 1 ? piece : swap(piece))).join('')
+  }).split(/(\$[^$]+\$(?:\s*[kKMm]\s?Ω)?)/).map((piece, i) => (i % 2 === 1 ? piece : swap(piece))).join('')
 }

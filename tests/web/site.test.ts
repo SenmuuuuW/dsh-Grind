@@ -1,4 +1,5 @@
 /** 顺着大纲多读几页：只在同一门课里走，读不到才用付过钱的正文。 */
+import { brotliCompressSync, gzipSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 
 import { probe } from '../../src/host/textbooks/public-web.js'
@@ -46,6 +47,44 @@ describe('读一门课', () => {
     expect((await readSite(linkOf('https://os.edu/')!, live(), { read, spare })).by).toBe('direct')
     expect((await readSite(linkOf('https://os.edu/none')!, live(), { read, spare })).by).toBe('deepseek')
     expect((await readSite(linkOf('https://os.edu/a.pdf')!, live(), { read, spare })).by).toBe('deepseek')
+  })
+})
+
+describe('B 站的视频课', () => {
+  const link = linkOf('https://www.bilibili.com/video/BV1gG411f7zX/?share_source=copy_web')!
+  const page = (videoData: object): string => `<title>视频_哔哩哔哩</title><ul><li>首页</li><li>番剧</li></ul>${words('推荐的别的视频')}<script>window.__INITIAL_STATE__=${JSON.stringify({ videoData: { bvid: 'BV1gG411f7zX', title: '机器学习初步', desc: '周志华亲讲\n课程资料&amp;答疑', owner: { name: 'yxl' }, ...videoData } })};(function(){})()</script>`
+  const from = (videoData: object) => readSite(link, live(), { read: async (url) => ({ url, text: page(videoData) }) })
+  const season = { title: '机器学习合集', sections: [{ title: '正片', episodes: [{ title: '一天复习完', bvid: 'BV1', arc: { duration: 3600 } }, { title: '第二天', bvid: 'BV2', arc: { duration: 1800 } }] }] }
+  it('读标题、简介和分集目录，不要菜单和推荐的视频，写明没听过视频', async () => {
+    const site = await from({ pages: [{ page: 1, part: '1-1.教材', duration: 292 }, { page: 2, part: '1-2.课程定位', duration: 297 }], ugc_season: season })
+    expect(site).toMatchObject({ title: '机器学习初步', url: 'https://www.bilibili.com/video/BV1gG411f7zX/', by: 'direct' })
+    expect(site.parts[0]!.rows.map(({ text }) => text)).toEqual(['这份资料是一门 B 站视频课的简介和分集目录。视频里讲的话没有读到。', 'UP 主：yxl · 共 2 集 · 10 分钟', '简介', '周志华亲讲', '课程资料&答疑', '分集目录', 'P1 1-1.教材（5 分钟）', 'P2 1-2.课程定位（5 分钟）'])
+  })
+  it('没分集的看它在哪个合集里；单独一个视频说读不到，不把推荐的视频当成课', async () => {
+    const one = { pages: [{ page: 1, part: '一天复习完', duration: 3600 }] }
+    expect((await from({ ...one, ugc_season: season })).parts[0]!.rows.map(({ text }) => text)).toEqual(expect.arrayContaining(['合集「机器学习合集」', '第 1 个 一天复习完（约 1 小时）', '第 2 个 第二天（30 分钟）']))
+    await expect(from(one)).rejects.toMatchObject({ code: 'web-video' })
+    await expect(readSite(link, live(), { read: async (url) => ({ url, text: words('推荐的别的视频') }) })).rejects.toMatchObject({ code: 'web-video' })
+  })
+  it('专栏文章照平常的网页读', async () => {
+    expect((await readSite(linkOf('https://www.bilibili.com/read/cv1')!, live(), { read: async (url) => ({ url, text: words('专栏') }) })).by).toBe('direct')
+  })
+})
+
+describe('压缩过的网页', () => {
+  const resolve = async (): Promise<string[]> => ['93.184.216.34']
+  const reply = (data: Buffer, encoding: string) => ({ resolve, read: async () => ({ status: 200, type: 'text/html; charset=utf-8', data, encoding }) })
+  it('没要压缩，网站照样压缩了发（B 站）：先解开再读', async () => {
+    const page = Buffer.from('<p>机器学习初步</p>')
+    for (const [encoding, data] of [['gzip', gzipSync(page)], ['br', brotliCompressSync(page)], ['identity', page]] as const) await expect(probe('https://os.edu/', reply(data, encoding))).resolves.toMatchObject({ text: '<p>机器学习初步</p>' })
+  })
+  it('不认得的压缩、解开以后大得离谱的，不收', async () => {
+    await expect(probe('https://os.edu/', reply(Buffer.from('x'), 'zstd'))).rejects.toThrow('encoding')
+    await expect(probe('https://os.edu/', reply(gzipSync(Buffer.alloc(5 * 1024 * 1024)), 'gzip'))).rejects.toThrow()
+  })
+  it('读回来还是一堆乱码，就说没打开，不当成资料', async () => {
+    const text = gzipSync(Buffer.from(words('进程') + Math.random())).toString('utf8').repeat(20)
+    await expect(readSite(linkOf('https://os.edu/')!, live(), { read: async (url) => ({ url, text }) })).rejects.toMatchObject({ code: 'web-closed' })
   })
 })
 

@@ -1,6 +1,9 @@
 /** 公式排版。 */
 import katex from 'katex'
 
+import { healed, named, retried } from '../../model/lecture/heal.js'
+import { piecesOf, plainMath } from '../../model/lecture/labels.js'
+
 let dressed = false
 /**
  * 宿主自己的对话也用 KaTeX，页面上本来就带着它的样式和 Computer Modern 字体，正好和白板的字是一家。
@@ -29,9 +32,34 @@ const RENAMED = new Set(['accent', 'base', 'fix', 'hbox', 'hdashline', 'hline', 
 export const bothNames = (html: string): string => html.replace(/ class="([^"]*)"/g, (_, names: string) =>
   ` class="${names.split(' ').flatMap((name) => (RENAMED.has(name) ? [name, `katex-${name}`] : [name])).join(' ')}"`)
 
-/** 写错的公式原样显示，不会让整页出错。 */
+const drawn = (source: string, display: boolean, styled: boolean): string =>
+  katex.renderToString(styled ? source : tight(source), { displayMode: display, output: styled ? 'htmlAndMathml' : 'mathml', throwOnError: true, strict: 'ignore', trust: false })
+const safe = (text: string): string => text.replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`)
+/** 怎么也排不出来的，写成普通的字，上标照样抬高。不能让人看到红字和代码。 */
+const written = (source: string): string => `<span class="dt2-math-plain">${piecesOf(plainMath(`$${source}$`)).map(({ text, shift }) => (shift === 0 ? safe(text) : shift > 0 ? `<sup>${safe(text)}</sup>` : `<sub>${safe(text)}</sub>`)).join('')}</span>`
+
+function typeset(source: string, display: boolean, styled: boolean): string {
+  let now = named(healed(source))
+  for (let round = 0; round < 6; round += 1) {
+    try { return drawn(now, display, styled) } catch (error) {
+      const next = retried(now, error instanceof Error ? error.message : '')
+      if (next === undefined || next === now) break
+      now = next
+    }
+  }
+  return written(now)
+}
+
+/** 板书每一帧都会重画，排过的留着。 */
+const kept = new Map<string, string>()
 export function tex(source: string, display = false): string {
   const styled = hostDressed()
-  const html = katex.renderToString(styled ? source : tight(source), { displayMode: display, output: styled ? 'htmlAndMathml' : 'mathml', throwOnError: false, strict: 'ignore', trust: false })
-  return styled ? bothNames(html) : html
+  const key = `${styled ? 1 : 0}${display ? 1 : 0}${source}`
+  const had = kept.get(key)
+  if (had !== undefined) return had
+  const html = typeset(source, display, styled)
+  const out = styled ? bothNames(html) : html
+  if (kept.size > 400) kept.clear()
+  kept.set(key, out)
+  return out
 }

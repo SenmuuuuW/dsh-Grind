@@ -1,5 +1,5 @@
 /**
- * 语音合成引擎：统一承接 DeepSeek、GPT-SoVITS（本地托管/远程）和 OpenAI 兼容 TTS。
+ * 语音合成引擎：统一承接 DeepSeek、Windows SAPI（含 NaturalVoiceSAPIAdapter）、GPT-SoVITS（本地托管/远程）和学习者自己接的服务（见 `../voices/`）。
  *
  * - 只有学习者自己选了对应音色才会调用。默认用电脑自带的语音。
  * - DeepSeek 账号向宿主要（只发给 DeepSeek 自己的地址）；其他来源的密钥仅保存在本机 `0o600` 配置文件里，绝不写进日志和前端响应。
@@ -15,21 +15,28 @@ import { CLOUD_VOICES } from '../../model/lecture/timing.js'
 import { isAllowedTtsUrl, parseVoiceChoice } from '../../model/tts-types.js'
 import type { OpenAiAudioFormat, OpenAiTtsEndpoint, OpenAiTtsVoice } from '../../model/tts-types.js'
 import type { WebServerLike } from '../http.js'
+import { say, voicesFrom } from '../voices/index.js'
+import { VoiceFault } from '../voices/run.js'
+import { soundType } from '../voices/sound.js'
 import { promptSession } from '../tutor/prompt.js'
 import { GptSovitsError, GptSovitsRuntime } from './gptsovits.js'
 import type { QueuePriority } from './gptsovits.js'
 import { GptSovitsInstaller } from './gptsovits-install.js'
+import { SapiVoiceError, sapiSpeak } from './sapi-voice.js'
 import { TtsCommunity } from './tts-community.js'
 import { TtsStore } from './tts-config.js'
 import { createVoiceHandler } from './voice-http.js'
 
 export { createVoiceHandler } from './voice-http.js'
 export type { VoiceHandlerExtras } from './voice-http.js'
+export { openAiSpeechUrl } from '../voices/openai.js'
 
 export const VOICE_PREFIX = '/diagnostic-tutor/voice'
 const ENDPOINT = 'https://api.deepseek.com/v1/tools/tts'
 const KEY_NAME = 'DEEPSEEK_API_KEY'
 const TIMEOUT_MS = 30_000
+/** 自己接的服务慢一些：有的要先换令牌，有的把一句话拆成几段，装在自己电脑上的还要现算。 */
+const OWN_TIMEOUT_MS = 60_000
 const KEEP_BYTES = 300 * 1024 * 1024
 const AGAIN_MS = 500
 const LOG = 'trouble.log'
@@ -86,14 +93,6 @@ export function fixLength(wav: Buffer): Buffer {
   return wav
 }
 
-/** 规范化 OpenAI 兼容接口的 `/audio/speech` 完整地址。 */
-export function openAiSpeechUrl(baseUrl: string): string {
-  const clean = baseUrl.trim().replace(/\/+$/, '')
-  if (clean.endsWith('/audio/speech')) return clean
-  if (clean.endsWith('/v1')) return `${clean}/audio/speech`
-  return `${clean}/v1/audio/speech`
-}
-
 /** 为什么没连上。只取系统给的错误代号：原来的话里可能带着请求头。 */
 function reasonOf(error: unknown): string {
   if (error instanceof Error && error.name === 'TimeoutError') return 'timeout'
@@ -104,6 +103,7 @@ function reasonOf(error: unknown): string {
 export interface SpeechProviders {
   readonly store?: TtsStore | undefined
   readonly runtime?: GptSovitsRuntime | undefined
+  readonly sapi?: { speak(text: string, voice: string): Promise<Buffer> } | undefined
 }
 
 export class Speech {
@@ -127,7 +127,7 @@ export class Speech {
     ).then(({ audio }) => audio)
   }
 
-  /** 按多来源音色标识合成音频（支持 `stella`/`tide`、`deepseek:*`、`gptsovits:*`、`openai:*:*`）。 */
+  /** 按多来源音色标识合成音频（支持 `stella`/`tide`、`deepseek:*`、`sapi:*`、`gptsovits:*`、`openai:*:*`）。 */
   async speakChoice(
     text: string,
     rawVoice: string,
@@ -139,6 +139,20 @@ export class Speech {
     const parsed = parseVoiceChoice(rawVoice)
     if (parsed.provider === 'deepseek') {
       return { audio: await this.speak(text, parsed.voice), contentType: 'audio/wav' }
+    }
+    if (parsed.provider === 'sapi') {
+      const sapi = this.providers.sapi ?? { speak: sapiSpeak }
+      const fingerprint = JSON.stringify(['sapi', parsed.name, text])
+      return this.#cached(fingerprint, 'audio/wav', async () => {
+        try {
+          const audio = await sapi.speak(text, parsed.name)
+          return { audio: fixLength(audio), contentType: 'audio/wav' }
+        } catch (error) {
+          if (error instanceof SpeechError) throw error
+          if (error instanceof SapiVoiceError) throw new SpeechError(error.code, error.message)
+          throw new SpeechError('failed', error instanceof Error ? error.message : undefined)
+        }
+      })
     }
     const store = this.providers.store
     if (!store) throw new SpeechError('not-configured')
@@ -176,7 +190,7 @@ export class Speech {
       if (!endpoint || !voice) throw new SpeechError('not-configured')
       const model = voice.model || endpoint.model
       const contentType = MIME_BY_FORMAT[endpoint.responseFormat]
-      const fingerprint = JSON.stringify(['openai', endpoint.baseUrl, model, voice.voice, endpoint.responseFormat, text])
+      const fingerprint = JSON.stringify(['openai', endpoint.baseUrl, model, voice.voice, endpoint.responseFormat, text, ...(endpoint.kind ? [endpoint.kind, endpoint.extra ?? {}] : [])])
       return this.#cached(fingerprint, contentType, async () => this.#synthesizeOpenAi(endpoint, voice, text))
     }
 
@@ -195,7 +209,7 @@ export class Speech {
 
   async #load(file: string, defaultMime: string, make: () => Promise<AudioClip>): Promise<AudioClip> {
     const kept = await readFile(file).catch(() => undefined)
-    if (kept) return { audio: kept, contentType: defaultMime }
+    if (kept) return { audio: kept, contentType: soundType(kept) ?? defaultMime }
     const clip = await make()
     await this.#keep(file, clip.audio).catch(() => undefined)
     return clip
@@ -227,42 +241,38 @@ export class Speech {
     }
   }
 
+  /** 学习者正在填的那一家有哪些声音。还没存，所以按表单里的来。 */
+  async voicesOf(service: Parameters<typeof voicesFrom>[0], locale: 'zh' | 'en'): Promise<Awaited<ReturnType<typeof voicesFrom>>> {
+    if (!isAllowedTtsUrl(service.baseUrl)) throw new SpeechError('not-configured')
+    try { return await voicesFrom(service, locale === 'zh' ? '你好' : 'the voice', { send: this.send, signal: AbortSignal.timeout(TIMEOUT_MS) }) } catch (error) { throw this.#problem(service, error).as }
+  }
+
+  /** 把对方说的话翻成几种毛病，密钥先涂掉。 */
+  #problem(service: Pick<OpenAiTtsEndpoint, 'apiKey' | 'extra'>, error: unknown): { readonly as: SpeechError; readonly why: string; readonly again: boolean } {
+    if (error instanceof SpeechError) return { as: new SpeechError('failed', error.detail ?? 'not-audio'), why: 'not-audio', again: false }
+    if (!(error instanceof VoiceFault)) {
+      const why = reasonOf(error)
+      return { as: new SpeechError(why === 'timeout' ? 'busy' : 'offline', why), why, again: why !== 'timeout' }
+    }
+    const { status = 0 } = error
+    const said = [service.apiKey ?? '', ...Object.entries(service.extra ?? {}).flatMap(([name, value]) => (/id|key/i.test(name) ? [value] : []))].filter((one) => one.length >= 8).reduce((now, one) => now.replaceAll(one, '***'), error.said)
+    if (status < 400) return { as: new SpeechError('failed', said || 'not-audio'), why: 'not-audio', again: false }
+    return { as: new SpeechError(PROBLEMS[status] ?? 'failed', `HTTP ${status}${said ? `: ${said}` : ''}`), why: `http-${status}`, again: [500, 502, 503].includes(status) }
+  }
+
   async #synthesizeOpenAi(endpoint: OpenAiTtsEndpoint, voice: OpenAiTtsVoice, text: string): Promise<AudioClip> {
     if (!isAllowedTtsUrl(endpoint.baseUrl)) throw new SpeechError('not-configured')
-    const url = openAiSpeechUrl(endpoint.baseUrl)
-    const model = voice.model || endpoint.model
-    const expectedMime = MIME_BY_FORMAT[endpoint.responseFormat]
     for (let tries = 1; ; tries += 1) {
       const from = Date.now()
-      let status: number | undefined
-      let why = 'not-audio'
-      let detail: string | undefined
       try {
-        const reply = await this.send(url, {
-          method: 'POST', redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS),
-          headers: { 'content-type': 'application/json', ...(endpoint.apiKey ? { authorization: `Bearer ${endpoint.apiKey}` } : {}) },
-          body: JSON.stringify({ model, input: text, voice: voice.voice, response_format: endpoint.responseFormat }),
-        })
-        status = reply.status
-        if (reply.ok) {
-          const bytes = Buffer.from(await reply.arrayBuffer())
-          if (bytes.length < 32) throw new SpeechError('failed', 'empty audio response')
-          const headerType = (reply.headers.get('content-type') ?? '').split(';')[0]?.trim() || expectedMime
-          const isWav = bytes.toString('latin1', 0, 4) === 'RIFF'
-          return { audio: isWav ? fixLength(bytes) : bytes, contentType: isWav ? 'audio/wav' : headerType.startsWith('audio/') ? headerType : expectedMime }
-        }
-        why = `http-${status}`
-        const snippet = (await reply.text().catch(() => '')).trim().slice(0, 200)
-        const safe = endpoint.apiKey ? snippet.replaceAll(endpoint.apiKey, '***') : snippet
-        detail = `HTTP ${status}${safe ? `: ${safe}` : ''}`
+        const clip = await say(endpoint, voice, text, { send: this.send, signal: AbortSignal.timeout(OWN_TIMEOUT_MS) })
+        return clip.contentType === 'audio/wav' ? { ...clip, audio: fixLength(clip.audio) } : clip
       } catch (error) {
-        if (!(error instanceof SpeechError)) why = reasonOf(error)
-        else detail = error.detail
+        const { as, why, again } = this.#problem(endpoint, error)
+        await this.#note({ at: new Date().toISOString(), provider: endpoint.kind ?? 'openai', why, ms: Date.now() - from, chars: text.length, tries }).catch(() => undefined)
+        if (tries > 1 || !again) throw as
+        await new Promise((resolve) => setTimeout(resolve, this.againMs))
       }
-      await this.#note({ at: new Date().toISOString(), provider: 'openai', why, ms: Date.now() - from, chars: text.length, tries }).catch(() => undefined)
-      const again = tries === 1 && (status === undefined ? why !== 'timeout' : [500, 502, 503].includes(status))
-      if (!again) throw new SpeechError(status === undefined ? (why === 'timeout' ? 'busy' : 'offline') : PROBLEMS[status] ?? 'failed', detail ?? why)
-      await new Promise((resolve) => setTimeout(resolve, this.againMs))
     }
   }
 

@@ -1,4 +1,8 @@
 /** 由讲课进度推出「导师下一步该做什么」和给模型看的状态摘要。只在这里算，别处不重复判断。 */
+import { summary as chalkSummary } from './chalk/describe.js'
+import { revise } from './chalk/state.js'
+import { elementsOf } from './elements.js'
+import type { Chalk, Revise } from './chalk/types.js'
 import { diagramFacts, rewired } from '../circuit/lesson.js'
 import type { Schematic } from '../circuit/plan.js'
 import { modelFor } from './physics/choose.js'
@@ -11,13 +15,13 @@ import type { LiveAction } from './live.js'
 import { num, startOf, step } from './plane.js'
 import type { PlaneState } from './plane.js'
 import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
-import { orderBeats } from './order.js'
-import { stepKey } from './types.js'
+import { boardThrough } from './board-through.js'
+import { stepActions } from './types.js'
 import { pendingLine, pendingParts } from './pending.js'
-import { unshown } from './seen.js'
+import { needsRedraw, unshown } from './seen.js'
 import { cardOf, unsaid } from './talk.js'
 import { aloudOf } from './said.js'
-import { actionMs, speechMs } from './timing.js'
+import { drawingMs, speechMs } from './timing.js'
 import type { AskAction, PhysicsAction, Circled, ClipAction, LectureView, Segment, Step } from './types.js'
 
 export interface Progress {
@@ -107,7 +111,7 @@ export const MOST_AHEAD = 4
 /** 备好的课还能听多久：正在听的这一段剩下的，加上后面备好的。停下来答题、提问的工夫没算，实际只会更久。 */
 export function listeningMs(view: LectureView): number {
   const { lecture: { cursor, rate = 1 }, segments } = view
-  const from = ({ steps }: Segment, step: number): number => steps.slice(step).reduce((sum, { say, do: action }) => { const spoken = speechMs(aloudOf(say), rate); return sum + Math.max(spoken, actionMs(action, spoken)) }, 0)
+  const from = ({ steps }: Segment, step: number): number => steps.slice(step).reduce((sum, line) => { const spoken = speechMs(aloudOf(line.say), rate); return sum + Math.max(spoken, drawingMs(line, spoken)) }, 0)
   let left = progressOf(view).ahead.reduce((sum, segment) => sum + from(segment, 0), 0)
   let at = cursor
   // 正在听插话的回答：听完还要回到原来那段课，把剩下的听完
@@ -132,8 +136,9 @@ export function nextHint(view: LectureView): string {
   if (owed && (owed.repairFor ?? view.lecture.mends) && markOf(owed)) return `The learner chose a wrong option in ${owed.id}, on a point they had got wrong before. Your prepared reply was not said; they see which option is right and are waiting for you. Send one kind "answer" with 2 to 5 steps now that deals with this point on purpose (section 3 of the course protocol says how).${pendingLine(view)} Then follow "next".`
   if (owed) return `Respond to what the learner wrote as their answer to ${owed.id} now: one kind "answer" with 1 to 3 steps. They are waiting for it.${pendingLine(view)} Then follow "next".`
   if (complete) return 'Stop now. Every lesson part is ready and the learner\'s answers have been responded to. Send nothing more, and do not repeat the lesson in chat.'
-  if (!current && ahead.length === 0) return 'Call whiteboard_teach now with the first lesson part. Work out its "card" first, then write the part from it.'
-  if (!enough(view)) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.'
+  if (!current && ahead.length === 0) return 'Call whiteboard_teach now with the first lesson part. Set kind to "lesson" even when the topic is a question. Include a short "card", no replyTo. Start with one useful move in 3–5 steps. Show its actual objects immediately when needed and leave later moves for later calls.'
+  if (!enough(view)) return 'Call whiteboard_teach again now with the next lesson part, so it is ready before the learner gets there.' +
+    (view.segments.some(s=>s.kind==='lesson'&&!s.dropped)&&!view.segments.some(s=>s.card&&!s.dropped)?' Plan from the existing example and include the missing lesson card in this call.':'')
   return 'Stop now. You will be asked for the next part when the learner gets close.'
 }
 
@@ -152,8 +157,10 @@ const guessesOf = ({ steps, guesses = {} }: Segment): string => steps.flatMap(({
 
 /** `段 id:第几步` 指的那一步。段被作废了、没有这一步，就没有。 */
 export function stepAt({ segments }: LectureView, key: string): Step | undefined {
-  const [id, step] = key.split(':')
-  return segments.find((segment) => segment.id === id && !segment.dropped)?.steps[Number(step)]
+  const [id, step, side] = key.split(':')
+  const item = segments.find(segment => segment.id === id && !segment.dropped)?.steps[Number(step)]
+  if (side === 'v') return item?.beside ? { say: item.say, do: item.beside } : undefined
+  return item
 }
 /** 学习者圈着哪一处在问。它看不见白板，所以要说清是哪样板书里的什么。 */
 const circledLine = (view: LectureView, circled: Circled): string => `The learner circled this on the board and is asking about it: ${pointed(view, circled)}. "This", "it" and "here" in the question mean exactly that.`
@@ -219,44 +226,14 @@ function cardLines({ segments }: LectureView, shown: Segment[]): string[] {
 }
 
 /** 插话时只能看到讲到的条件。后面备好的 tune 可能已经换了物体、质量和时刻。 */
-function playedParts({ lecture, segments }: LectureView, current: Segment | undefined): Segment[] {
-  const limits = new Map<string, number>()
-  let at = lecture.cursor
-  while (at && !limits.has(at.segmentId)) {
-    const { segmentId, step } = at
-    limits.set(segmentId, step)
-    const anchor = segments.find((s) => s.id === segmentId)?.anchor
-    if (!anchor) break
-    const [parent, index] = anchor.split(':')
-    at = { segmentId: parent!, step: Number(index) }
-  }
-  // 回到正文仍要看得到前面纠正过的地方。插话可能嵌在另一段回答里，不能按备课序号猜。
-  const fixed = new Set<string>()
-  if (lecture.cursor && segments.some(s => s.correction && !s.dropped)) {
-    const key = stepKey(lecture.cursor.segmentId, lecture.cursor.step)
-    const beats = orderBeats(segments, new Map(), new Set())
-    const stop = beats.findIndex(beat => beat.key === key)
-    for (const { segment: s } of beats.slice(0, Math.max(0, stop))) {
-      if (s.correction && !limits.has(s.id)) fixed.add(s.id)
-    }
-  }
-  // 先取讲到的正文，再沿回答的锚点从外往里重放。答疑里借来的图，返回正文就自动复原。
-  return segments.flatMap(s => {
-    if (s.dropped) return []
-    if (fixed.has(s.id)) {
-      // 留下划掉的内容、更正里新写的东西和对它的操作，不留下试调正文里那张图的条件。
-      const own = new Set(s.steps.flatMap(({ do: a }) => a && 'id' in a ? [a.id] : []))
-      return [{ ...s, steps: s.steps.filter(({ do: a }) => a && (a.type === 'cross' || 'id' in a || ('target' in a && own.has(a.target)))) }]
-    }
-    const last = limits.get(s.id) ?? (s.kind === 'lesson' && current && s.seq < current.seq ? s.steps.length - 1 : -1)
-    return last < 0 ? [] : [{ ...s, steps: s.steps.slice(0, last + 1) }]
-  }).sort((a, b) => a.seq - b.seq)
+export function playedParts({ lecture, segments }: LectureView, _current: Segment | undefined): Segment[] {
+  return boardThrough(segments, lecture.cursor)
 }
 
 function shownExperiments(parts: Segment[]): Map<string, PhysicsAction> {
   const shown = new Map<string, PhysicsAction>()
   for (const s of parts) {
-    for (const { do: a } of s.steps) {
+    for (const a of s.steps.flatMap(stepActions)) {
       if (a?.type === 'physics') shown.set(a.id, a)
       if (a?.type === 'tune') {
         const lab = shown.get(a.target)
@@ -265,6 +242,16 @@ function shownExperiments(parts: Segment[]): Map<string, PhysicsAction> {
     }
   }
   return shown
+}
+
+/** Recompute the learner's copy from the actual playhead, never from a prepared future section. */
+export function editSummary(view:LectureView,edit:Revise):string {
+  const board=elementsOf(playedParts(view,progressOf(view).current),true)
+  const original=board.get(edit.target)
+  if(original?.type!=='chalk')return ''
+  const result=revise(original,edit)
+  if(!result.ok)return ''
+  return '\nChanged copy of #'+edit.target+' (already shown with first answer step; explain these conditions, do not repeat the edit): '+chalkSummary(result.scene)
 }
 
 /** 选得对不对，程序照导师写的答案判。自己写的那种，要导师自己看。 */
@@ -282,12 +269,21 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
   const at = lecture.cursor
   const playing = segments.find((segment) => segment.id === at?.segmentId)
   const reached = playedParts(view, current)
-  const actions = reached.flatMap(segment => segment.steps.flatMap(({ do: action }) => action ?? []))
+  const redraw = playing && at && needsRedraw(segments,playing,at.step) ? playing.redraw?.find(item=>item.index===at.step) : undefined
+  const actions = reached.flatMap(segment => segment.steps.flatMap(stepActions))
   const visible = new Set(actions.flatMap(a => 'id' in a ? [a.id] : []))
-  const reserved = segments.filter(s => !s.dropped).flatMap(s => s.steps.flatMap(({ do: a }) => a && 'id' in a && !visible.has(a.id) ? [a.id] : []))
+  const reserved = segments.filter(s => !s.dropped).flatMap(s => s.steps.flatMap(stepActions).flatMap(a => 'id' in a && !visible.has(a.id) ? [a.id] : []))
   const crossed = new Set(actions.flatMap((action) => (action.type === 'cross' ? [action.target] : [])))
   // 活模型记的是动过以后的样子，数是程序算的
   const labs = shownExperiments(reached)
+  const drawings=new Map<string,Chalk>()
+  for(const action of actions){
+    if(action.type==='chalk')drawings.set(action.id,action)
+    if(action.type==='revise'){
+      const was=drawings.get(action.target)
+      if(was){const out=revise(was,action);if(out.ok)drawings.set(action.target,out.scene)}
+    }
+  }
   const labStatus = (a: PhysicsAction): string => {
     const shown = labs.get(a.id)
     return shown ? experimentFacts(shown) : `${a.model}, reserved id, not in the current playback`
@@ -297,7 +293,7 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
   // 坐标平面上的箭头现在各在哪：接着往下画的时候要对得上
   const planes = new Map<string, PlaneState>()
   for (const segment of reached) {
-    for (const { do: action } of segment.steps) {
+    for (const action of segment.steps.flatMap(stepActions)) {
       if (action?.type==='schematic') circuits.set(action.id,action)
       if (action?.type==='rewire'){
         const before=circuits.get(action.target)
@@ -312,7 +308,7 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
     }
   }
   const arrowsOf = (id: string): string => planes.get(id)?.arrows.map(({ name, x, y }) => `${name} (${num(x)}, ${num(y)})`).join(', ') || 'no arrows'
-  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${action.type === 'physics' ? `: ${labStatus(action)}` : action.type==='schematic' && circuits.has(action.id) ? `: ${diagramFacts(circuits.get(action.id)!.circuit,circuits.get(action.id)!.trace)}` : live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'plane' ? `: ${arrowsOf(action.id)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'clip' ? `: ${clipName(action)}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
+  const board = actions.flatMap((action) => ('id' in action ? [`${action.id} (${action.type}${action.type==='chalk'?': '+chalkSummary(drawings.get(action.id)??action):action.type === 'physics' ? `: ${labStatus(action)}` : action.type==='schematic' && circuits.has(action.id) ? `: ${diagramFacts(circuits.get(action.id)!.circuit,circuits.get(action.id)!.trace)}` : live.has(action.id) ? `: ${factsOf(live.get(action.id)!)}` : action.type === 'plane' ? `: ${arrowsOf(action.id)}` : action.type === 'page' ? `: sheet ${action.page} of ${action.book}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'exam' ? `: question ${action.q}, shown as ${JSON.stringify(action.label ?? '')}` : action.type === 'clip' ? `: ${clipName(action)}, shown as ${JSON.stringify(action.label ?? '')}` : ''}${crossed.has(action.id) ? ', crossed out as wrong' : ''})`] : []))
   const lines = [
     '[Whiteboard Lecture State]',
     `Topic: ${lecture.topic}`,
@@ -329,12 +325,14 @@ export function stateSummary(view: LectureView, next = nextHint(view), shortHint
     at && playing
       ? `Learner is at: ${playing.id} step ${at.step + 1}/${playing.steps.length}, hearing: ${JSON.stringify(playing.steps[at.step]?.say ?? '')}${pendingGuess(playing, at.step + 1)}`
       : 'Learner has not started yet.',
+    ...(redraw ? ['This step still needs an accurate drawing. The original line depended on a missing or incompatible picture: '+JSON.stringify(redraw.line)+'. On a redraw request use the same conditions and show only what can be verified.'] : []),
     `On the board: ${board.join(', ') || 'nothing'}`,
     ...(reserved.length ? [`Reserved IDs outside the current playback (do not reuse): ${reserved.join(', ')}`] : []),
+    ...(lecture.hands??[]).flatMap(h=>h.edit?[h.id+editSummary(view,h.edit)]:[]),
     ...(lecture.asked ? [circledLine(view, lecture.asked)] : []),
     ...retellLines(view),
     // 先说清「有问必答」，不然弱模型看到后面的 Stop 就不回答插话了
-    waitingHint(view) ? `Next: ${next}` : `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${next}`,
+    !segments.some(s=>!s.dropped)||waitingHint(view) ? `Next: ${next}` : `Next: If the learner's latest message is a question you have not answered on the board yet, answer it now with kind "answer". Otherwise: ${next}`,
   ]
   return lines.join('\n')
 }

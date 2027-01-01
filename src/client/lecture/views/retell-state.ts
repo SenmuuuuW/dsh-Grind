@@ -6,7 +6,7 @@ import { gapsOf, lastHeard, openRetell, TELL_LENGTH, TELL_LINES } from '../../..
 import type { Gap, HeardRetell } from '../../../model/lecture/retell.js'
 import { aloudOf, shownOf } from '../../../model/lecture/said.js'
 import type { Sentence } from '../../../model/lecture/said.js'
-import { stepKey } from '../../../model/lecture/types.js'
+import { stepActions, stepKey } from '../../../model/lecture/types.js'
 import type { Circled, LectureView, Retell, ToldLine } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import type { Picked, Ring } from './pen.js'
@@ -69,18 +69,21 @@ export interface RetellSide {
 
 /** 导师讲这样东西时说过的话：画它的那一步，和后来在它身上动的几步。 */
 export function saysAbout({ segments }: LectureView, at: string): Sentence[] {
-  const [id, step] = at.split(':')
+  const [id, step, side] = at.split(':')
   const segment = segments.find((one) => one.id === id)
   const made = segment?.steps[Number(step)]
   if (!segment || !made) return []
-  const target = made.do && 'id' in made.do ? made.do.id : undefined
+  const start = side === 'v' ? made.beside : made.do
+  const target = start && 'id' in start ? start.id : undefined
   const more = target === undefined ? [] : segment.steps.slice(Number(step) + 1).filter(({ do: action }) => action && 'target' in action && action.target === target)
   return [made, ...more].map(({ say }) => ({ text: shownOf(say), aloud: aloudOf(say) })).filter(({ text }) => text).slice(0, 4)
 }
 /** 换他来讲时，白板先翻到第一张图那里：指着图讲最好讲。导师讲错了、整张划掉的不算。 */
 function firstPicture({ segments }: LectureView): string | undefined {
   const crossed = new Set(segments.flatMap(({ steps, dropped }) => (dropped ? [] : steps.flatMap(({ do: action }) => (action?.type === 'cross' && action.snippet === undefined ? [action.target] : [])))))
-  const all = segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped).flatMap(({ id, steps }) => steps.flatMap(({ do: action }, i) => (action && 'id' in action && !crossed.has(action.id) ? [{ key: stepKey(id, i), picture: action.type !== 'write' && action.type !== 'derive' }] : [])))
+  const all = segments.filter(({ kind, dropped }) => kind === 'lesson' && !dropped).flatMap(({ id, steps }) => steps.flatMap((step, i) =>
+    stepActions(step).flatMap(action => 'id' in action && !crossed.has(action.id)
+      ? [{ key: stepKey(id, i) + (action === step.beside ? ':v' : ''), picture: action.type !== 'write' && action.type !== 'derive' }] : [])))
   return (all.find(({ picture }) => picture) ?? all[0])?.key
 }
 
@@ -177,7 +180,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
 
   const ringOf = (gap: Gap): string | undefined => gap.shown && ringId(gap.shown, gap.id)
   const pick = (gap: Gap): void => { setPicked(gap.id); turn(gap.shown?.at, ringOf(gap)) }
-  // 标好了：把听完的感想念出来，先翻到第一处没讲清的
+  // 标好了：把听完的感想念出来，先翻到第一处没讲清的；都讲清了，就停在刚才指着讲的那张图上，不跳回最前面
   const heardNo = on && stage === 'heard' ? last?.no : undefined
   const seen = useRef<number | undefined>(undefined)
   useEffect(() => {
@@ -185,6 +188,7 @@ export function useRetell({ api, act, lecture, running, speak }: {
     seen.current = heardNo
     hush()
     if (gaps[0]) pick(gaps[0])
+    if (!gaps[0]?.shown) turn(last.lines.findLast(({ circled }) => circled)?.circled?.at ?? firstPicture(lecture!))
     quiet.current = speak(aloudOf(last.back.say), () => undefined)
   }, [heardNo])
 

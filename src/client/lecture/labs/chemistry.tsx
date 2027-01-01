@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import type { SceneProps } from './paper.js'
 import { Skin,blue,teal,warm,muted,ink,paper,faint,Guide,Pin,Tag,Drag,MathLine,seq,poly,spot,PlaceOnAxis,useMark,waitingForMark } from './paper.js'
 import { niceTop,digits } from '../../../model/lecture/physics/controls.js'
-import { balance,tally,molecule,pH,decay,decaySpan } from '../../../model/lecture/labs/chemistry.js'
+import { balance,tally,molecule,pH,acidIn,decay,decaySpan } from '../../../model/lecture/labs/chemistry.js'
 import { fmt,tex,clamp } from '../../../model/lecture/labs/lab-kit.js'
 
 function Count({p,t,compact,zh}:SceneProps){
@@ -159,7 +159,7 @@ function Titration({p,t,compact,zh}:SceneProps){
     {v.tEq<=6&&<Guide x={X(v.tEq)} y={base} u={X(v.tEq)} v={Y(7)} color={warm}/>}
     <polyline fill="none" stroke={blue} strokeWidth={2.8} points={ts.map(s=>[X(s),Y(pH(p,s).ph)].join(',')).join(' ')} {...spot('curve',`${fmt(v.dose)} mL · pH ${fmt(v.ph)}`,'line')}/>
     <Pin x={X(t)} y={Y(v.ph)} id="probe" word={'pH '+fmt(v.ph)}/>
-    <Tag x={(right+ax)/2} y={base+57} size={17}>{zh?'加入的碱':'Base added'} / mL</Tag>
+    <Tag x={(right+ax)/2} y={base+57} size={17}>{acidIn(p)?(zh?'加入的酸':'Acid added'):zh?'加入的碱':'Base added'} / mL</Tag>
     {v.tEq>6&&<Tag x={compact?65:126} y={base+26} color={warm} size={15}>{zh?'未到当量点':'Below equivalence'}</Tag>}
     <Drag cx={X(t)} cy={Y(v.ph)} control="time" value={x=>6*(x-ax)/(right-ax)}/>
   </g>

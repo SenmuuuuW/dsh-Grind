@@ -1,6 +1,7 @@
 /** 换到下一段，前面写过的板书还留在旁边，每条缩成一行。像真的黑板：没擦掉的字一直看得见，点一下翻回去看。 */
 import type { ReactNode } from 'react'
 
+import { plainMath } from '../../../model/lecture/labels.js'
 import { isCopy } from '../fold.js'
 import type { Group } from '../fold.js'
 import { Words } from '../../ui/words.js'
@@ -36,7 +37,7 @@ export function Earlier({ list, onLook }: { readonly list: readonly Written[]; r
   return (
     <div className="dt2-wb-earlier" role="group" aria-label={copy.scene.earlier}>
       <span>{copy.scene.earlier}</span>
-      {list.map(({ at, text }) => <button key={at} type="button" data-dt2-wb-earlier={at} title={text.replace(/\*\*/g, '')} onClick={() => onLook(at)}><Words text={text} /></button>)}
+      {list.map(({ at, text }) => <button key={at} type="button" data-dt2-wb-earlier={at} title={plainMath(text.replace(/\*\*/g, ''))} onClick={() => onLook(at)}><Words text={text} /></button>)}
     </div>
   )
 }

@@ -49,6 +49,7 @@ MOCK_LOG="$ROOT/mock-records.json"
 NODE=${DTUTOR_E2E_NODE:-"$APP/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node"}
 if [ ! -x "$NODE" ]; then
   NODE=$(command -v node)
+  NODE=$("$NODE" -p 'process.execPath' 2>/dev/null || printf '%s' "$NODE")
 fi
 PNPM_MJS="$APP/Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs"
 
@@ -56,19 +57,36 @@ mkdir -p "$ROOT" "$ISO_HOME" "$ISO_AGENTS_HOME" "$ISO_DOCUMENTS" "$WORKSPACE" "$
 
 echo "== node: $NODE ($("$NODE" --version))"
 
-# 1. 离线解包宿主（只做一次）
-BIN="$EXTRACT/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
-if [ ! -f "$BIN" ]; then
-  echo "== 解包 $ASAR -> $EXTRACT"
-  rm -rf "$EXTRACT"
-  "$NODE" "$E2E_DIR/asar-extract.mjs" "$ASAR" "$EXTRACT"
+# 1. 宿主入口：DTUTOR_E2E_SOURCE 指向已编译的 DSH 源码目录（Linux/WSL 可用），否则离线解包 macOS app.asar
+if [ -n "${DTUTOR_E2E_SOURCE:-}" ]; then
+  BIN="$DTUTOR_E2E_SOURCE/apps/cli/lib/bin.js"
+  if [ ! -f "$BIN" ]; then
+    echo "找不到已编译的 DSH 入口：$BIN" >&2
+    exit 2
+  fi
+else
+  BIN="$EXTRACT/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+  if [ ! -f "$BIN" ]; then
+    echo "== 解包 $ASAR -> $EXTRACT"
+    rm -rf "$EXTRACT"
+    "$NODE" "$E2E_DIR/asar-extract.mjs" "$ASAR" "$EXTRACT"
+  fi
 fi
 
 # 2. 为 `dsh plugin add` 准备自带 node / pnpm
-cat > "$TOOLBIN/pnpm" <<EOF
+if [ -f "$PNPM_MJS" ]; then
+  cat > "$TOOLBIN/pnpm" <<EOF
 #!/bin/sh
 exec "$NODE" --expose-internals "$PNPM_MJS" "\$@"
 EOF
+else
+  SYS_PNPM=${DTUTOR_E2E_PNPM:-$(command -v pnpm || true)}
+  if [ ! -x "$SYS_PNPM" ]; then
+    echo "找不到可用的 pnpm（未在宿主包内且 PATH 中无 pnpm）" >&2
+    exit 2
+  fi
+  "$NODE" "$E2E_DIR/lib/resolve-pnpm.mjs" "$NODE" "$SYS_PNPM" > "$TOOLBIN/pnpm"
+fi
 chmod +x "$TOOLBIN/pnpm"
 cat > "$TOOLBIN/node" <<EOF
 #!/bin/sh

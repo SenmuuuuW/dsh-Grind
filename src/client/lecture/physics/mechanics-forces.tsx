@@ -20,6 +20,9 @@ export function Incline({ p, t, zh, compact }: SceneProps) {
   const unit = compact ? 65 : 95, scale = unit / weight
   const nx = tx + s * normal * scale, ny = ty - c * normal * scale
   const fx = tx - c * friction * scale, fy = ty - s * friction * scale
+  // 重力拆成沿坡、压向坡面两份，虚线画，和真的力分开
+  const along = { x: tx + c * s * unit, y: ty + s * s * unit }, into = { x: tx - s * c * unit, y: ty + c * c * unit }
+  const split = s > .12 && c > .12
   return <g>
     <Mark x={compact ? 60 : 92} y={compact ? 29 : 34} width={zh ? 62 : 88}>
       {still ? (zh ? '静止' : 'At rest') : (zh ? '下滑' : 'Sliding')}
@@ -35,7 +38,7 @@ export function Incline({ p, t, zh, compact }: SceneProps) {
     <path {...spot('mv-ramp', `θ = ${num(theta * 180 / PI)}°, μ = ${p.friction ?? .25}`, 'line')} d={`M${start} ${top}L${end} ${base}`} stroke={ink} strokeWidth="3.4" />
     <path d={`M${end} ${base}h-45A45 45 0 0 1 ${end - 45 * c} ${base - 45 * s}Z`} fill={amber} stroke={ochre} strokeWidth="1.5" />
     <path d={`M${end - 27} ${base - 6}l29 -18 14 -1`} fill="none" stroke={ochre} strokeWidth="1.6" />
-    <text data-detail="" {...spot('mv-angle', `θ = ${num(theta * 180 / PI)}°`)} x={end + 19} y={base - 19} style={{ fill: ochre }}>{num(theta * 180 / PI)}°</text>
+    <text {...spot('mv-angle', `θ = ${num(theta * 180 / PI)}°`)} x={end + 19} y={base - 19} style={{ fill: ochre }}>{num(theta * 180 / PI)}°</text>
     <g {...spot('mv-block', `${zh ? '木块' : 'Block'} · s = ${num(x)} m, a = ${num(a)} m/s²`)} transform={`translate(${bx} ${by}) rotate(${theta * 180 / PI})`}>
       <ellipse cy="-1" rx={margin + 2} ry="3" fill={ink} opacity=".14" />
       <Block size={margin / 42} />
@@ -46,6 +49,13 @@ export function Incline({ p, t, zh, compact }: SceneProps) {
       <path d={`M${-unit - 14} 0H${unit + 14}`} stroke={muted} strokeDasharray="5 5" />
       <path d="M-12 -13L13 -13L13 12H-12Z" fill={amber} stroke={ochre} strokeWidth="1.6" />
     </g>
+    {split && <g opacity=".85">
+      <path d={`M${along.x} ${along.y}L${tx} ${ty + unit}L${into.x} ${into.y}`} fill="none" stroke={muted} strokeDasharray="3 4" strokeWidth="1.3" />
+      <Vector id="mv-along" name={`${zh ? '重力沿坡的分力' : 'Weight along the slope'} mg sin θ = ${num(weight * s)} N`} x1={tx} y1={ty} x2={along.x} y2={along.y} color={warm} width={2.4} dashed />
+      <Vector id="mv-into" name={`${zh ? '重力压向坡面的分力' : 'Weight into the slope'} mg cos θ = ${num(weight * c)} N`} x1={tx} y1={ty} x2={into.x} y2={into.y} color={warm} width={2.4} dashed />
+      <text x={along.x + 8} y={along.y + 4} fontSize="15" style={{ fill: warm }}>mg sin θ</text>
+      <text x={into.x - 8} y={into.y + 10} fontSize="15" textAnchor="end" style={{ fill: warm }}>mg cos θ</text>
+    </g>}
     <Vector id="mv-weight" name={`mg = ${num(weight)} N`} x1={tx} y1={ty} x2={tx} y2={ty + unit} color={warm} width={3.6} />
     <Vector id="mv-normal" name={`${zh ? '支持力' : 'Normal force'} N = ${num(normal)} N`} x1={tx} y1={ty} x2={nx} y2={ny} color={blue} width={3.6} />
     <Vector id="mv-friction" name={`${zh ? '摩擦力' : 'Friction'} f = ${num(friction)} N`} x1={tx} y1={ty} x2={fx} y2={fy} color={teal} width={3.6} />

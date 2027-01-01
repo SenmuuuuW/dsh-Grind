@@ -129,6 +129,7 @@ export function FindBooks({ course, selection }: { course: Course; selection: Se
   const online = useWebText()
   const zh = course.locale === 'zh'
   const ask = selection.step === 'ask'
+  const empty = trayState(useTray()) === 'none'
   const [web, setWeb] = useState(false)
   const [obsidian, setObsidian] = useState(false)
   const pick = (at: number): void => {
@@ -144,7 +145,7 @@ export function FindBooks({ course, selection }: { course: Course; selection: Se
     <TutorFigure />
     <div className="dt2-grill-main">
       <div className="dt2-grill-say"><TutorFace size={34} /><div>
-        <h2 className="dt2-grill-q" tabIndex={-1} ref={title}>{ask ? (zh ? '要不要照着一本书或一门课学？' : 'Would you like to follow a textbook or a course?') : selection.step === 'own' ? web ? online.which : (zh ? '想看哪几章？' : 'Which chapters would you like to study?') : selection.cards?.length ? (zh ? '选一本适合你的书' : 'Choose a textbook') : (zh ? '书单里还没找到合适的' : 'No close match in the catalog')}</h2>
+        <h2 className="dt2-grill-q" tabIndex={-1} ref={title}>{ask ? (zh ? '要不要照着一本书或一门课学？' : 'Would you like to follow a textbook or a course?') : selection.step === 'own' ? web ? online.which : empty ? (zh ? '把你的书放进来' : 'Add your book') : (zh ? '想看哪几章？' : 'Which chapters would you like to study?') : selection.cards?.length ? (zh ? '选一本适合你的书' : 'Choose a textbook') : (zh ? '书单里还没找到合适的' : 'No close match in the catalog')}</h2>
         <p className="dt2-muted"><Line text={course.topic} /></p>
       </div></div>
       {ask ? <div className="dt2-grill-card dt2-grill-options">

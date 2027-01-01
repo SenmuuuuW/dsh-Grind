@@ -1,4 +1,6 @@
 /** 白板指令的类型。zod 定义在 `schema.ts`（只给宿主端用），两边用类型测试保证一致。 */
+import type { Chalk, Revise } from './chalk/types.js'
+export type { Chalk, Revise } from './chalk/types.js'
 import type { Schematic } from '../circuit/plan.js'
 import type { Rewire } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
@@ -31,8 +33,8 @@ export interface PlotAction { type: 'plot'; id: string; fn: string; xMin: number
 export interface PointAction { type: 'point'; target: string; x: number; y?: number | undefined; name?: string | undefined; label?: string | undefined; tangent?: boolean | undefined }
 /** 在同一张图上再画一条曲线。 */
 export interface CurveAction { type: 'curve'; target: string; fn: string; label?: string | undefined }
-/** 把曲线和横轴之间的一段涂上色。 */
-export interface AreaAction { type: 'area'; target: string; from: number; to: number; label?: string | undefined }
+/** 把曲线和横轴之间的一段涂上色。写了 `under`，就是和图上另一条曲线之间。 */
+export interface AreaAction { type: 'area'; target: string; from: number; to: number; under?: string | undefined; label?: string | undefined }
 
 /**
  * 坐标平面上的一支箭头（或一个点）。`x`、`y` 是它自己的分量；`from` 说它从哪支箭头的尖上出发，不写就从原点出发。
@@ -81,8 +83,16 @@ export interface ExamAction { type: 'exam'; id: string; q: string; book?: string
 export interface ClipAction extends Clipping { type: 'clip'; id: string; book?: string | undefined; part?: string | undefined; page?: number | undefined; from?: string | undefined; to?: string | undefined; cuts?: Cut[] | undefined; label?: string | undefined }
 /** 编号最后是图的宽和高：图还没读出来，先按这个留好地方，画面不会跳。 */
 export const PICK = /^p[0-9a-f]{10}-(\d{2,4})x(\d{2,4})$/
-/** 一张图和它的来历。来历要跟着图一起显示，这是图的授权要求的。 */
-export interface Picture { readonly title: string; readonly by: string; readonly license: string; readonly page: string; readonly src: string }
+/**
+ * 一张图和它的来历。来历要跟着图一起显示，这是图的授权要求的。
+ * `site` 只有全网搜来的才有：说不清授权，只给他自己看。这种图发给别人时 `src` 是空的，只留网址。
+ */
+export interface Picture { readonly title: string; readonly by: string; readonly license: string; readonly page: string; readonly src: string; readonly site?: string | undefined }
+/** 网上配图去哪里找，由学习者选：不找；维基百科，不花钱；全网，用 DeepSeek 搜，按次从他的账户扣。 */
+export const PICTURE_SOURCES = ['off', 'wiki', 'web'] as const
+export type PictureSource = (typeof PICTURE_SOURCES)[number]
+/** 一节课最多花钱搜这么多次。界面上写着这个数。 */
+export const PAID_PER_LESSON = 6
 /** 活模型：角度、亮暗、折射都由程序按真实规律算，导师只管挑哪一个、什么时候动它。学习者讲完也能自己动手。 */
 export type Formula = 'H2O' | 'CO2' | 'H2S' | 'SO2' | 'NO2' | 'O3'
 /** 夹角、没成键的电子、哪头偏正哪头偏负。 */
@@ -139,14 +149,23 @@ export interface ShowAction { type: 'show'; target: string }
 export type { Schematic, Rewire }
 
 export type Action =
-  | Schematic | Rewire
+  | Schematic | Rewire | Chalk | Revise
   | WriteAction | DeriveAction | MarkAction | CrossAction | DiagramAction | SendAction | SetAction
   | PlotAction | PointAction | CurveAction | AreaAction | PlaneAction | VectorAction | TransformAction
   | TableAction | LightAction | FillAction | BarsAction | TimelineAction | TermAction | BraceAction | VersusAction | PictureAction | PageAction | ExamAction | ClipAction
   | MoleculeAction | CircuitAction | RayAction | PhysicsAction | TuneAction | AdjustAction | SceneAction | GrowAction | ShowAction | AskAction
 
 /** 一步：说一句话，同时在白板上做最多一个动作。 */
-export interface Step { say: string; do?: Action | undefined }
+/** beside 由上板前的校验补入。与原动作同拍，原先的步号、讲稿、举手位置和猜题都不改。 */
+/** 跟图同时出现的点、阴影或电路探针。只标这张图，不能改题设或另起一步。 */
+export type Accent = AreaAction | PointAction | {type:'rewire';target:string;trace:string}
+export interface Step { say: string; do?: Action | undefined; beside?: Action | undefined; accent?: Accent | undefined }
+export function stepActions(step: Step): Action[] {
+  const actions=step.beside ? (step.do ? [step.beside, step.do] : [step.beside]) : step.do ? [step.do] : []
+  if(step.accent)actions.push(step.accent)
+  return actions
+}
+export const boardKey = /^[A-Za-z0-9_-]{1,128}:\d{1,2}(?::v)?$/
 
 export type Locale = 'zh' | 'en'
 /** 学习者先猜的那一笔：曲线是等距的一串高度，柱子是每根多长，活模型见 `live.ts`。null 是选了直接听。 */
@@ -203,6 +222,10 @@ export interface LessonSheet {
 
 export interface RaisedHand {
   id: string
+  /** 举手当时讲到的那一步。旧课没有这一项，沿用原来的播放位置。 */
+  cursor?: Cursor | undefined
+  /** Only for this interruption. Never mutate the lecture's original construction. */
+  edit?: Revise | undefined
   question?: string | undefined
   asked?: Circled | undefined
   point?: number | undefined
@@ -221,6 +244,8 @@ export interface Segment {
   covers?: number[] | undefined
   /** 第几步（从 0 数起）的画面没画出来。界面上照实说，学习者可以请导师重画。 */
   lost?: number[] | undefined
+  /** 没有可靠图可用时给导师留的原句，便于学生在同一拍请它重画。不进分享文件。 */
+  redraw?: { index: number; line: string }[] | undefined
   /** 这份 `answer` 是补讲某个知识点的，已经听完了。 */
   heard?: boolean | undefined
   /** 整堂课到这一段结束。 */
@@ -238,6 +263,8 @@ export interface Segment {
   /** 这一题在等专门补讲，和另一处举手无关。 */
   repairFor?: string | undefined
   /** `answer` 接在哪一步后面，值是 `段 id:第几步`。由正在播放的界面定。 */
+  /** Original question's board, even if the answer is heard later. */
+  frame?: Cursor | undefined
   anchor?: string | undefined
   /** 这份 `answer` 回答的是白板上圈住的哪一处。 */
   circled?: Circled | undefined

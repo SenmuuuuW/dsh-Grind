@@ -195,7 +195,7 @@ export const waves: Record<string, PhysicsSpec> = {
       const image = imageOf(p)
       const note = !image ? (zh ? '物体在焦平面上。同一点发出的光通过透镜后互相平行，有限距离内没有清晰的像。' : 'At the focal plane, rays from one point emerge parallel. No sharp image forms at a finite distance.')
         : image.v < 0 ? (zh ? '虚线是光线的反向延长线。它们在物体一侧交出正立虚像，光屏接不到。' : 'Follow the dashed extensions back. They meet at an upright virtual image that cannot be caught on a screen.')
-          : (zh ? '两条出射光线在右边相交，交点就是旗杆顶端的像。把物体移到焦点以内再看。' : 'The rays meet at the image of the tip of the flagpole. Move the object inside the focal length and compare.')
+          : (zh ? '出射光线在右边相交，交点就是旗杆顶端的像。把物体移到焦点以内再看。' : 'The rays meet at the image of the tip of the flagpole. Move the object inside the focal length and compare.')
       return {
         metrics: [
           { label: '像距 v', en: 'Image distance v', value: image?.v ?? '∞', unit: 'cm' },

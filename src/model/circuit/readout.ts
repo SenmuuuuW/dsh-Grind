@@ -35,9 +35,10 @@ function numberIn(raw: string, expected: string): number | undefined {
 
 const same = (a: number, b: number) => a === b || Math.abs(a-b) <= 16 * Number.EPSILON * Math.max(Math.abs(a), Math.abs(b))
 
-export function readoutProblems(q: { lab?: LabFigure | undefined; circuit?: Circuit | undefined; options: string[]; answer: string }): string[] {
-  const {lab} = q
+export function readoutProblems(q: { lab?: LabFigure | undefined; circuit?: Circuit | undefined; options: string[]; answer: string | string[] }): string[] {
+  const {lab, answer} = q
   if (!lab || !quizModels.includes(lab.model)) return ['Only use an electronics lab explicitly marked for quiz']
+  if (typeof answer !== 'string') return ['A lab question asks for one reading, so exactly one option is right']
   if (q.circuit) return ['Choose one figure for this question: circuit or lab']
   const a = actionFor(lab), spec = modelOf(a.model), forecast = studies[a.model]?.forecast
   if (!spec || !forecast) return ['No numeric prediction here. Use a different question.']
@@ -57,7 +58,7 @@ export function readoutProblems(q: { lab?: LabFigure | undefined; circuit?: Circ
   const matches = (x: number) => same(x, expected) || same(x, +displayed)
     || (unit !== '' && [3,4,5,6].some(n => same(x, Number(expected.toPrecision(n)))))
   const hit = values.map(matches)
-  if (!hit[q.options.indexOf(q.answer)] || hit.filter(Boolean).length !== 1)
+  if (!hit[q.options.indexOf(answer)] || hit.filter(Boolean).length !== 1)
     return [`The figure predicts ${en} = ${displayed} ${unit}. Give exactly one matching option and mark it as the answer`]
   return []
 }

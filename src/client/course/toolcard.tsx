@@ -8,7 +8,7 @@ import { TutorFace } from '../ui/tutor.js'
 import { useCourseText } from './text.js'
 import { Line } from '../ui/words.js'
 
-export const COURSE_TOOLS = ['course_ask', 'course_plan', 'course_quiz'] as const
+export const COURSE_TOOLS = ['course_ask', 'course_plan', 'course_quiz', 'course_work'] as const
 
 export function CourseToolCard({ tool, onOpen, ...props }: PropsRuntime<'tool.call.toolview'> & { readonly tool: (typeof COURSE_TOOLS)[number]; readonly onOpen: () => void }): ReactNode {
   const copy = useCourseText()
@@ -16,7 +16,7 @@ export function CourseToolCard({ tool, onOpen, ...props }: PropsRuntime<'tool.ca
   const result = resultOf(props)
   const ok = result?.ok === true
   const label = !over ? copy.cardBusy[tool] : !ok ? copy.cardFailed
-    : tool === 'course_ask' ? copy.cardAsk(Number(result.questionCount)) : tool === 'course_plan' ? copy.cardPlan(Number(result.lessonCount)) : copy.cardQuiz(String(result.title ?? ''), Number(result.questionCount))
+    : tool === 'course_ask' ? copy.cardAsk(Number(result.questionCount)) : tool === 'course_plan' ? copy.cardPlan(Number(result.lessonCount)) : tool === 'course_work' ? copy.cardWork(String(result.title ?? '')) : copy.cardQuiz(String(result.title ?? ''), Number(result.questionCount))
   return (
     <div className="dt2-wb-toolcard" data-dt2-coursecard={ok ? 'ok' : over ? 'rejected' : 'busy'}>
       <style>{STYLES}</style>

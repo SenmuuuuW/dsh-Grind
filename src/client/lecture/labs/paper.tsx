@@ -1,5 +1,8 @@
-import { useContext } from 'react'
-import type { ReactNode } from 'react'
+import { Children, createContext, useContext } from 'react'
+import type { ComponentType, ReactNode } from 'react'
+import { namesOnFigure } from '../../../model/lecture/quantity-names.js'
+import type { SceneProps } from '../../../model/lecture/physics/types.js'
+import { Label as Lowered } from '../../ui/label.js'
 import { tex } from '../../ui/tex.js'
 import { Position, PlaceOnAxis } from '../experiment/position.js'
 import { spot } from '../circle/spots.js'
@@ -20,11 +23,20 @@ export function MathLine({x,y,w,h=42,math,size=18}:{x:number;y:number;w:number;h
       dangerouslySetInnerHTML={{__html:tex(math)}} />
   </foreignObject>
 }
+/** 晶体管这些图里，VCC、IC、RE 的下标都放低。别的图里 IC、RC 可能是别的意思，只认 VCC 这种不会混的。 */
+export const CircuitNames=createContext(false)
+export const circuitry=(View:ComponentType<SceneProps>):ComponentType<SceneProps>=>props=><CircuitNames.Provider value><View {...props}/></CircuitNames.Provider>
+const written=(children:ReactNode,circuit:boolean):ReactNode=>{
+  const parts=Children.toArray(children)
+  if(!parts.length||!parts.every(one=>typeof one==='string'||typeof one==='number'))return children
+  const text=parts.join(''),lowered=namesOnFigure(text,circuit)
+  return lowered===text?children:<Lowered text={lowered}/>
+}
 export function Tag({x,y,children,color=ink,size=18,anchor='middle',strong,detail,id,word}:{
   x:number;y:number;children:ReactNode;color?:string;size?:number;anchor?:'start'|'middle'|'end';strong?:boolean;detail?:boolean;id?:string;word?:string
 }){
   return <text className={color===paper?'dt2-lab-bare':undefined} x={x} y={y} textAnchor={anchor} fontSize={size} fontWeight={strong?620:450} fill={color}
-    data-detail={detail?'':undefined} {...(id && word ? spot(id,word):{})}>{children}</text>
+    data-detail={detail?'':undefined} {...(id && word ? spot(id,word):{})}>{written(children,useContext(CircuitNames))}</text>
 }
 export function Pin({x,y,id,word,color=blue,r=6,outline=false}:{x:number;y:number;id:string;word:string;color?:string;r?:number;outline?:boolean}){
   return <g {...spot(id,word)}>

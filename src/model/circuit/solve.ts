@@ -3,6 +3,7 @@
  * https://www.allaboutcircuits.com/textbook/direct-current/chpt-10/node-voltage-method/
  * https://openstax.org/books/university-physics-volume-2/pages/10-4-electrical-measuring-instruments
  */
+import { drawnOnly } from './drawn.js'
 import { conducting, fault, idRE, layout, meter, resistive, wireRE } from './plan.js'
 import type { Circuit, Fault, Layout, Pair, Part } from './plan.js'
 
@@ -74,6 +75,7 @@ const floating=()=>fault('有接线点悬空，无法确定电位。检查断开
 const unstable=()=>fault('阻值相差过大，当前精度无法可靠求解。','Ill-conditioned network. These resistance ratios cannot be solved reliably.')
 
 export function solveDC(d:Circuit):Solved|Fault {
+  if(drawnOnly(d))return fault('这张图只画接线，不算读数。','This circuit is only drawn. Nothing is computed from it.')
   const problem=givenErrors(d)[0]
   if(problem)return {ok:false,issue:problem}
   const graph=layout(d)

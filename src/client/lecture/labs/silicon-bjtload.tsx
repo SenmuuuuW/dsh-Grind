@@ -41,7 +41,7 @@ function Circuit({a,w,uid,trying,zh}:{a:Point;w:number;uid:string;trying:boolean
     <Label x={w*.465} y={20} text={res} width={w*.324} size={17} tone={navy} strong/>
     <Wire d={`M17 41H${c}V77L${b} 98M${b} 113L${c} 141v10`}/>
     <Junction x={17} y={41}/>
-    <Resistor x={rs} y={41} w={w*.286} name="rc" label={res} setting={a.rc} min={.5} max={3} hide={!trying}/>
+    <Resistor x={rs} y={41} w={w*.286} name="rc" label={res} setting={a.rc} min={.5} max={10} hide={!trying}/>
     <g {...spot('transistor',zh?'NPN 发射极箭头向外':'NPN emitter arrow points out')}>
       <Wire d={`M${b} 80v55`} width={4.7}/>
       <Arrow x1={b+3} x2={c-3} y1={116} y2={138} color={navy} width={3.6}/>

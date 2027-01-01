@@ -22,5 +22,5 @@ export interface Expr {
     readonly exact: boolean;
 }
 /** 读不出来就是 undefined。 */
-export declare function readExpr(source: string): Expr | undefined;
+export declare function readExpr(source: string, calls?: boolean): Expr | undefined;
 //# sourceMappingURL=read.d.ts.map

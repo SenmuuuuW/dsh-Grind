@@ -1,0 +1,113 @@
+import { type Params } from './lab-kit.js';
+export declare const hexByte: (n: number) => string;
+export declare const bitsOf: (n: number, width?: number) => string;
+export declare function writePlan(p: Params): {
+    address: number;
+    target: number;
+    byte: number;
+    data: number;
+    match: boolean;
+    khz: number;
+    unit: number;
+    bits: {
+        i: number;
+        ack: boolean;
+        value: number;
+        low: number;
+        set: number;
+        rise: number;
+        sample: number;
+        fall: number;
+    }[];
+    count: number;
+    tail: number;
+    stopAt: number;
+    end: number;
+};
+export type WritePlan = ReturnType<typeof writePlan>;
+export declare function linesAt(plan: WritePlan, q: number): {
+    scl: number;
+    sda: number;
+    master: boolean;
+    device: boolean;
+    samples: number;
+    slot: {
+        i: number;
+        ack: boolean;
+        value: number;
+        low: number;
+        set: number;
+        rise: number;
+        sample: number;
+        fall: number;
+    } | undefined;
+    driver: {
+        i: number;
+        ack: boolean;
+        value: number;
+        low: number;
+        set: number;
+        rise: number;
+        sample: number;
+        fall: number;
+    } | undefined;
+};
+export declare function writeAt(p: Params, t: number): {
+    q: number;
+    time: number;
+    addrAck: string;
+    dataAck: string;
+    wire: string;
+    payload: string;
+    accepted: number;
+    scl: number;
+    sda: number;
+    master: boolean;
+    device: boolean;
+    samples: number;
+    slot: {
+        i: number;
+        ack: boolean;
+        value: number;
+        low: number;
+        set: number;
+        rise: number;
+        sample: number;
+        fall: number;
+    } | undefined;
+    driver: {
+        i: number;
+        ack: boolean;
+        value: number;
+        low: number;
+        set: number;
+        rise: number;
+        sample: number;
+        fall: number;
+    } | undefined;
+    address: number;
+    target: number;
+    byte: number;
+    data: number;
+    match: boolean;
+    khz: number;
+    unit: number;
+    bits: {
+        i: number;
+        ack: boolean;
+        value: number;
+        low: number;
+        set: number;
+        rise: number;
+        sample: number;
+        fall: number;
+    }[];
+    count: number;
+    tail: number;
+    stopAt: number;
+    end: number;
+};
+export type BusFrame = ReturnType<typeof writeAt>;
+export declare function wireState(a: BusFrame, zh: boolean): string;
+export declare const bus: import("./definitions.js").LessonLab;
+//# sourceMappingURL=sysarch-iic.d.ts.map

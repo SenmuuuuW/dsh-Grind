@@ -16,6 +16,9 @@ const decode = (text: string): string => text.replace(/&(#x[\da-f]{1,6}|#\d{1,7}
 })
 const tidy = (text: string): string => text.replace(/[\p{Cc}\u200b-\u200f\ufeff]/gu, ' ').replace(/\s+/g, ' ').trim()
 
+/** 别处拿来的一小段字：`&amp;` 换回来，多的空白去掉。 */
+export const wordsOf = (text: string): string => tidy(decode(text))
+
 /** 空格子多的表，两头会剩一串竖线。一个个数过去，不用正则：几千个空格子能把正则卡死。 */
 function trimBars(text: string): string {
   let [from, to] = [0, text.length]

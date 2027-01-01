@@ -7,8 +7,8 @@
  * - 学习者自己讲过一遍的，他的原话也收着：考前先看自己是怎么说明白的。
  * - 导师更正时划掉的不收，收更正里写的那一份。
  */
-import { inWords, labLine } from '../circuit/plan.js'
-import type { Circuit, LabFigure } from '../circuit/plan.js'
+import { hasPicture, pictureOf, pictureWords } from './figure.js'
+import type { Pictured } from './figure.js'
 import { dollared } from '../lecture/loose.js'
 import { sheetMarkdown, sheetOf } from '../lecture/sheet.js'
 import { lastHeard, needsReview, piecesOf } from '../lecture/retell.js'
@@ -16,6 +16,7 @@ import { pointsByPlace } from '../options.js'
 import type { Piece } from '../lecture/retell.js'
 import type { LectureView, LessonSheet, NoteStyle, Segment } from '../lecture/types.js'
 import type { FirstStep } from './gauge.js'
+import { isRight, textOf } from './picks.js'
 import type { CourseView, LessonView, PauseView } from './types.js'
 
 export interface Slip {
@@ -27,7 +28,7 @@ export interface Slip {
   readonly part: string
 }
 /** `options`：解析里拿 A、B、C 指选项时才带上，照出题时的顺序。 */
-export interface MissedQuestion { readonly lab?: LabFigure; readonly circuit?: Circuit; readonly question: string; readonly answer: string; readonly why: string; readonly astray?: boolean; readonly options?: readonly string[] }
+export interface MissedQuestion extends Pictured { readonly question: string; readonly answer: string; readonly why: string; readonly astray?: boolean; readonly options?: readonly string[] }
 export interface LessonNotes {
   readonly id: string
   readonly no: number
@@ -69,8 +70,8 @@ function heardParts({ taught }: LessonView, { lecture, segments }: LectureView):
 }
 
 function missedOf({ quiz }: LessonView): MissedQuestion[] {
-  return (quiz?.items ?? []).flatMap(({ question, circuit, lab, options, chosen, right, why, astray }) =>
-    (right === undefined || chosen === right ? [] : [{ question, ...(lab && {lab}), ...(circuit&&{circuit}), answer: options[right] ?? '', why: why ?? '', ...(astray ? { astray } : pointsByPlace(why ?? '', options.length) ? { options } : {}) }]))
+  return (quiz?.items ?? []).flatMap(({ question, options, chosen, right, why, astray, ...rest }) =>
+    (right === undefined || isRight(chosen, right) ? [] : [{ question, ...pictureOf(rest), answer: textOf(options, right), why: why ?? '', ...(astray ? { astray } : pointsByPlace(why ?? '', options.length) ? { options } : {}) }]))
 }
 
 export function notesOf(view: CourseView, lectureOf: (lessonId: string) => LectureView | undefined): LessonNotes[] {
@@ -94,20 +95,20 @@ const LABELS = {
     page: '考前这一页', step: '第一步：', mixed: '当时选成了：', notGone: '（没过，只看第一步）',
     key: '记住', example: '举例', careful: '容易错', plain: '', term: '术语', def: '定义', learned: '学了什么', slipsCareful: '容易弄错的地方', derive: '推导', table: '', missed: '小测答错过', answer: '答案：', astray: '（解析里的 A、B、C 是出题时的选项顺序）', paused: '停下来的地方', own: '我自己是这么讲的', pending: '（未核对完整）',
     told: (what: string, said: string) => `自己讲的时候说「${what}」，没讲清${said && `：${said}`}`, left: (what: string, said: string) => `自己讲的时候漏了「${what}」${said && `：${said}`}`,
-    guess: (what: string, said: string) => `先猜「${what}」，猜偏了：${said}`, pick: (what: string, said: string) => `「${what}」${said}`, circle: (what: string, said: string) => `圈着问过${what}${said && `：${said}`}`, ask: (what: string, during: string) => `${during && `讲到「${during}」时`}问过：${what}`, taught: (title: string) => `导师讲了：${title}`,
+    guess: (what: string, said: string) => `先猜「${what}」，猜偏了：${said}`, pick: (what: string, said: string) => `「${what}」${said}`, wrote: (what: string, said: string) => `「${what}」自己写的时候写错了${said && `：${said}`}`, circle: (what: string, said: string) => `圈着问过${what}${said && `：${said}`}`, ask: (what: string, during: string) => `${during && `讲到「${during}」时`}问过：${what}`, taught: (title: string) => `导师讲了：${title}`,
     lesson: (no: number, title: string) => `第 ${no} 节 ${title}`, from: (date: string) => `从白板和小测里整理，${date}`,
   },
   en: {
     page: 'The page before the exam', step: 'First step: ', mixed: 'You had chosen: ', notGone: ' (not gone over, first step only)',
     key: 'Remember', example: 'Example', careful: 'Watch out', plain: '', term: 'Term', def: 'Definition', learned: 'What it covered', slipsCareful: 'Easy to get wrong', derive: 'Working', table: '', missed: 'Missed in a quiz', answer: 'Answer: ', astray: ' (A, B, C in this explanation follow the order the question was written in)', paused: 'Where you paused', own: 'How I explained it', pending: ' (not reviewed in full)',
     told: (what: string, said: string) => `Said “${what}”, which was not clear${said && `: ${said}`}`, left: (what: string, said: string) => `Left out “${what}”${said && `: ${said}`}`,
-    guess: (what: string, said: string) => `Guessed “${what}” and was off: ${said}`, pick: (what: string, said: string) => `“${what}” ${said}`, circle: (what: string, said: string) => `Circled ${what}${said && `: ${said}`}`, ask: (what: string, during: string) => `Asked${during && ` during “${during}”`}: ${what}`, taught: (title: string) => `The tutor explained: ${title}`,
+    guess: (what: string, said: string) => `Guessed “${what}” and was off: ${said}`, pick: (what: string, said: string) => `“${what}” ${said}`, wrote: (what: string, said: string) => `“${what}” went wrong when you wrote it out${said && `: ${said}`}`, circle: (what: string, said: string) => `Circled ${what}${said && `: ${said}`}`, ask: (what: string, during: string) => `Asked${during && ` during “${during}”`}: ${what}`, taught: (title: string) => `The tutor explained: ${title}`,
     lesson: (no: number, title: string) => `Lesson ${no}: ${title}`, from: (date: string) => `Collected from the board and quizzes, ${date}`,
   },
 } as const
 const cell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')
 
-const AS_IS = new Set(['id', 'part', 'kind', 'tex', 'circuit', 'lab'])
+const AS_IS = new Set(['id', 'part', 'kind', 'tex', 'circuit', 'lab', 'figure'])
 /** 没写 $ 的式子补上，别的软件打开时才排得出来。图的数据和本来就是公式的不动。 */
 const typeset = <T>(value: T): T => (typeof value === 'string' ? dollared(value)
   : Array.isArray(value) ? value.map(typeset)
@@ -133,7 +134,7 @@ export function notesMarkdown(topic: string, written: readonly LessonNotes[], lo
     }
     if (lesson.own) out.push(`**${copy.own}**`, lesson.own.map((pieces) => `- ${pieces.map(({ text, mark }) => (mark?.heard === 'wrong' ? `~~${text}~~` : text)).join('')}${needsReview(pieces) ? copy.pending : ''}`).join('\n'))
     if (lesson.pauses.length > 0) out.push(`**${copy.paused}**`, ...lesson.pauses.map(({ kind, what, said, during = '', answer }) => `- ${copy[kind](what, kind === 'ask' ? during : said)}${answer ? `\n  - ${copy.taught(answer.title)}` : ''}`))
-    if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, circuit, lab, answer, why, astray, options }) => `- ${question}${circuit?'\n  - '+inWords(circuit,locale==='zh'):lab?'\n  - '+labLine(lab):''}\n  - ${copy.answer}${answer}\n  - ${why}${astray ? copy.astray : ''}${options ? `\n  - ${options.map((option, i) => `${String.fromCharCode(65 + i)}. ${option}`).join('；')}` : ''}`))
+    if (lesson.missed.length > 0) out.push(`**${copy.missed}**`, ...lesson.missed.map(({ question, answer, why, astray, options, ...rest }) => `- ${question}${hasPicture(rest) ? `\n  - ${pictureWords(rest, locale === 'zh')}` : ''}\n  - ${copy.answer}${answer}\n  - ${why}${astray ? copy.astray : ''}${options ? `\n  - ${options.map((option, i) => `${String.fromCharCode(65 + i)}. ${option}`).join('；')}` : ''}`))
   }
   return `${out.join('\n\n')}\n`
 }

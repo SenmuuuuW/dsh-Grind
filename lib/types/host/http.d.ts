@@ -5,6 +5,7 @@
  * - 不直接碰 Cordis 或宿主服务，唤醒导师通过注入的 `prompt` 回调完成。
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Said } from './lecture/prompt.js';
 import { DtutorStore } from './store.js';
 import { guarded } from './trust-fence.js';
 export declare const API_PREFIX = "/diagnostic-tutor/api";
@@ -22,7 +23,7 @@ export interface PromptResult {
 }
 export interface HttpDeps {
     readonly store: DtutorStore;
-    readonly prompt: (sessionId: string | undefined, text: string) => PromptResult;
+    readonly prompt: (sessionId: string | undefined, text: string, said?: Said) => PromptResult;
     /** 这个会话的导师是不是正在跑。是运行状态，不是推导结果，所以不放进 GoalView。 */
     readonly tutorRunning: (sessionId: string) => boolean;
 }

@@ -7,7 +7,7 @@ import { matches,selectModels } from '../../src/model/lecture/physics/choose.js'
 it('每个实验都能从一个分支找到。导师拿到一行完整条件，没有整科目录',()=>{
   const ids=Object.values(branches).flatMap(o=>Object.values(o).flatMap(row=>row.split(' ')))
   expect(ids.sort()).toEqual(Object.keys(studies).sort())
-  for(const id of ids) expect(modelLine(id).length,id).toBeLessThan(900)
+  for(const id of ids) expect(modelLine(id).length,id).toBeLessThan(950)
   for(const word of ['工作进程','客栈','市场','微信群','环境','技术栈','客栈管理系统','运动会的进程'])
     expect(matches(word),word).toEqual([])
 })

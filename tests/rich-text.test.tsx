@@ -83,15 +83,20 @@ describe('InlineRichText', () => {
 
 describe('课程里的公式', () => {
   it('跟白板同一种写法，题目和选项里都排得出来；代码里的 $ 不动', () => {
-    const html = renderToStaticMarkup(<Words text={'求 $x^2$ 的导数，$$\\frac{1}{2}$$，别碰 `$a$`'} />)
+    const html = renderToStaticMarkup(<Words text={'求 $x^2$ 的导数，$$\\frac{1}{2}$$，别碰 `$HOME`'} />)
     expect(html.match(/<math/g)).toHaveLength(2)
     expect(html).toContain('<msup>')
     expect(html).toContain('<mfrac>')
-    expect(html).toContain('<code>$a$</code>')
+    expect(html).toContain('<code>$HOME</code>')
     expect(renderToStaticMarkup(<Line text="$f(3) - f(1)$" />)).toContain('<math')
   })
 
-  it.each(['一本 $5，两本 $10', 'from $5 to $10', '共 $ 5 $', '只有一个 $x'])('%s：不是公式，原样显示', (text) => {
+  it.each(['共 $ 5 $', '只有一个 $x', '变量是 `$x$`'])('%s：没配好的也排成公式', (text) => {
+    const html = renderToStaticMarkup(<Line text={text} />)
+    expect(html).toContain('<math')
+    expect(html.replace(/<annotation[\s\S]*?<\/annotation>/g, '')).not.toContain('$')
+  })
+  it.each(['一本 $5，两本 $10', 'from $5 to $10', 'It costs $5 vs $3', '利润是 $50 - $30 = $20', 'price: $5/kg, $3/kg'])('%s：不是公式，原样显示', (text) => {
     expect(renderToStaticMarkup(<Line text={text} />)).toBe(`<span class="dt2-rich-text">${text}</span>`)
   })
 

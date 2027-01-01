@@ -18,7 +18,7 @@ declare const __GRIND_VERSION__: string | undefined
 const VERSION = typeof __GRIND_VERSION__ === 'string' ? __GRIND_VERSION__ : ''
 const REPO = 'https://github.com/SenmuuuuW/dsh-Grind'
 /** 微信群码 7 天一换，从这一天起扫不进。换码时同时换 `ui/art/wechat-group.webp`、`images/wechat-group.png` 和两份 README 里的日期。 */
-export const GROUP_CODE_ENDS = '2027-01-05'
+export const GROUP_CODE_ENDS = '2027-01-07'
 
 const Out = ({ href, children }: { readonly href: string; readonly children: ReactNode }): ReactNode =>
   <a className="dt2-btn" href={href} target="_blank" rel="noopener noreferrer">{children} ↗</a>

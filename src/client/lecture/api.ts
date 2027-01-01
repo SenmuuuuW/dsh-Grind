@@ -1,7 +1,7 @@
 /** 界面和宿主端之间的接口。 */
 import type { AskEffortReply } from '../../model/own-model.js'
 import type { Jot, JotChange } from '../../model/lecture/jots.js'
-import type { TrialFrame, Circled, Cursor, Guess, LectureView, Locale, ToldLine } from '../../model/lecture/types.js'
+import type { Revise, TrialFrame, Circled, Cursor, Guess, LectureView, Locale, ToldLine } from '../../model/lecture/types.js'
 import { provideArt } from './experiment/art.js'
 import { post, request } from '../request.js'
 import type { EarOffer } from './hear/ear.js'
@@ -19,7 +19,7 @@ export interface LectureApi {
   guess(segmentId: string, target: string, guess: Guess): Promise<StateReply>
   reply(segmentId: string, text: string | null): Promise<StateReply>
   /** `circled`：圈着板上的哪一处问的。`known`：问的是已经记下来的事，下课的清单里不再多记一处。`point`：请导师补讲第几个知识点。 */
-  question(text: string, circled?: Circled, known?: boolean, point?: number, trial?: TrialFrame): Promise<StateReply>
+  question(text: string, circled?: Circled, known?: boolean, point?: number, trial?: TrialFrame, edit?: Revise): Promise<StateReply>
   /** 举手提问能选哪几档推理等级。没有导师在的地方没有这个。 */
   efforts?(): Promise<AskEffortReply>
   more(): Promise<StateReply>
@@ -43,7 +43,7 @@ export function httpApi(sessionId: string): LectureApi {
     anchor: (segmentId, anchor) => call('/anchor', { sessionId, segmentId, anchor }),
     guess: (segmentId, target, guess) => call('/guess', { sessionId, segmentId, target, guess }),
     reply: (segmentId, text) => call('/reply', { sessionId, segmentId, text }),
-    question: (text, circled, known, point, trial) => call('/question', { sessionId, text, circled, known, point, trial, effort: boardPrefs().effort || undefined }),
+    question: (text, circled, known, point, trial, edit) => call('/question', { sessionId, text, circled, known, point, trial, edit, effort: boardPrefs().effort || undefined }),
     efforts: () => request<AskEffortReply>(`/efforts?sessionId=${encodeURIComponent(sessionId)}`, { patience: 15_000 }, 'lecture'),
     more: () => call('/continue', { sessionId }),
     retell: (lines) => call('/retell', { sessionId, lines }),

@@ -50,7 +50,8 @@ function Bond({ from, to, order, k }: { readonly from: Point; readonly to: Point
   return <><path className="dt2-wb-bond" strokeWidth={5.5 * k} d={line(5 * k)} /><path className="dt2-wb-bond" strokeWidth={5.5 * k} strokeDasharray={order === 1.5 ? `${6 * k} ${5 * k}` : undefined} data-half={order === 1.5 ? '' : undefined} d={line(-5 * k)} /></>
 }
 
-export function MoleculeCard({ item, player, width, turn }: { readonly item: Extract<Item, { kind: 'molecule' }>; readonly player: LecturePlayer; readonly width: number; readonly turn: Turn }): ReactNode {
+/** `plain`：题目上的图，还没答。只画题目写明要标的，不给切换的按钮，也不写实验数据。 */
+export function MoleculeCard({ item, player, width, turn, plain }: { readonly item: Extract<Item, { kind: 'molecule' }>; readonly player: LecturePlayer; readonly width: number; readonly turn: Turn; readonly plain?: boolean }): ReactNode {
   const copy = useText()
   const locale = useLocale()
   const { live, spots } = copy
@@ -79,12 +80,12 @@ export function MoleculeCard({ item, player, width, turn }: { readonly item: Ext
   const H = asked ? center.y + reach + 16 : center.y + Math.max(inner + 34 * k, arm * Math.cos((facts.angle * Math.PI) / 360) + outer) + 22
   const aim = (angle: number, distance: number): Point => ({ x: center.x + Math.cos((angle * Math.PI) / 180) * distance, y: center.y + Math.sin((angle * Math.PI) / 180) * distance })
 
-  const settled = drawn === 1 && !turn.waiting
+  const settled = drawn === 1 && !turn.waiting && !plain
   const moving = guess ? bounce(clamp01(drawn * 1.15 - 0.1)) : 1
   const angles = real.map((to, i) => (guess ? guess[i]! + turnTo(guess[i]!, to) * moving : to) + (settled && i === pulled ? off : 0)) as [number, number]
   const gap = spread(angles[0], angles[1])
   const facing = middleOf(angles[0], angles[1])
-  const show = own.show ?? moves.reduce<MoleculeAction>((state, move) => adjusted(state, move.action), action).show ?? ['angle']
+  const show = own.show ?? moves.reduce<MoleculeAction>((state, move) => adjusted(state, move.action), action).show ?? (plain ? [] : ['angle'])
 
   /** 手在哪个方向。离另一个太近就停在那里。 */
   const angleAt = (at: Point, other: number | null): number => {

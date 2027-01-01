@@ -1,13 +1,15 @@
-/** 白板上的真实图片：图存在本机，用编号去要；存成文件的课里，图跟着文件一起来。 */
+/** 白板上的网上配图：图存在本机，用编号去要；存成文件的课里，图跟着文件一起来。去哪里找由学习者选。 */
 import { useEffect, useSyncExternalStore } from 'react'
 
-import type { Picture } from '../../model/lecture/types.js'
+import type { Picture, PictureSource } from '../../model/lecture/types.js'
 import { post, request } from '../request.js'
 
 /** 读到的图；null 是没读到。 */
 const known = new Map<string, Picture | null>()
 const asking = new Set<string>()
-let on: boolean | null = null
+/** `web`：登录了 DeepSeek 或填了钥匙，能选「全网」。 */
+export interface PictureChoice { readonly source: PictureSource; readonly web: boolean }
+let choice: PictureChoice | null = null
 const listeners = new Set<() => void>()
 const tell = (): void => { for (const listener of [...listeners]) listener() }
 const subscribe = (listener: () => void): (() => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
@@ -31,15 +33,15 @@ export function usePicture(pick: string): Picture | null | undefined {
   return useSyncExternalStore(subscribe, () => known.get(pick), () => undefined)
 }
 
-const settle = (reply: { readonly on: boolean }): void => { on = reply.on; tell() }
+const settle = ({ source, web }: PictureChoice): void => { choice = { source, web }; tell() }
 /** null 是不知道（还没读到，或者没有后台），那就不列这一项。 */
-export function usePicturesOn(): boolean | null {
-  useEffect(() => { request<{ on: boolean }>('/settings', undefined, 'picture').then(settle, () => undefined) }, [])
-  return useSyncExternalStore(subscribe, () => on, () => null)
+export function usePictureChoice(): PictureChoice | null {
+  useEffect(() => { request<PictureChoice>('/settings', undefined, 'picture').then(settle, () => undefined) }, [])
+  return useSyncExternalStore(subscribe, () => choice, () => null)
 }
-export async function setPicturesOn(value: boolean): Promise<void> {
-  const before = on
-  settle({ on: value })
-  try { settle(await post<{ on: boolean }>(value ? '/on' : '/off', {}, 'picture')) } catch { if (before !== null) settle({ on: before }) }
+export async function choosePictures(source: PictureSource): Promise<void> {
+  const before = choice
+  if (before) settle({ ...before, source })
+  try { settle(await post<PictureChoice>(`/${source}`, {}, 'picture')) } catch { if (before) settle(before) }
 }
-export function resetPicturesForTests(): void { known.clear(); asking.clear(); on = null }
+export function resetPicturesForTests(): void { known.clear(); asking.clear(); choice = null }

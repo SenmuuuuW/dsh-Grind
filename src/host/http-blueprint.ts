@@ -72,6 +72,6 @@ export async function writeBlueprint(
   const text = view.goal.locale === 'zh'
     ? `请按我的要求重新调整路线：${data.request}`
     : `Please revise my learning route as follows: ${data.request}`
-  const { prompted, reason } = prompt(sessionId, text)
+  const { prompted, reason } = prompt(sessionId, text, true)
   return { ok: true, prompted, ...(reason === undefined ? {} : { promptReason: reason }) }
 }

@@ -59,3 +59,13 @@ it('按题给的 60 s 半衰期标时刻，保留原来的 12 s 示例。1 mol/L
   expect(pH(v,3)).toMatchObject({ph:7,eq:25})
   expect(pH(v,6).ph).toBeCloseTo(14+Math.log10(1/3))
 })
+it('把盐酸滴进氢氧化钠：起点 13，当量点 7，再多一滴就掉到 3.90；没写方向的旧课照旧是碱滴进酸',()=>{
+  const p={initial:20,maxVolume:40,acid:.1,base:.1,order:1}
+  expect(pH(p,0)).toMatchObject({dose:0,eq:20,extra:-2})
+  expect(pH(p,0).ph).toBeCloseTo(13)
+  expect(pH(p,18/40*6).ph).toBeCloseTo(11.72,2)
+  expect(pH(p,3)).toMatchObject({ph:7,extra:0})
+  expect(pH(p,20.05/40*6).ph).toBeCloseTo(3.9,2)
+  expect(pH({...p,order:0},0).ph).toBeCloseTo(1)
+  expect(pH({initial:20,maxVolume:40,acid:.1,base:.1},0).ph).toBeCloseTo(1)
+})

@@ -20,15 +20,19 @@ export interface Seen {
 export type Choices = Pick<ReadWays, 'chosen' | 'others'>;
 export interface Seer {
     readonly choices: () => Promise<Choices>;
+    /** `hand`：不是印好的一页，是学习者自己手写的。 */
     readonly read: (by: Reader, png: Uint8Array, page: {
         readonly no: number;
         readonly of: number;
         readonly name: string;
+        readonly hand?: true;
     }, signal: AbortSignal) => Promise<Seen>;
 }
 export declare const noSeer: Seer;
 /** 模型的回答：第一行说要不要转，下面一行就是页上的一行。 */
 export declare function seenIn(reply: string): Seen;
+/** 手写的只去掉模型套在外面的那层框：代码的缩进、`**` 都是他写的，得留着。 */
+export declare const writtenIn: (reply: string) => string[];
 export declare function hostSeer(ctx: Context, own?: () => {
     readonly provider: string;
     readonly model: string;

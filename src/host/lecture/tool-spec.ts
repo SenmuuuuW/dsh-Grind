@@ -13,7 +13,7 @@ export function toSpec(schema: z.ZodType): ValueSchemaSpec {
       for (const [key, child] of Object.entries((node.properties ?? {}) as Record<string, Record<string, unknown>>)) {
         properties[key] = { ...project(child), ...(required.has(key) ? { required: true as const } : {}) }
       }
-      return { type: 'object', additionalProperties: false, properties }
+      return { type: 'object', additionalProperties: node.additionalProperties === true || typeof node.additionalProperties === 'object', properties }
     }
     if (node.type === 'array') return { type: 'array', items: project(node.items as Record<string, unknown>) }
     return {

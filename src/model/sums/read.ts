@@ -19,7 +19,7 @@ export interface Expr {
 }
 
 type Node = (env: Env, nudge: (literal: number) => number) => number
-type Token = { readonly kind: 'num'; readonly text: string } | { readonly kind: 'var'; readonly name: string } | { readonly kind: 'cmd'; readonly name: 'frac' | 'sqrt' } | { readonly kind: 'op'; readonly text: string }
+type Token = { readonly kind: 'num'; readonly text: string } | { readonly kind: 'var'; readonly name: string } | { readonly kind: 'cmd'; readonly name: 'frac' | 'sqrt' } | { readonly kind: 'op'; readonly text: string } | { readonly kind: 'fn'; readonly name: string }
 
 class Unknown extends Error {}
 const no = (): never => { throw new Unknown() }
@@ -35,9 +35,13 @@ const tidy = (source: string): string => source
   .replace(/\\%|％/g, '%').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (all) => `^{${[...all].map((ch) => SUPER[ch]).join('')}}`)
   .replace(/√/g, '\\sqrt ').replace(/\\pi(?![a-zA-Z])|π/g, ' π ').replace(/\{,\}/g, ',').replace(/(?<![\d.])\d{1,3}(?:,\d{3})+(?![\d,])/g, (all) => all.replace(/,/g, ''))
 
-function tokensOf(source: string): Token[] {
+/** 微积分和三角要用的函数。平时不认：`f = \\sin x` 里的 = 多半是在下定义。 */
+const CALLS: Readonly<Record<string, (x: number) => number>> = { sin: Math.sin, cos: Math.cos, tan: Math.tan, ln: Math.log, exp: Math.exp, arctan: Math.atan, arcsin: Math.asin, arccos: Math.acos, sec: (x) => 1 / Math.cos(x), csc: (x) => 1 / Math.sin(x), cot: (x) => 1 / Math.tan(x) }
+const DEGREES = /(\d+(?:\.\d+)?)\s*(?:\^\s*(?:\{\s*\\circ\s*\}|\\circ(?![a-zA-Z]))|°)/g
+
+function tokensOf(source: string, calls = false): Token[] {
   const out: Token[] = []
-  let rest = tidy(source).trim()
+  let rest = tidy(calls ? source.replace(DEGREES, '($1*π/180)') : source).trim()
   const take = (length: number): void => { rest = rest.slice(length) }
   /** 下标、帽子和横线都是名字的一部分。 */
   const subscript = (): string => { const found = /^\s*_\s*(\{[^{}]*\}|[A-Za-z0-9])/.exec(rest); if (!found) return ''; take(found[0].length); return `_${found[1]!.replace(/[{}\s]/g, '')}` }
@@ -46,7 +50,9 @@ function tokensOf(source: string): Token[] {
     const greek = GREEK.exec(rest)
     const worn = /^\\(?:bar|hat|tilde|overline|widehat)\s*(?:\{\s*(\\?[A-Za-z]+(?:_\{?\w+\}?)?)\s*\}|([A-Za-z]))/.exec(rest)
     const command = /^\\(frac|sqrt)(?![a-zA-Z])/.exec(rest)
-    if (number) { take(number[0].length); out.push({ kind: 'num', text: number[0] }) }
+    const call = calls ? /^\\?(arctan|arcsin|arccos|sin|cos|tan|sec|csc|cot|ln|exp)(?![a-zA-Z])/.exec(rest) : null
+    if (call) { take(call[0].length); out.push({ kind: 'fn', name: call[1]! }) }
+    else if (number) { take(number[0].length); out.push({ kind: 'num', text: number[0] }) }
     else if (greek) { take(greek[0].length); out.push({ kind: 'var', name: greek[0] + subscript() }) }
     else if (worn) { take(worn[0].length); out.push({ kind: 'var', name: worn[0].replace(/[\s{}]/g, '') + subscript() }) }
     else if (command) { take(command[0].length); out.push({ kind: 'cmd', name: command[1] as 'frac' | 'sqrt' }) }
@@ -64,9 +70,9 @@ function tokensOf(source: string): Token[] {
 }
 
 /** 读不出来就是 undefined。 */
-export function readExpr(source: string): Expr | undefined {
+export function readExpr(source: string, calls = false): Expr | undefined {
   try {
-    const tokens = tokensOf(source)
+    const tokens = tokensOf(source, calls)
     const literals: Literal[] = []
     const letters = new Set<string>()
     const plainly = new Set(tokens.flatMap((token, i) => { const next = tokens[i + 1]; return token.kind === 'var' && !(next?.kind === 'op' && next.text === '(') ? [token.name] : [] }))
@@ -94,7 +100,19 @@ export function readExpr(source: string): Expr | undefined {
         literals.push({ value, digits: token.text.split('.')[1]?.length ?? 0, scale: 1 })
         return (_, nudge) => value + nudge(index)
       }
+      if (token.kind === 'fn') {
+        // \\sin^2 x 是平方；\\sin^{-1} 有两种读法，不认
+        const nth = eat('^') ? (peek('-') ? no() : group()) : undefined
+        const inside = peek('(') || peek('{') ? atom() : ((): Node => {
+          let run = power(1)
+          for (let next = tokens[at]; next && next.kind !== 'fn' && (next.kind !== 'op' || next.text === 'π'); next = tokens[at]) { const [left, right] = [run, power(1)]; run = (env, nudge) => left(env, nudge) * right(env, nudge) }
+          return run
+        })()
+        const call = CALLS[token.name]!
+        return (env, nudge) => { const value = call(inside(env, nudge)); return nth ? value ** nth(env, nudge) : value }
+      }
       if (token.kind === 'var') {
+        if (calls && token.name === 'e') return constant(Math.E)
         // E[X]、x[n]：紧跟着方括号的是记号，不是乘
         if (peek('[')) no()
         if (peek('(') && (FUNCTIONS.has(token.name) || !plainly.has(token.name))) no()
@@ -171,7 +189,7 @@ export function readExpr(source: string): Expr | undefined {
     const [one] = literals
     const lone = one && literals.length === 1 && letters.size === 0 && tokens.every((token) => token.kind === 'num' || (token.kind === 'op' && /^[-%]$/.test(token.text))) ? one : undefined
     const none = (): number => 0
-    const exact = !tokens.some((token) => token.kind === 'cmd' || (token.kind === 'op' && ['/', 'π'].includes(token.text)))
+    const exact = !tokens.some((token) => token.kind === 'cmd' || token.kind === 'fn' || (token.kind === 'op' && ['/', 'π'].includes(token.text)))
     return { at: (env, nudge = none) => whole(env, nudge), letters, literals, lone, top, exact }
   } catch (error) {
     if (error instanceof Unknown) return undefined

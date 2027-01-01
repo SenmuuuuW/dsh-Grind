@@ -1,11 +1,12 @@
 /** 一个会话的白板：读数据、管播放器和声音，把开课表单、白板和控制条拼起来。 */
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import { verdictText } from '../../../model/lecture/guess.js'
+import { needsRedraw } from '../../../model/lecture/seen.js'
 import { pending } from '../../../model/lecture/pending.js'
 import { pausesOf } from '../../../model/lecture/pauses.js'
-import type { Circled } from '../../../model/lecture/types.js'
+import type { Circled, Revise } from '../../../model/lecture/types.js'
 import type { LectureApi, StateReply } from '../api.js'
 import { useClock } from '../clock.js'
 import { deskOf } from '../desk.js'
@@ -22,6 +23,8 @@ import { useEfforts } from './effort.js'
 import type { ControlsProps, QuestionState } from './controls.js'
 import type { EndProps } from './hero.js'
 import { ringsOf } from './pen.js'
+import { writtenOn } from '../../write/from-board.js'
+import type { Written } from '../../write/from-board.js'
 import type { Picked } from './pen.js'
 import { useJots } from '../jot/state.js'
 import { useKeys } from './keys.js'
@@ -36,6 +39,7 @@ import { useStageVoice } from './stage-voice.js'
 import { VoiceSettingsDialog } from '../../tts/dialog.js'
 import { Preparing } from './waiting.js'
 import { Hero, Opening } from '../../ui/hero.js'
+import { SymbolTopic } from '../../ui/symbol-pad.js'
 
 interface Prefill { readonly topic: string; readonly background: string }
 
@@ -124,7 +128,10 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const [missed, setMissed] = useState(false)
   /** 选中的不在板书上（标题、导师正在说的话），描不了圈，只引用这几个字。 */
   const [quoted, setQuoted] = useState<string | null>(null)
+  /** 学习者写在板上、拿来问的字。 */
+  const [written, setWritten] = useState<Written | null>(null)
   const root = useRef<HTMLDivElement | null>(null)
+  const subject = useContext(SymbolTopic)
   const jots = useJots(api.jots, !still)
   const voiceFailed = useRef<() => void>(() => undefined)
   const { voice: choice, trying, sound: aloud, read: reading } = useBoardPrefs()
@@ -195,18 +202,26 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   useClock(player, view.phase === 'playing' || view.onward)
 
   /** 先记下「已经在问」，回答再快也认得出来。没发成就留在输入框，写好的话还在。 */
-  const send = async (text: string, circled?: Circled, known?: boolean, point?: number): Promise<void> => {
+  const send = async (text: string, circled?: Circled, known?: boolean, point?: number, edit?: Revise): Promise<void> => {
     player.asked()
     const trial = !known ? visibleTrial(root.current, circled?.at) : undefined
-    if (await act(() => trial ? api.question(text, circled, known, point, trial) : api.question(text, circled, known, point))) { setQuestion('sent'); setPen(false) }
+    if (await act(() => edit ? api.question(text, circled, false, point, undefined, edit) : trial ? api.question(text, circled, known, point, trial) : api.question(text, circled, known, point))) { setQuestion('sent'); setPen(false) }
     else { player.asked(false); setQuestion('typing') }
   }
   /** 板上的按钮替学习者举手问一句，不用再打开输入框。问的都是记下来过的：猜偏的那张图、小测里答错的题。 */
-  const askFor = (text: string, point?: number): void => { player.interrupt(); setPicked(null); setQuestion('sent'); void send(text, undefined, true, point) }
+  const askFor = (text: string, point?: number, edit?: Revise): void => { player.interrupt(); setPicked(null); setQuestion('sent'); void send(text, undefined, true, point, edit) }
   /** 拿起笔：讲课停下来等着，在板上圈哪就问哪。 */
-  const takePen = (): void => { player.interrupt(); setPicked(null); setQuoted(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
+  const takePen = (): void => { player.interrupt(); setWritten(null); setPicked(null); setQuoted(null); setMissed(false); setPen(true); root.current?.focus({ preventScroll: true }) }
   /** 选中了几个字点「问这段」：和圈好了一样，等着写问题。 */
-  const takeQuote = ({ circled, words }: Quoted): void => { player.interrupt(); setMissed(false); setPicked(circled ? { circled, raw: [], quoted: true } : null); setQuoted(circled ? null : words); setPen(true) }
+  const takeQuote = ({ circled, words }: Quoted): void => { player.interrupt(); setWritten(null); setMissed(false); setPicked(circled ? { circled, raw: [], quoted: true } : null); setQuoted(circled ? null : words); setPen(true) }
+  /** 写在板上的字拿去问：连同写在哪样板书旁边，放进提问的框里。 */
+  const takeWritten = (): void => {
+    const found = writtenOn(root.current?.querySelector('.dt2-wb-board') ?? null, copy.spots)
+    if (!found) return
+    player.interrupt()
+    jots.close()
+    setMissed(false); setPicked(null); setWritten(found.written); setQuoted(found.words ?? null); setPen(found.words !== undefined)
+  }
   const efforts = useEfforts(api, view.active >= 0 && !still && !sample, (view.phase === 'interrupted' && question === 'typing') || (view.phase === 'part-end' && !still && !sample))
   const finished = view.phase === 'done'
   useEffect(() => { if (finished) onFinished?.() }, [finished])
@@ -218,7 +233,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }, [canAsk])
 
   // 提问发出去以后，导师停下来却没在白板上回答，就提示去看对话
-  useEffect(() => { if (view.phase !== 'interrupted') { setQuestion('typing'); setPen(false); setPicked(null); setQuoted(null) } }, [view.phase])
+  useEffect(() => { if (view.phase !== 'interrupted') { setQuestion('typing'); setPen(false); setPicked(null); setQuoted(null); setWritten(null) } }, [view.phase])
   useEffect(() => {
     if (question !== 'sent' || running) return undefined
     const timer = setTimeout(() => setQuestion('unanswered'), 2500)
@@ -233,7 +248,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   // 轮到学习者讲：板书收起来，面前只摆几张图和数据。上一遍没讲清的、已经指着讲过的，一定摆上
   const laying = talking?.stage === 'tell'
   const wanted = laying ? [...talking.gaps.map(({ shown }) => shown?.at), ...talking.lines.map(({ circled }) => circled?.at)].filter((at) => at !== undefined).join() : ''
-  const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats), (at) => wanted.split(',').includes(at)) : null), [laying, view.beats, wanted])
+  const desk = useMemo(() => (laying ? deskOf(foldBoard(view.beats, lecture?.segments), (at) => wanted.split(',').includes(at)) : null), [laying, view.beats, lecture?.segments, wanted])
   const play = (): void => { void applyVoice(sound).then(() => player.play()) }
   const replay = (): void => { void applyVoice(sound).then(() => player.restart()) }
   // 试听课是点了「试听一下」进来的，不用再点一次播放
@@ -274,7 +289,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   }
   /** 正讲的这一步没画出来，导师也还没补画过。补画的那份回答不记问的是什么，别的提问都记。 */
   const here = view.beats[view.active]
-  const blank = here?.segment.lost?.includes(here.index) === true && !lecture.segments.some(({ kind, anchor, question: about, circled, correction }) => kind === 'answer' && anchor === here.key && !about && !circled && !correction)
+  const blank = !!here && needsRedraw(lecture.segments, here.segment, here.index)
   const listen = reading ? 'read' : sound ? 'sound' : 'mute'
   const listenBy = (way: Listening): void => {
     if (way === 'sound') renew()
@@ -298,12 +313,12 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     )
   }
   return (
-    <div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
+    <SymbolTopic.Provider value={`${subject} ${lecture.lecture.topic}`}><div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
       {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
-      <Board player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
+      <Board segments={lecture.segments} questionTopic={points||puzzle||lecture.lecture.background?undefined:lecture.lecture.topic} player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
         // 面前只摆图、关键的字挡着时，自己记的也先收起来，不然就是照着念
-        jots={shared || talking?.covered ? undefined : jots}
+        jots={shared || talking?.covered ? undefined : still || sample ? jots : { ...jots, ask: takeWritten }}
         onCircle={talking ? (talking.stage === 'tell' ? talking.point : undefined) : pen && view.phase === 'interrupted' ? (next) => { setMissed(next === null); if (next) { setPicked(next); setQuoted(null) } } : undefined} rings={talking ? talking.rings : ringsOf(lecture, view, picked, question === 'sent', running)} />
       {talking ? <RetellDock side={talking} desk={desk !== null} inCourse={end !== undefined} /> : <Controls
         player={player} view={view} tutorRunning={running} waitingAnswer={waitingAnswer} listen={listen} locale={lecture.lecture.locale} question={question} onPlay={play}
@@ -311,12 +326,12 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
         // 「讲深一点」是听懂了才问的，不算没懂的地方
         onAsk={(text) => send(pen && quoted !== null ? copy.quoteAsk(quoted, text) : text, pen ? picked?.circled : undefined, !pen && text === copy.ways.at(-1)![1])}
         efforts={efforts} lost={blank} onRedraw={still || sample ? undefined : () => askFor(copy.redrawAsk)}
-        pen={still ? undefined : { on: pen, words: picked?.circled.words ?? quoted ?? undefined, quoted: picked ? picked.quoted === true : quoted !== null, missed, start: takePen, stop: () => { setPen(false); setPicked(null); setQuoted(null) } }}
+        pen={still ? undefined : { on: pen, words: picked?.circled.words ?? quoted ?? undefined, quoted: picked ? picked.quoted === true : quoted !== null, missed, written: written ?? undefined, start: takePen, stop: () => { setPen(false); setPicked(null); setQuoted(null) } }}
         onMore={() => { void act(() => api.more()) }}
         onChat={onChat} handStep={sample?.handStep} shared={shared} still={still} tune={tune} jots={jots} quick={quick}
       />}
       {!still && !talking && !pen && !(jots.on && jots.tool !== 'hand') && (view.phase !== 'interrupted' || question === 'typing') && <QuoteButton root={root} onQuote={takeQuote} />}
       {!shared && <VoiceSettingsDialog />}
-    </div>
+    </div></SymbolTopic.Provider>
   )
 }

@@ -45,6 +45,7 @@ export const COURSE_STYLES = `
 .dt2-grill-card, .dt2-quiz-card { display: flex; flex-direction: column; gap: 12px; padding: 22px 24px 16px; border-radius: 26px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); animation: dt2-arrive 420ms var(--dt2-spring) both; }
 .dt2-grill-top { display: flex; align-items: center; gap: 12px; color: var(--dt2-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .dt2-grill-dots { display: flex; gap: 4px; flex: 1 0 40px; max-width: 160px; } .dt2-grill-dots + span { flex: none; }
+.dt2-quiz-steps { display: flex; flex: none; gap: 2px; margin-left: auto; } .dt2-grill-top:has(> .dt2-quiz-steps) { flex-wrap: wrap; row-gap: 4px; }  .dt2-quiz-steps > .dt2-btn { min-height: 32px; padding: 0 8px; font-size: 13px; }
 .dt2-grill-dots > i { flex: 1; height: 5px; border-radius: 99px; background: var(--dt2-press); }
 .dt2-grill-dots > i[data-on] { background: var(--dt2-fill); }
 .dt2-grill-q { margin: 2px 0 4px; font-size: 20px; font-weight: 600; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
@@ -70,14 +71,14 @@ export const COURSE_STYLES = `
 .dt2-route-head { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: center; gap: 24px; }
 .dt2-route-head .dt2-art { aspect-ratio: 8 / 5; border-radius: 20px; }
 .dt2-route-head h1 { margin: 2px 0 4px; font-size: 24px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
-.dt2-route-head .dt2-row { margin-top: 10px; }
+.dt2-route-head .dt2-row { margin-top: 10px; } :is(.dt2-route-head, .dt2-notes-head) h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .dt2-route-kind { color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-route-body { display: flex; flex-direction: column; gap: 22px; margin-top: 24px; } .dt2-route-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; } .dt2-route-main { min-width: 0; }
 @container dt2-course (min-width: 940px) { .dt2-route-body { display: grid; grid-template: "main side" auto "main foot" 1fr / minmax(0, 1fr) 300px; gap: 12px 28px; } .dt2-route-body[data-draft] { grid-template: "main side" auto "foot foot" auto / minmax(0, 1fr) 300px; } .dt2-route-side { grid-area: side; } .dt2-route-main { grid-area: main; } .dt2-route-body > .dt2-route-foot { grid-area: foot; margin-top: 0; } }
 .dt2-route-note b { display: block; margin-bottom: 4px; color: var(--dt2-accent-ink); font-size: 13px; font-weight: 600; }
 .dt2-course .dt2-route-note { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-course .dt2-route-changed { margin: 0; padding: 0 16px; color: var(--dt2-muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; } .dt2-route-changed > .dt2-btn-link { margin-left: 6px; font-size: 13px; }
-.dt2-schedule { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--dt2-faint); border-radius: 18px; font-size: 14px; line-height: 1.6; }
+.dt2-schedule { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 14px; line-height: 1.6; }
 .dt2-received { display: grid; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); font-size: 14px; line-height: 1.6; } .dt2-received > div { display: grid; gap: 8px; min-width: 0; } .dt2-received > div + div { padding-top: 14px; border-top: 1px solid var(--dt2-line); } .dt2-received b { font-size: 13px; font-weight: 600; } .dt2-received p { margin: 0; font-size: 13px; }
 .dt2-received .dt2-more-ways { gap: 6px; } .dt2-received .dt2-more-ways > .dt2-chip { padding: 5px 12px; background: var(--dt2-hover); box-shadow: none; font-size: 13px; text-align: start; } .dt2-received .dt2-more-ways > .dt2-chip[aria-pressed="true"] { background: var(--dt2-tint-2); color: var(--dt2-accent-ink); font-weight: 600; }
 .dt2-received-book { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .dt2-received-book > span { display: grid; min-width: 0; overflow-wrap: anywhere; } .dt2-received-book small { color: var(--dt2-muted); font-size: 12px; } .dt2-received-book > .dt2-btn { flex: none; }
@@ -161,7 +162,7 @@ export const COURSE_STYLES = `
 .dt2-points { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .dt2-points > li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: baseline; gap: 10px; min-height: 30px; padding: 3px 0; line-height: 1.6; font-size: 14px; } .dt2-points small { color: var(--dt2-muted); font-size: 12px; font-variant-numeric: tabular-nums; } .dt2-points small:last-child { grid-column: 3 / -1; text-align: right; } .dt2-points .dt2-btn-link { font-size: 12px; }
 .dt2-lettered { display: flex; flex-wrap: wrap; gap: 2px 16px; } .dt2-lettered b { margin-right: 2px; }
-.dt2-points .dt2-btn-link[data-dt2-mend] { grid-column: 2; justify-self: start; }
+.dt2-point-more { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; } .dt2-point-more:empty { display: none; }
 .dt2-point-dot { align-self: start; margin-top: 1px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); color: var(--dt2-raised); } .dt2-points > [data-point="heard"] .dt2-point-dot { background: var(--dt2-accent); box-shadow: none; } .dt2-points > [data-point="right"] .dt2-point-dot { background: var(--dt2-green); box-shadow: none; } .dt2-points > [data-point="missed"] .dt2-point-dot { background: var(--dt2-coral); box-shadow: none; } .dt2-points > [data-point="unfound"] .dt2-point-dot { box-shadow: inset 0 0 0 2px var(--dt2-coral); color: var(--dt2-coral-ink); }
 
 .dt2-route-foot { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
@@ -237,6 +238,8 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
 .dt2-course .dt2-choice[data-mark="wrong"]:disabled { opacity: 1; background: var(--dt2-red-tint); box-shadow: 0 0 0 1.5px var(--dt2-red); }
 .dt2-course .dt2-choice[data-mark="wrong"] .dt2-choice-key { background: var(--dt2-red); color: var(--dt2-bg); box-shadow: none; }
 .dt2-verdict { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 2px 0 8px; padding: 12px 14px; border-radius: 18px; background: var(--dt2-hover); animation: dt2-arrive 420ms var(--dt2-spring) both; }
+/* 简约模式不画导师，字站到第一个：连头像那一格一起占，不然字和按钮都错进别人的格子 */
+:is(.dt2-verdict, .dt2-work-said, .dt2-piles-head, .dt2-gauge-head) > div:first-child { grid-column: 1 / span 2; }
 .dt2-verdict-title { font-weight: 600; color: var(--dt2-coral-ink); }
 .dt2-verdict[data-right="true"] .dt2-verdict-title { color: var(--dt2-green-ink); }
 .dt2-cq-result { width: 100%; max-width: 720px; margin: 0 auto; padding: 36px 32px 48px; }
@@ -257,7 +260,7 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
 .dt2-cq-result li .dt2-btn-link { margin-top: 6px; margin-right: 14px; }
 .dt2-often { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--dt2-coral-tint); line-height: 1.6; font-size: 14px; } .dt2-cq-result li .dt2-often .dt2-btn-link { margin: 0; }
 .dt2-place { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 3px 10px; border: 0; border-radius: 99px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.6; } .dt2-place > svg { flex: none; } .dt2-place > span { overflow: hidden; text-overflow: ellipsis; } .dt2-place > span, .dt2-place .dt2-rich-text { white-space: nowrap; }
-.dt2-place-item { margin-top: 10px; } .dt2-place-item + .dt2-place-item { margin-top: 16px; } .dt2-grill-top > .dt2-place { margin-left: auto; }
+.dt2-place-item { margin-top: 10px; } .dt2-place-item + .dt2-place-item { margin-top: 16px; } .dt2-grill-top > .dt2-place { order: 1; }
 .dt2-paused { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .dt2-paused > span:first-child { margin-right: 2px; color: var(--dt2-muted); font-size: 13px; } .dt2-paused > .dt2-place { max-width: min(280px, 100%); cursor: pointer; } .dt2-paused > .dt2-place:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); }
 .dt2-paused > .dt2-place[data-result="right"] { background: color-mix(in srgb, var(--dt2-green) 14%, transparent); color: var(--dt2-green-ink); }
 

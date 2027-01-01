@@ -1,43 +1,39 @@
-/**
- * 指令的语义检查：引用在不在、要圈的字找不找得到、格子有没有撞、算式算不算得出来。
- * 全部是纯函数，错误信息写给模型看，要说清哪一步、错在哪、怎么改。
- */
+/** 板书的语义检查。报错给导师，写清出错的那一步和改法。 */
+import { inspect, revise } from './chalk/state.js'
 import { checkDrawing, checkDCWords, rewired } from '../circuit/lesson.js'
 import type { Clipping } from '../book/article.js'
 import { findOnPage, pageText } from '../book/find.js'
 import type { BookPage } from '../book/types.js'
 import { bitsOf, bitWith, hasBits } from './bits.js'
-import { compileExpr } from './expr.js'
+import { compileExpr, throughPoints } from './expr.js'
 import { bareTex, findSnippet, formulasIn, parseInk, unitsOf } from './ink.js'
 import { plotRange } from './layout.js'
-import { checkGuess, inviteOf } from './guess.js'
-import type { GuessAction } from './guess.js'
-import { noteElement } from './elements.js'
-import type { Element } from './elements.js'
+import { checkGuess, inviteOf, type GuessAction } from './guess.js'
+import { noteElement, type Element } from './elements.js'
 import { checkModel } from './physics/registry.js'
 import { adjusted, checkAdjust, checkLive, checkSaid, isLive } from './live.js'
 import { checkNumbers } from './check-numbers.js'
-import { checkVector, noteVector, planesOf } from './check-plane.js'
-import type { PlaneNames } from './check-plane.js'
-import { LOST_SAY, pointsAt } from './pointing.js'
-import { aloudOf, plainSay, sayProblem } from './said.js'
-import { checkGrow } from './scene.js'
-import type { Action, Locale, SegmentKind, Step } from './types.js'
+import { checkVector, noteVector, planesOf, type PlaneNames } from './check-plane.js'
+import { pictureMark } from './check-picture.js'
+import { aloudOf, sayProblem } from './said.js'
+import { checkGrow } from './scene-check.js'
+import { namesWare } from './ware.js'
+import { stepActions, type Action, type Locale, type SegmentKind, type Step } from './types.js'
 
-export { actionsOf, elementsOf } from './elements.js'
-export type { Element } from './elements.js'
+export { actionsOf, elementsOf, type Element } from './elements.js'
 
 export interface CheckInput {
   readonly kind: SegmentKind
   readonly steps: readonly Step[]
   /** 之前已经上板的东西，可以被这一段继续圈、继续动。 */
   readonly onBoard: ReadonlyMap<string, Element>
-  /** 之前几段做过的动作，用来认出坐标平面上后来补的箭头。 */
+  readonly reserved?: ReadonlySet<string> | undefined
   readonly drawn?: readonly Action[] | undefined
   /** 试排一个公式，返回错误原因，排得出返回 null。 */
   readonly checkTex: (tex: string) => string | null
   /** 这张图拿到了没有，返回原因，拿到了返回 null。不给就不查。 */
   readonly checkPick?: ((pick: string) => string | null) | undefined
+  readonly seenPick?: ((pick: string) => /** 导师看过这张网上的图。 */ boolean) | undefined
   /** 这份资料的这一页上有哪些字；翻不到就返回原因。不给就是这节课没有带资料。 */
   readonly pageOf?: ((book: string, page: number, /** 要按位置标，得先看过那一页的图。 */ area?: boolean) => BookPage | string) | undefined
   /** 往年卷子上的这一题印着哪些字，一块一块的；没有这一题就返回原因。 */
@@ -50,10 +46,9 @@ export interface CheckInput {
 /** `step` 从 1 数起；0 说的是整段。 */
 export interface Issue { readonly step: number; readonly message: string }
 export const issueLines = (issues: readonly Issue[]): string => issues.map(({ step, message }) => `- ${step === 0 ? 'this part' : `step ${step}`}: ${message}`).join('\n')
-
 const listed = (ids: Iterable<string>): string => [...ids].map((id) => `"${id}"`).join(', ') || 'none'
 
-function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, pageOf, questionOf, clipOf }: Pick<CheckInput, 'checkTex' | 'checkPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
+export function checkAction(action: Action, known: ReadonlyMap<string, Element>, { checkTex, checkPick, seenPick, pageOf, questionOf, clipOf, reserved }: Pick<CheckInput, 'reserved' | 'checkTex' | 'checkPick' | 'seenPick' | 'pageOf' | 'questionOf' | 'clipOf'>, planes: PlaneNames): string[] {
   const issues: string[] = []
   const typeset = (text: string): void => {
     for (const tex of formulasIn(text)) {
@@ -90,8 +85,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     const words = pieces.map(pageText).join('\n').trim()
     issues.push(words === '' ? 'there are no words to mark in that piece; point at it with what you say, or draw it yourself next to it' : `"${snippet}" is not in that piece; copy a few words exactly from: ${JSON.stringify(words.slice(0, 900))}`)
   }
-  if ('id' in action && known.has(action.id)) issues.push(`id "${action.id}" is already used; pick a new id`)
-
+  if ('id' in action && (known.has(action.id)||reserved?.has(action.id))) issues.push(`id "${action.id}" is already used; pick a new id`)
   switch (action.type) {
     case 'write': {
       if (unitsOf(parseInk(action.text)).length === 0) issues.push('text has nothing to write')
@@ -111,6 +105,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       if (sheet?.type === 'page') { onPage(sheet.book, sheet.page, action.area ? undefined : action.snippet, action.area !== undefined); break }
       if (sheet?.type === 'exam') { onQuestion(sheet.q, action.snippet); break }
       if (sheet?.type === 'clip') { onClip(sheet, action.snippet); break }
+      if (sheet?.type === 'picture') { issues.push(...pictureMark(action, sheet, seenPick)); break }
       if (sheet && hasBits(sheet)) {
         if (bitWith(sheet, action.snippet) === undefined) issues.push(`snippet "${action.snippet}" is not in "${action.target}"; copy it exactly from one of: ${JSON.stringify(bitsOf(sheet).map(({ text }) => text))}`)
         break
@@ -194,6 +189,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       const target = find(action.target, 'plot')
       if (!target) break
       try {
+        if (action.label === undefined && throughPoints(action.fn)) issues.push('a second line through points needs a label that says what it is')
         if (plotRange({ ...target, fn: action.fn }).valid < 0.3) issues.push(`"${action.fn}" has almost no real values between ${target.xMin} and ${target.xMax}`)
       } catch (error) { issues.push(error instanceof Error ? error.message : String(error)) }
       break
@@ -201,6 +197,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     case 'area': {
       const target = find(action.target, 'plot')
       if (target && (action.from >= action.to || action.from < target.xMin || action.to > target.xMax)) issues.push(`from must be smaller than to, both between ${target.xMin} and ${target.xMax}`)
+      if (target && action.under !== undefined) try { plotRange({ ...target, fn: action.under }) } catch (error) { issues.push(`under: ${error instanceof Error ? error.message : String(error)}`) }
       break
     }
     case 'plane':
@@ -244,6 +241,13 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
     case 'exam': onQuestion(action.q, undefined); break
     case 'clip': onClip(action, undefined); break
     case 'picture': { const problem = checkPick?.(action.pick) ?? null; if (problem !== null) issues.push(problem); break }
+    case 'chalk': case 'revise': {
+      const base = action.type==='revise' ? find(action.target,'chalk') : action
+      if (!base) break
+      const result = action.type==='revise' ? revise(base,action) : inspect(base)
+      if (!result.ok) issues.push(...result.issues)
+      break
+    }
     case 'physics': issues.push(...checkModel(action)); break
     case 'tune': {
       const lab = find(action.target, 'physics')
@@ -263,7 +267,7 @@ function checkAction(action: Action, known: ReadonlyMap<string, Element>, { chec
       else issues.push(`target "${action.target}" is not a molecule, circuit or ray on the board yet; available: ${listed([...known.values()].filter(isLive).map(({ id }) => id))}`)
       break
     }
-    case 'scene': issues.push(...checkGrow([], { add: action.parts })); break
+    case 'scene': issues.push(...(namesWare(action.label, action.parts) ? [`"${action.id}" shows laboratory ware put together from lines; use "ware" parts. To look inside one piece, show that piece alone and large ("r" up to 34; a condenser with "turn": 90 stands upright, its inner tube and jacket drawn, with ports c-tube and c-jacket to name them)`] : checkGrow([], { add: action.parts }))); break
     case 'grow': {
       const target = find(action.target, 'scene')
       if (!target) break
@@ -301,98 +305,44 @@ export function checkSteps(input: CheckInput): Issue[] {
   let guessed = false
   /** 对着一块空板子说了几步。 */
   let bare = 0
-  steps.forEach(({ say, do: action }, index) => {
+  steps.forEach((line, index) => {
     const step = index + 1
-    if (known.size === 0 && !action) bare += 1
+    if (known.size === 0 && !line.do && !line.beside) bare += 1
+    const { say } = line
     const unclear = sayProblem(say, input.checkTex)
     if (unclear !== null) issues.push({ step, message: unclear })
-    if (!action) return
-    if (action.type === 'ask' && (kind === 'answer' || index < steps.length - 1)) {
-      issues.push({ step, message: 'ask must be the final step of a lesson part' })
-    }
-    if (inviteOf(action) !== undefined) {
-      const problem = checkGuess(action as GuessAction, { lesson: kind === 'lesson', index, used: guessed, checkTex: input.checkTex })
-      if (problem !== null) issues.push({ step, message: problem })
-      guessed = true
-    }
-    const found = checkAction(action, known, input, planes)
-    if (found.length === 0) {
-      const dc = action.type==='rewire' ? known.get(action.target) : action
-      if(dc?.type==='schematic'){
-        const issue=action.type==='rewire'?checkDCWords(rewired(dc,action),aloudOf(say),dc):checkDCWords(dc,aloudOf(say))
-        if(issue)found.push(issue)
+    for (const action of stepActions(line)) {
+      if (action.type === 'ask' && (kind === 'answer' || index < steps.length - 1)) {
+        issues.push({ step, message: 'ask must be the final step of a lesson part' })
       }
-      const model = action.type === 'adjust' ? known.get(action.target) : action
-      const problem = isLive(model) ? checkSaid(action.type === 'adjust' ? [model, adjusted(model, action)] : [model], aloudOf(say)) : null
-      if (problem !== null) found.push(problem)
+      if (inviteOf(action) !== undefined) {
+        const problem = checkGuess(action as GuessAction, { lesson: kind === 'lesson', index, used: guessed, checkTex: input.checkTex })
+        if (problem !== null) issues.push({ step, message: problem })
+        guessed = true
+      }
+      const found = checkAction(action, known, input, planes)
+      if (found.length === 0) {
+        const dc = action.type==='rewire' ? known.get(action.target) : action
+        if(dc?.type==='schematic'){
+          const issue=action.type==='rewire'?checkDCWords(rewired(dc,action),aloudOf(say),dc):checkDCWords(dc,aloudOf(say))
+          if(issue)found.push(issue)
+        }
+        const model = action.type === 'adjust' ? known.get(action.target) : action
+        const problem = isLive(model) ? checkSaid(action.type === 'adjust' ? [model, adjusted(model, action)] : [model], aloudOf(say)) : null
+        if (problem !== null) found.push(problem)
+      }
+      noteVector(planes, action)
+      issues.push(...found.map((message) => ({ step, message })))
+      // 有错的东西也先算上板：这一段反正要整个重写，免得后面几步跟着报一串「没有这个目标」
+      if (!('id' in action) || !known.has(action.id)) noteElement(known, action)
     }
-    noteVector(planes, action)
-    issues.push(...found.map((message) => ({ step, message })))
-    // 有错的东西也先算上板：这一段反正要整个重写，免得后面几步跟着报一串「没有这个目标」
-    if (!('id' in action) || !known.has(action.id)) noteElement(known, action)
   })
   issues.push(...checkNumbers(drawn ?? [...onBoard.values()], steps))
   // 点在动、在涂色、在圈字，都算画面在变，一张图讲透就行，不逼着再添东西。只拦学习者真的对着空板子听的
-  const still = steps.every((step) => !step.do)
+  const still = steps.every((step) => !step.do && !step.beside)
   if (kind === 'lesson' && steps.length >= 5 && (bare > 2 || still)) {
     issues.push({ step: steps.length, message: still && bare === 0 ? 'nothing on the board changes in this whole part; point at, move or add what the lines are about'
       : `the board stays empty for ${bare} steps; show what the lines are about. One picture is enough: moving a point, colouring or circling on it counts` })
   }
   return issues
-}
-
-export interface Salvaged {
-  steps: Step[]
-  /** 送来的第几步（从 1 数起）去掉了动作。 */
-  dropped: number[]
-  /** 留下来的第几步（从 0 数起）少了画面，界面上要照实说。 */
-  lost: number[]
-}
-/**
- * 模型连着几次改不对时的退路：去掉画不出来的动作，不靠画面也听得懂的话照讲。
- * 指着那样东西说的话一起换掉，后面接着指的也是，直到板上又有了新的动静。
- */
-export function salvage(input: CheckInput): Salvaged {
-  const dropped: number[] = []
-  const lost: number[] = []
-  const kept: Step[] = []
-  const known = new Map(input.onBoard)
-  const planes = planesOf(input.drawn ?? [...input.onBoard.values()])
-  const notice = LOST_SAY[input.locale ?? 'zh']
-  let guessed = false
-  /** 刚有一样东西没画出来，后面还没有新的可看。 */
-  let missing = false
-  input.steps.forEach((step, index) => {
-    const say = plainSay(step.say, input.checkTex)
-    let action = step.do
-    // 备好的回应写坏了就不用它，题照问，答完由导师现回
-    if (action?.type === 'ask' && action.replies && checkAction(action, known, input, planes).length > 0) action = { ...action, replies: undefined }
-    const misplacedAsk = action?.type === 'ask' && (input.kind === 'answer' || index < input.steps.length - 1)
-    let gone = false
-    if (action && (misplacedAsk || checkAction(action, known, input, planes).length > 0)) {
-      dropped.push(index + 1)
-      gone = action.type !== 'ask'
-      action = undefined
-    }
-    if (gone) missing = true
-    else if (action && action.type !== 'ask') missing = false
-    if (missing && (say === '' || pointsAt(say) || (action?.type === 'ask' && pointsAt(action.question)))) {
-      if (action) dropped.push(index + 1)
-      // 连着几步指着同一样看不见的东西，说一遍就够了
-      if (kept.at(-1)?.say === notice) return
-      lost.push(kept.length)
-      kept.push({ say: notice })
-      return
-    }
-    // 先猜这件事放错了地方，就不猜，图照画
-    if (inviteOf(action) !== undefined) {
-      if (checkGuess(action as GuessAction, { lesson: input.kind === 'lesson', index: kept.length, used: guessed, checkTex: input.checkTex }) === null) guessed = true
-      else action = { ...(action as GuessAction), guess: undefined }
-    }
-    if (action) noteVector(planes, action)
-    noteElement(known, action)
-    if (gone) lost.push(kept.length)
-    if (say || action) kept.push({ say: say || '…', ...(action ? { do: action } : {}) })
-  })
-  return { steps: kept, dropped, lost }
 }

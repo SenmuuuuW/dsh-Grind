@@ -71,7 +71,7 @@ export function parityWord(p:Params) {
 }
 export const models:Collection={
   addressmap:lab({
-    cue:/虚拟内存|虚拟地址|物理地址转换|页表|快表|\bTLB\b|virtual memory|page tables?|address translation/i,
+    cue:/虚拟内存|虚拟地址|物理地址转换|分页.{0,10}地址|地址(?:变换|转换|映射)机构|逻辑地址.{0,24}物理地址|页号.{0,4}(?:页内)?偏移|页表|快表|\bTLB\b|virtual memory|page tables?|address translation/i,
     title:['虚拟地址、页表与 TLB','Virtual memory and TLB'],
     why:['TLB 里没找到这页，就得从磁盘把数据读回来吗？','On a TLB miss, must the data come from disk?'],
     controls:[domain(ctl('virtual','虚拟地址','Virtual address',0,16383,8483,1,'B',true),0,4294967295,'32-bit virtual address'),

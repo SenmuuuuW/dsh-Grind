@@ -4,7 +4,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/DeepSeek_Harness-%E2%89%A5_0.3.0--rc.2-3f64e8" alt="Needs DeepSeek Harness 0.3.0-rc.2 or later">
-  <img src="https://img.shields.io/badge/version-0.4.2-e8862a" alt="Version 0.4.2">
+  <img src="https://img.shields.io/badge/version-0.5.2-e8862a" alt="Version 0.5.2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-14203f" alt="Code under the MIT license"></a>
 </p>
 
@@ -54,13 +54,13 @@ If you don't have a book, choose "Find me a book" when a course starts. It picks
 
 <p align="center"><img src="docs/readme/book-en.webp" width="820" alt="The student ticks chapter two of a philosophy textbook. The tutor puts the page on Hume on the board and highlights it. The student circles the billiard balls in the book and the tutor explains them."></p>
 
-Notes in Obsidian? Choose "Import from Obsidian" and pick a few notes or a whole folder from your vault; they become text material (the same kind as dropping a `.md` file), one chapter per note, keeping wikilinks and frontmatter titles and tags. Formulas and code stay as written and images become placeholders; books converted from a PDF can skip the garbled lines at the top. Obsidian does not need to be running. Available in versions after 0.4.2.
+Notes in Obsidian? Choose "Import from Obsidian" and pick a few notes or a whole folder from your vault; they become text material (the same kind as dropping a `.md` file), one chapter per note, keeping wikilinks and frontmatter titles and tags. Formulas and code stay as written and images become placeholders; books converted from a PDF can skip the garbled lines at the top. Obsidian does not need to be running. Available from 0.5.0.
 
 ### Experiments
 
 When a lesson reaches a topic that has one, the tutor puts an experiment on the board. For gradient descent it's a curve and a ball, and you set the learning rate: keep it small and the ball closes in on the minimum, set it to 2.2 and it bounces further away each time. Some ask you to mark where you think things will end up before they run.
 
-There are 426 experiments. Most are in computing, maths and physics, with a set for engineering: beams, sampling and filtering, the power grid, mechanical drawings, microcontrollers and networking. Others cover circuits, motors and chips, such as why an induction motor starts with no load but stalls with one, and how current still flows through a pinched-off MOSFET channel. Version 0.4.1 added 33 more: solid parts you can turn next to their three views and sections, university physics, algorithms, quantum optics and statistical physics. For example, pause a network transmission just as the sender finishes and check how many bytes have reached the receiver. Positions and readings are computed from the formulas in code. The formulas, ranges and sources are listed in [docs/labs](docs/labs) (in Chinese).
+There are 460 experiments. Most are in computing, maths and physics, with a set for engineering: beams, sampling and filtering, the power grid, mechanical drawings, microcontrollers and networking. Others cover circuits, motors and chips, such as why an induction motor starts with no load but stalls with one, and how current still flows through a pinched-off MOSFET channel. Version 0.4.1 added 33 more: solid parts you can turn next to their three views and sections, university physics, algorithms, quantum optics and statistical physics. For example, pause a network transmission just as the sender finishes and check how many bytes have reached the receiver. Positions and readings are computed from the formulas in code. The formulas, ranges and sources are listed in [docs/labs](docs/labs) (in Chinese).
 
 ### Circuit diagrams
 
@@ -88,6 +88,10 @@ If the exam is only hours away, choose exam review and then Sprint, and say how 
 
 Each lesson has a short quiz. Questions you have answered come back after 1, 3, 7, 14 and 30 days, and missed ones the next day.
 
+Lessons with something to work out, derive or code also leave one homework question where you write the steps. Stop where you get stuck and press "I am stuck here". The tutor reads from the top, tells you which step goes wrong first, and starts the next lesson from that step. You can skip any of them, or turn them off for the whole course.
+
+Questions, answers and homework can be typed, written by hand on the screen, or added as a photo of your paper. Handwriting is turned into text first, and you check it before it is sent.
+
 There are three teaching styles. All of them lead up to things first and teach the proper terms; they differ in the words they use. For opportunity cost, it would go roughly like this (a sketch; in a real lesson the tutor writes its own):
 
 - Straight in: resources are limited, so choosing one thing means giving up others, and the price alone misses that cost. The value of the best option you give up is the opportunity cost. Go to a free concert instead of a shift that pays 200, and its opportunity cost is 200.
@@ -102,7 +106,7 @@ An optional, collapsed panel at the bottom of the home page lets you organize ma
 
 ### Other things it does
 
-- Puts a real photo on the board when that helps (a snowflake, for example), with author and source.
+- Puts a real photo or an explanatory picture from the web on the board when that helps (a snowflake, double-slit fringes), circles what to look at, and names the author and source. You choose where it looks: nowhere, Wikipedia, or the whole web.
 - Keeps a page of notes for each lesson, and one cheat sheet per course with key points and missed questions. You can cover the key points to test yourself.
 - Saves a lesson as a single web page. Whoever you send it to can play it without DSH and without a connection. Book pages, papers and your questions are left out, but anything the tutor says about your answers stays in, so listen to it once before you send it.
 - Saves a planned course as a file. Whoever you send it to adds it to their own DSH-Grind and gets the same course from lesson 1. Your answers, progress and books are not in the file.
@@ -113,7 +117,7 @@ The interface is available in English and Chinese.
 
 ## Install
 
-You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use DSH-Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left. On DSH 0.4.1, including `0.4.1-alpha.1`, use DSH-Grind 0.4.2 or later; with older versions, new courses won't run.
+You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3.0-rc.5`; on older versions, save Word and PowerPoint files as PDF. On DSH 0.4, use DSH-Grind 0.2.4 or later; with older versions, new courses end up in the session list on the left. On DSH 0.4.1, including `0.4.1-alpha.1`, use DSH-Grind 0.5.0 or later; with older versions, new courses won't run.
 
 1. In DSH, open the plugins page from the left sidebar and choose to add a plugin.
 2. Enter `dsh-grind` and install. All lowercase, with no `@` or username in front. `https://github.com/SenmuuuuW/dsh-Grind` works too. This step needs a connection.
@@ -122,7 +126,7 @@ You need DSH `0.3.0-rc.2` or later. Word, PowerPoint, scans and photos need `0.3
 <details>
 <summary>If installing by name doesn't work, use the downloaded package</summary>
 
-1. Download `dsh-grind-0.4.2.tgz` from [Releases](../../releases). Don't unpack it.
+1. Download `dsh-grind-0.5.2.tgz` from [Releases](../../releases). Don't unpack it.
 2. Copy the path of the file.
    - Mac: select it in Finder and press `Option + Command + C`.
    - Windows: hold `Shift`, right-click it and choose "Copy as path". After pasting, delete the quotation marks at both ends.
@@ -134,7 +138,7 @@ The home page has a one-minute sample lesson. It was written in advance and does
 
 If the plugin is installed but never runs and no learning entry shows up, it was probably installed from the repository address before 28 December 2026, when the repository had no built files. Uninstall it and install it again.
 
-If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.4.2, because the numbering restarted at 0.1.0; uninstall that first too.
+If the download turned into a `.tar`, your browser unpacked it; use another browser. If you have `dsh-diagnostic-tutor` (DSH-Grind's old name) or `dsh-whiteboard-lecture`, uninstall it first. Anything numbered `2.0.0-beta` is older than 0.5.2, because the numbering restarted at 0.1.0; uninstall that first too.
 
 Finish your lesson before updating. Open the notice at the top right of Learn, check the version and choose Update. Quit and reopen DSH if asked.
 
@@ -153,16 +157,21 @@ To quit completely:
 
 **Does it cost anything?**
 
-The plugin is free. Questions, planning, lessons and answers run on the model you picked in DSH and count against your own quota. To keep courses on a different one, choose it under “Model” at the top right of the home page; new courses will use it. You can then set two reasoning efforts: one for planning and preparing lessons, one for replies. The default voice is the one built into your computer, which is free.
+The plugin is free. Questions, planning, lessons and answers run on the model you picked in DSH and count against your own quota. To keep courses on a different one, choose it under “Model” at the top right of the home page; new courses will use it, and courses you have already started switch the next time the tutor prepares or replies. You can then set two reasoning efforts: one for planning and preparing lessons, one for replies. The default voice is the one built into your computer, which is free.
 
 You choose whether to use each paid option.
 
 - The DeepSeek voice is charged to your DeepSeek balance, well under 1 yuan per lesson.
-- An OpenAI-compatible speech service you connect yourself may charge you. GPT-SoVITS runs on your own computer for free but needs a 4–7 GB download; see the [guide (Chinese)](docs/guide.md#换成别的声音). Available in versions after 0.4.2.
+- A speech service you connect yourself, such as Azure, ElevenLabs, Gemini or MiniMax, may charge you; the [guide (Chinese)](docs/guide.md#接一家配音服务) lists the ones you can connect. GPT-SoVITS runs on your own computer for free but needs a 4–7 GB download. Available from 0.5.0.
+- With a Windows SAPI 5 voice engine installed (such as NaturalVoiceSAPIAdapter), you can pick its voices under “Voice”. Names with Online are free, names with Azure are charged to your own Azure subscription, and other engines have their own terms. Available from 0.5.0.
 - DeepSeek transcription, when you teach out loud, is also charged to your balance, under 0.02 yuan a minute. It's free if you have the local model for voice input installed in DSH.
 - Asking a model to read scans and photos uses your own quota. On a Mac you can use the system's text recognition for free, with more mistakes in formulas and small print.
-- DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). Each currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.
+- DeepSeek bills successful requests for [search](https://api-docs.deepseek.com/guides/search/) and [page retrieval](https://api-docs.deepseek.com/guides/fetch/). The same goes for pictures if you set “Pictures from the web” to the whole web, at most 6 searches in one lesson. Each request currently costs about ¥0.005. See the linked pricing for details. Use DSH 0.4 or later and sign in to DeepSeek or set an API key.
 - Pasting a public link or choosing from the guide incurs no search fee. Pages that require a login or scripts may fail to load. You can save an accessible page as a PDF and add the file.
+
+**Does it only work with DeepSeek models?**
+
+No. Any model you have set up in DSH works, including ones from other providers. Add it in DSH's settings first, then pick it under "Model" at the top right of the home page. How well it teaches and draws depends on the model.
 
 **Where do my books and records go?**
 
@@ -170,7 +179,7 @@ They stay on your computer. I don't receive any of it.
 
 Opening the home page checks npm for the plugin version, falling back to npmmirror if needed. This check sends no topic, books or learning records. Reading a public link connects directly to the website. Paid searches and page requests send the query or URL shown next to the button to DeepSeek.
 
-What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; with a speech service you connected, they go to that service; opening Community voices connects to ModelScope; if you teach out loud without a local transcription model, so does your speech. Looking up photos sends a few English search words to Wikipedia and Wikimedia Commons, and you can turn that off in the whiteboard settings.
+What you say in a lesson goes to the model you chose, like any other chat. Textbook pages are sent only as the tutor reads them. Questions from past papers are all sent, because they have to be sorted by topic. Only the scanned pages you ask it to read are sent. With the DeepSeek voice, the words the tutor speaks go to DeepSeek; with a speech service you connected, they go to that service; with a Windows SAPI voice whose name contains Online or Azure, the words go to Microsoft; opening Community voices connects to ModelScope; if you teach out loud without a local transcription model, so does your speech. Looking up pictures sends the tutor's search words to Wikipedia and Wikimedia Commons. If you chose the whole web, they also go to DeepSeek, and the pictures are downloaded from the sites it finds. Set “Pictures from the web” to None to turn this off.
 
 **Can it read scanned books or phone photos?**
 
@@ -178,25 +187,17 @@ Yes, a model reads the characters from the image. If the one you normally use ca
 
 **Does it get things wrong?**
 
-Yes. Check anything important against your textbook.
+Yes. That comes down to what AI models can do: a model does the teaching, and even the best ones get things wrong sometimes. A stronger model helps. Check anything important against your textbook.
 
 **Does it run on Windows and Linux?**
 
-People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.4.2. Linux should work, but I haven't heard from anyone who has tried.
-
-## Known issues
-
-- Only a small part has been tried with the real DeepSeek: planning a few long courses, several lessons in machine learning and linear algebra, guessing first, circling, one experiment and teaching back. Reading papers, finding a book, textbooks, past papers and the other 425 experiments have only been tried with material I made up and a fake tutor.
-- Reading scans and photos hasn't been tried with a real model either. Start with a page or two.
-- A whole course from start to finish has only been taken on a Mac.
-- When a table and a figure disagree, the tutor is sent back to fix it. After two failed tries the lesson goes on anyway, so you aren't left waiting. Numbers it says aloud or puts in a question aren't checked yet.
-- Saved lessons leave out the questions you asked and the tutor's answers to them. They haven't been tried on phones, so open them on a computer.
+People use it on Windows. Versions up to 0.2.0 couldn't open textbooks or past papers there, so install the latest, 0.5.2. Linux should work, but I haven't heard from anyone who has tried.
 
 ## Feedback
 
 Please [open an issue](../../issues/new/choose) if something breaks, with a screenshot if you can. I'd also like to know if the tutor was too shallow, too deep or too wordy.
 
-There is a [WeChat group](images/wechat-group.png), mostly in Chinese. The QR code is valid until January 5, 2027.
+There is a [WeChat group](images/wechat-group.png), mostly in Chinese. The QR code is valid until January 7, 2027.
 
 To work on the code, start with [Contributing](CONTRIBUTING.en.md). The code here is sometimes newer than the released package; the [changelog](CHANGELOG.md) (in Chinese) says what changed.
 

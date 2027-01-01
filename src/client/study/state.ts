@@ -65,12 +65,14 @@ export interface StudyState {
   /** 窗口窄、一次只看一边时，现在看的是哪边。 */
   readonly side: 'board' | 'chat'
   readonly starting: boolean
-  readonly startError: 'failed' | 'no-workspace' | 'model-gone' | TakeTrouble | null
+  readonly startError: StartTrouble | TakeTrouble | null
+  /** `failed` 的时候，程序说的原因。照原样写出来，学习者发给我们就能查。 */
+  readonly startWhy: string | null
 }
 
 const EMPTY_DRAFT: Draft = { kind: 'short', topic: '' }
 const INITIAL: StudyState = {
-  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, activity: null, removed: null, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null,
+  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, activity: null, removed: null, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null, startWhy: null,
 }
 
 let state = INITIAL
@@ -254,8 +256,8 @@ export async function continueAs(sessionId: string, mode: StudyMode): Promise<vo
     if (mode === 'teach') await httpApi(sessionId).start({ topic: title, locale, ...known })
     else await startGoal({ sessionId, goal: title, locale, intake: known })
     await topicStarted(sessionId)
-  } catch {
-    patch({ startError: 'failed' })
+  } catch (error) {
+    patch(troubleOf(error))
   } finally {
     patch({ starting: false })
   }
@@ -307,7 +309,14 @@ function titleOf({ names, chapter, papers, exams, books, articles }: NonNullable
   const copy = bookText(getLocale())
   return articles.length > 0 ? copy.article.title(articles) : exams.length > 0 ? copy.examTitle(names, papers, books.length > 0) : copy.title(names, chapter)
 }
-const troubleOf = (error: unknown): 'no-workspace' | 'model-gone' | 'failed' => (error instanceof NoWorkspaceError ? 'no-workspace' : error instanceof ApiError && error.code === 'model-gone' ? 'model-gone' : 'failed')
+type StartTrouble = 'no-workspace' | 'model-gone' | 'material-gone' | 'slow' | 'failed'
+function troubleOf(error: unknown): { startError: StartTrouble; startWhy: string | null } {
+  const code = error instanceof ApiError ? error.code : undefined
+  const known = error instanceof NoWorkspaceError ? 'no-workspace' : code === 'model-gone' ? code : code === 'not-found' && /on this computer$/.test((error as Error).message) ? 'material-gone' : (error as Error | undefined)?.name === 'AbortError' ? 'slow' : undefined
+  return known ? { startError: known, startWhy: null } : { startError: 'failed', startWhy: (error instanceof Error ? error.message : String(error)).slice(0, 200) || null }
+}
+/** 资料多、电脑忙的时候，存课要好一会儿。 */
+const START_MS = 30_000
 export async function startTopic(): Promise<void> {
   const { draft, starting } = state
   const brought = broughtNow()
@@ -319,7 +328,7 @@ export async function startTopic(): Promise<void> {
   try {
     sessionId = await settleSession(host)
     if (sessionId === undefined) return
-    await post('/start', { sessionId, textbooks: true, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course')
+    await post('/start', { sessionId, textbooks: true, kind: draft.kind, topic, locale: getLocale(), ...(draft.source ? { source: draft.source } : {}), ...(brought?.books.length ? { books: brought.books } : {}), ...(brought?.exams.length ? { exams: brought.exams } : {}) }, 'course', START_MS)
     spare = undefined
     clearTray()
     await topicStarted(sessionId)
@@ -331,7 +340,7 @@ export async function startTopic(): Promise<void> {
       await topicStarted(sessionId)
       patch({ place: 'study', side: 'board' })
     } else {
-      patch({ startError: troubleOf(error) })
+      patch(troubleOf(error))
     }
   } finally {
     patch({ starting: false })
@@ -361,7 +370,7 @@ export async function takeCourse(file: File): Promise<void> {
     spare = undefined
     await topicStarted(sessionId)
     patch({ place: 'study', side: 'board' })
-  } catch (error) { patch({ startError: error instanceof ApiError && error.code === 'invalid-input' ? 'broken' : troubleOf(error) }) } finally { patch({ starting: false }) }
+  } catch (error) { patch(error instanceof ApiError && error.code === 'invalid-input' ? { startError: 'broken' } : troubleOf(error)) } finally { patch({ starting: false }) }
 }
 
 /** 测试用：回到刚打开的样子。 */

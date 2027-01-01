@@ -1,7 +1,7 @@
 /** 一本书读出来以后的那些规则：一行行字怎么拼、目录怎么认、印的页码差几张、一句话在哪、勾了算哪几页。 */
 import { describe, expect, it } from 'vitest'
 
-import { captionOf, charsOf, findChars, findOnPage, overFigure, pageText, spotsFrom } from '../../src/model/book/find.js'
+import { captionOf, charsOf, findChars, findOnPage, onFigure, overFigure, pageText, spotsFrom } from '../../src/model/book/find.js'
 import { linesOf } from '../../src/model/book/lines.js'
 import type { Piece } from '../../src/model/book/lines.js'
 import { blankOf, chaptersOf, isDeck, shiftOf } from '../../src/model/book/outline.js'
@@ -178,6 +178,8 @@ describe('一句话写在哪', () => {
     expect(captionOf(page, { x: 0.2, y: 0.6, w: 0.6, h: 0.2 })).toBeUndefined()
     expect(captionOf(page, { x: 0.8, y: 0.28, w: 0.15, h: 0.12 })).toBeUndefined()
     expect([overFigure('图 2-1 一杯咖啡的温度'), overFigure('Figure 3. Cooling'), overFigure('图里画的是'), overFigure('表 3-1 三种盐水')]).toEqual([true, true, false, false])
+    // 只抄了标题的后半截，也认得出说的是上面那张图
+    expect([onFigure(page, '一杯咖啡的温度'), onFigure(page, page.lines[0]!.runs[0]![2])]).toEqual([true, false])
   })
 })
 
@@ -198,6 +200,12 @@ describe('勾目录', () => {
     expect(countPages([[3, 6], [5, 8]])).toBe(6)
     expect([within([[3, 6], [7, 9]], 5, 8), within([[3, 6]], 6, 7)]).toEqual([true, false])
     expect([shortName('高等数学.PDF'), shortName('一'.repeat(40)).length]).toEqual(['高等数学', 24])
+    // 知乎上两位的文件名：点换回空格，英文不从词中间切
+    expect(shortName('The.Princeton.Companion.to.Mathematics.pdf')).toBe('The Princeton Companion to Mathematics')
+    expect(shortName("Lecture 6 - CS50's Introduction to Databases with SQL.pdf")).toBe("Lecture 6 - CS50's Introduction to Databases…")
+    expect([shortName('第3.5节 向量.pdf'), shortName('node.js教程.pdf')]).toEqual(['第3.5节 向量', 'node.js教程'])
+    // 存进白板的标签最多 60 个字，名字要给页码留地方
+    expect(shortName("Lecture 6 - CS50's Introduction to Databases with SQL.pdf", 24, 40).length).toBeLessThanOrEqual(40)
   })
 
   it('书的编号只认自己算出来的那种，路径混不进来', () => {

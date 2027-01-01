@@ -27,8 +27,14 @@ function inkIn(png) {
   for (let i = 4; i < raw.length; i += 97) if (Math.abs(raw[i] - raw[i - 4]) > 60) changes += 1
   return changes > 50
 }
+const HAND = 'You copy out what a learner wrote by hand'
 /** 是不是在请它认字；是的话答什么。 */
 export function decideSeer(messages) {
+  if (messages.some(({ role, content }) => role !== 'user' && JSON.stringify(content ?? '').includes(HAND))) {
+    const png = Buffer.from((messages.at(-1).content.find(({ type }) => type === 'image_url')?.image_url.url ?? ',').split(',')[1], 'base64')
+    // 几笔很少，不照整页那样数：图是黑白两色都有就算看见了
+    return { kind: 'text', text: png.length > 600 ? 'x² + 6x = -5' : '', read: 'hand' }
+  }
   if (!messages.some(({ role, content }) => role !== 'user' && JSON.stringify(content ?? '').includes(MARKER))) return undefined
   const parts = messages.at(-1).content
   const asked = /^Page (\d+) of \d+ of "(.*)"\.$/m.exec(parts.find(({ type }) => type === 'text')?.text ?? '')

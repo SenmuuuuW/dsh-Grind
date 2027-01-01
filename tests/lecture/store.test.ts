@@ -53,6 +53,25 @@ describe('讲课记录的存储', () => {
     expect(scans() - before).toBeLessThanOrEqual(1)
   })
 
+  it('最后一问他用自己的话答了，导师在回答里收尾：这节课算讲完，课后笔记留得下', async () => {
+    const { store, teach } = await open()
+    const open_: Step = { say: '你来说', do: { type: 'ask', question: '为什么？' } }
+    const sheet = { words: [], learned: ['合力为零'] } as never
+    const answer = (id: string, more = false) => store.addSegment(id, { kind: 'answer', title: '你说得对', steps: [{ say: '对。' }], last: true, more, sheet, replan: undefined })
+    const ended = (id: string) => store.view(id)!.segments.filter(({ last }) => last).map(({ id: one, kind, sheet: kept }) => [one, kind, kept !== undefined])
+    for (const id of ['a--l1', 'b--l1', 'c--l1']) { await store.start({ sessionId: id, topic: '力', locale: 'zh' }); await teach(id, '问', [open_]) }
+    await store.setReply('a--l1', 's1', '因为匀速')
+    await answer('a--l1')
+    expect(ended('a--l1')).toEqual([['s1', 'lesson', true]])
+    // 后面还备着一段没讲，或者这份回答还没写完：都不算讲完
+    await teach('b--l1', '后面还有')
+    await store.setReply('b--l1', 's1', '因为匀速')
+    await answer('b--l1')
+    await store.setReply('c--l1', 's1', '因为匀速')
+    await answer('c--l1', true)
+    expect([ended('b--l1'), ended('c--l1')]).toEqual([[], []])
+  })
+
   it('加一段、答一题、听完、换对话、删掉：每改一次马上读得到，和重启以后从文件里读出来的一样', async () => {
     const first = await open()
     const { store, teach } = first

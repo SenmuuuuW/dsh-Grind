@@ -29,7 +29,8 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   display: flex; flex-direction: column; align-items: stretch; gap: 12px;
 }
 .dt2-lab-trying { display: none; flex: 1; min-width: 0; margin: 0; font-size: 15px; line-height: 1.5; }
-.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled, [data-dc-mode=try]) .dt2-wb-say .dt2-lab-trying { display: block; }
+.dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled, [data-dc-mode=try]) .dt2-wb-say .dt2-lab-trying { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.dt2-lab-trying > button.dt2-btn { flex: none; min-height: 38px; padding: 0 8px; gap: 5px; font-size: 14px; color: var(--dt2-accent-ink); }
 .dt2-wb-stage:has(.dt2-lab[data-lesson=try] > header > button:enabled, [data-dc-mode=try]) .dt2-wb-say .dt2-lab-trying + .dt2-wb-caption { display: none; }
 .dt2-lab[data-prediction] header { min-height: 36px; }
 .dt2-lab[data-prediction] header > div { max-width: calc(100% - 106px); }
@@ -137,7 +138,8 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   .dt2-lab .dt2-lab-switch { width: 38px; height: 40px; padding: 0; }
 }
 @container dt2-lab (max-width: 499px) {
-  .dt2-lab header div { display: grid; }
+  .dt2-lab header div { display: grid; min-width: 0; text-wrap: balance; overflow-wrap: anywhere; }
+  .dt2-lab header strong { margin-right: 0; }
   .dt2-lab-notes { margin-top: 6px; padding-top: 6px; gap: 6px; }
   .dt2-lab-notes .dt2-lab-metrics { gap: 3px 1em; }
   .dt2-lab-notes .dt2-lab-tex { row-gap: 4px; }
@@ -172,6 +174,13 @@ body[data-ds-dark-theme] .dt2-lab [data-skin] { filter: contrast(.86) brightness
   .dt2-lab .dt2-lab-step { font-size: 12px; padding: 0 2px; }
 }
 /* 对比时两边共用时钟。把要比较的条件放在对应画面上方。 */
+@container dt2-lab (max-width: 499px) {
+  .dt2-lab[data-lesson] .dt2-lab-compare { min-height: 114px; }
+  .dt2-lab[data-lesson] header div { line-height: 1.2; }
+  .dt2-lab[data-lesson=try] .dt2-lab-observation:not([data-guide]) { font-size: 14.5px; margin-bottom: 4px; line-height: 1.42; }
+  .dt2-lab[data-lesson=try] .dt2-lab-tools { padding-bottom: 6px; }
+  .dt2-lab[data-lesson=try] .dt2-lab-stage { margin-block: 3px; }
+}
 .dt2-lab .dt2-lab-stage > .dt2-lab-saved-data { display:none; }
 .dt2-lab-pair-key, .dt2-lab-stage[data-twin] { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; align-items:center; }
 .dt2-lab-pair-key { font: 550 14px/1.45 var(--dsw-font-family,system-ui); text-align:center; margin-top:8px; text-wrap:balance; overflow-wrap:anywhere; }

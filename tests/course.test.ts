@@ -17,7 +17,7 @@ describe('摸底和排课', () => {
     const it = await start()
     expect((await it.sees(await it.agent('plain'))).names).toEqual([])
     const seen = await it.sees(it.a)
-    expect(seen.names.sort()).toEqual(['course_ask', 'course_plan', 'course_quiz', 'whiteboard_pictures', 'whiteboard_teach'])
+    expect(seen.names.sort()).toEqual(['course_ask', 'course_plan', 'course_quiz', 'course_work', 'whiteboard_pictures', 'whiteboard_teach'])
     expect(seen.text).toContain('[Course State]')
     expect(seen.text).toContain('Call course_ask now')
     expect(it.asked()[0]).toContain('我想学「极限和导数」')
@@ -101,6 +101,13 @@ describe('一节节上课', () => {
     expect(before).toMatchObject({ taught: true, done: false, quiz: { answered: 0, done: false } })
     // 没答的题，答案不会先送到界面上
     expect(before.quiz!.items.every((item) => item.right === undefined && item.why === undefined)).toBe(true)
+
+    // 先跳过第一题：它排到最后，答过的、最后一题都不能跳
+    const [first, second] = before.quiz!.items.map(({ question }) => question)
+    const skipped = await it.post('/quiz/skip', { lessonId: 'l1', no: 1, index: 0 })
+    expect(skipped.view.lessons[0]!.quiz!).toMatchObject({ answered: 0, items: [{ question: second }, { question: first }] })
+    expect((await it.post('/quiz/skip', { lessonId: 'l1', no: 1, index: 1 })).status).toBe(409)
+    await it.post('/quiz/skip', { lessonId: 'l1', no: 1, index: 0 })
 
     // 选项存的时候洗过牌，正确答案不会总在同一个位置
     const two = before.quiz!.items[0]!.options.indexOf('2')
@@ -199,7 +206,7 @@ describe('怎么讲', () => {
   it('一节课的第一段没有备课卡就退回，只退一次；收下以后导师一直看得到自己的卡', async () => {
     const it = await planned()
     await it.post('/lesson', { lessonId: 'l1' })
-    expect((await it.sees(it.a)).text).toContain('Work out its "card" first')
+    expect((await it.sees(it.a)).text).toContain('Include a short "card"')
     await expect(it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。', { card: undefined }))).rejects.toThrow(/this part: the first part of a lesson needs "card"/)
     await expect(it.use(it.a, 'whiteboard_teach', opening('这杯茶 90 度，放在桌上。', { card: undefined }))).resolves.toMatchObject({ ok: true })
     await it.post('/lesson', { lessonId: 'l2' })

@@ -67,7 +67,7 @@ function Question({ sessionId, probe, onNotice }: {
           ))}
         </div>
       ) : (
-        <AnswerRow placeholder={copy.answerPlaceholder} send={copy.answerSend} maxLength={4000} disabled={sending !== null} onSend={(text) => answer(text)} />
+        <AnswerRow symbols placeholder={copy.answerPlaceholder} send={copy.answerSend} maxLength={4000} disabled={sending !== null} onSend={(text) => answer(text)} />
       )}
       {!options.some((option) => UNSURE.test(option)) && <button type="button" className="dt2-btn dt2-btn-quiet dt2-quiz-skip" data-dt2-action="not-sure" disabled={sending !== null} onClick={() => { void answer(copy.notSure) }}>{copy.notSure}</button>}
       {error !== null && <p className="dt2-error" role="alert">{error}</p>}

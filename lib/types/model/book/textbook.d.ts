@@ -11,9 +11,9 @@ export declare const Textbook: z.ZodObject<{
         en: "en";
     }>;
     subject: z.ZodEnum<{
+        math: "math";
         earth: "earth";
         physics: "physics";
-        math: "math";
         chem: "chem";
         bio: "bio";
         cs: "cs";
@@ -67,8 +67,8 @@ export declare const Selection: z.ZodObject<{
         find: "find";
         skip: "skip";
         use: "use";
-        own: "own";
         ask: "ask";
+        own: "own";
     }>;
     cards: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
@@ -82,9 +82,9 @@ export declare const Selection: z.ZodObject<{
             en: "en";
         }>;
         subject: z.ZodEnum<{
+            math: "math";
             earth: "earth";
             physics: "physics";
-            math: "math";
             chem: "chem";
             bio: "bio";
             cs: "cs";

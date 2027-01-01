@@ -1,0 +1,22 @@
+import type { Chalk, Reading, Study } from './types.js';
+import { type Result } from './chance-model.js';
+import { type Mass } from './chance-mass.js';
+import type { Event } from './chance-shape.js';
+export declare const label: (e: Event, negative: boolean) => string;
+export declare const left: (a: Result) => string;
+export declare const right: (a: Result) => string;
+export declare function notation(a: Result): string;
+export declare const compact: (q: Mass) => string;
+export declare function readable(q: Mass): string;
+export declare const count: (a: Result, q: Mass) => string;
+export declare function independentText(a: Result, zh: boolean): string;
+export declare function sourceNote(a: Result, zh: boolean): string;
+export declare function why(a: Result, zh: boolean): string;
+export declare function askLabel(a: Result, zh: boolean): string;
+export declare function prediction(a: Result, zh: boolean): Reading | undefined;
+export declare function contribution(a: Result, zh: boolean): string;
+export declare function denominator(a: Result, zh: boolean): string;
+export declare function answer(a: Result, zh: boolean): string;
+export declare function describe(a: Result, at: number, zh: boolean): string;
+export declare function study(scene: Chalk, zh: boolean): Study;
+//# sourceMappingURL=chance-report.d.ts.map

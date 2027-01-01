@@ -86,7 +86,7 @@ $m_Au=m_Av_A+m_Bv_B$ · $v_B-v_A=eu$
 - 读数为甲车速度 m/s，乙车速度 m/s，总动量 kg·m/s。沿直线瞬间碰撞，乙车起初静止。忽略外力冲量，车身大小示意。 · `before` 碰前、`impact` 刚碰完、`after` 碰后
 - 根据 [冲量、动量和能量](https://phys.libretexts.org/Bookshelves/University_Physics/University_Physics_%28OpenStax%29/Book%3A_University_Physics_I_-_Mechanics_Sound_Oscillations_and_Waves_%28OpenStax%29/09%3A_Linear_Momentum_and_Collisions/9.S%3A_Linear_Momentum_and_Collisions_%28Summary%29)。
 
-### 斜面受力与摩擦 Forces on an incline (`incline`)
+### 斜面受力与重力分解 Forces on an incline, weight resolved (`incline`)
 
 沿坡滑下，质量大就一定更快吗？
 

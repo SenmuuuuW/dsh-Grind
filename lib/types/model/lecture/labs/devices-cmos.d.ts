@@ -1,5 +1,5 @@
 import { type Params } from './lab-kit.js';
-declare function region(u: number, d: number): "off" | "linear" | "saturation";
+declare function region(u: number, d: number): "linear" | "off" | "saturation";
 export declare function regionName(r: ReturnType<typeof region>, zh: boolean): "截止" | "饱和区" | "Saturation" | "线性区" | "Linear" | "Off";
 export declare function tripPoint(p: Params): number;
 export declare function transfer(p: Params, vin: number): number;

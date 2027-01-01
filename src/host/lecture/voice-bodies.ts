@@ -11,6 +11,8 @@ import {
   GPTSOVITS_VERSIONS,
   OPENAI_FORMATS,
   TtsUrlSchema,
+  VoiceExtraSchema,
+  VoiceKindSchema,
 } from '../../model/tts.js'
 
 const SAFE_KEY = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/
@@ -55,10 +57,12 @@ export const GptSovitsVoiceBodySchema = z.object({
 
 export const OpenAiEndpointBodySchema = z.object({
   id: z.string().trim().max(64).optional(),
+  kind: VoiceKindSchema.optional(),
+  extra: VoiceExtraSchema.optional(),
   name: z.string().trim().min(1).max(80),
   baseUrl: TtsUrlSchema,
-  apiKey: z.string().trim().max(400).optional(),
-  model: z.string().trim().min(1).max(160).default('tts-1'),
+  apiKey: z.string().trim().max(4000).optional(),
+  model: z.string().trim().max(160).default('tts-1'),
   responseFormat: z.enum(OPENAI_FORMATS).default('wav'),
   voices: z.array(z.object({
     id: z.string().trim().max(64).optional(),
@@ -68,6 +72,7 @@ export const OpenAiEndpointBodySchema = z.object({
   })).max(64).default([]),
 })
 
+export const VoiceListSchema = OpenAiEndpointBodySchema.omit({ name: true, voices: true }).extend({ locale: z.enum(['zh', 'en']).default('zh') })
 export const CheckBodySchema = z.object({ version: z.enum(GPTSOVITS_VERSIONS), device: z.enum(GPTSOVITS_DEVICES), installDir: z.string().trim().max(600).default('') })
 export const ModelsBodySchema = z.object({ version: z.enum(GPTSOVITS_INSTALLABLE) })
 export const IdBodySchema = z.object({ id: z.string().trim().min(1).max(64) })

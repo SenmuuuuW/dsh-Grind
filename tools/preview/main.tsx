@@ -77,6 +77,9 @@ const realFetch = window.fetch.bind(window)
 window.fetch = async (input, init) => {
   const url = new URL(String(input), location.href)
   const path = url.pathname.replace('/diagnostic-tutor/', '')
+  // 手写和照片：把送去认的那张图留在窗口上，好看看它清不清楚
+  if (path === 'book/eyes') return new Response(JSON.stringify({ ok: true, ways: { chosen: { provider: 'deepseek', model: 'flash', name: 'DeepSeek-V4.1-Flash', sees: true }, others: [], draws: true, mac: true } }))
+  if (path === 'book/hand') { Object.assign(window, { sentToRead: init?.body }); await new Promise((resolve) => setTimeout(resolve, 1500)); return new Response(JSON.stringify({ ok: true, lines: ['s = t², 所以 s(1) = 1', 's(1+h) = (1+h)²', '(1+h)² = 1 + h²'] })) }
   const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
   await new Promise((resolve) => setTimeout(resolve, 120))
   let reply: Record<string, unknown> = {}

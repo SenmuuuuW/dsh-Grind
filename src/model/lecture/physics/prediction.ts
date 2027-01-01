@@ -33,7 +33,7 @@ export function scaleOf(name: string, p: Params): Scale | undefined {
 
 export function checkPrediction(action: PhysicsAction): string | null {
   const spec = modelOf(action.model)
-  if (!spec?.predictAt) return 'This demonstration does not take a position. Omit guess here'
+  if (!spec?.predictAt) return 'This demonstration does not take a position. Omit guess here. To keep a prediction, end the part with ask before revealing anything, then show the outcome in the next part.'
   if (checkModel(action).length) return null // 参数问题由 checkModel 说明，不带着错误值求解。
   const p = settings(spec, action)
   if (action.model === 'buoyancy') {

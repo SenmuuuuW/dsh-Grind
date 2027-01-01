@@ -1,5 +1,6 @@
 /** 流程图和函数图像的排版：全部由程序算坐标，模型只给格位和算式。 */
-import { compileExpr } from './expr.js'
+import { forked } from './forked.js'
+import { compileExpr, plotKnots, throughPoints } from './expr.js'
 import { piecesOf, SMALL, UNBROKEN } from './labels.js'
 import { thingsOf, type Thing } from './things.js'
 import type { DiagramAction, DiagramEdge, PlotAction } from './types.js'
@@ -28,12 +29,12 @@ const ROW_GAP = 60
 /** 方框里有小图时，字往下让这么多。 */
 export const THING_H = 56
 export const LINE_H = 17
-const NODE_PAD = 28
+export const NODE_PAD = 28
 const PAD = 14
 const MIN_CELL = 118
 const MAX_CELL = 200
 /** 箭头上的字：字号、行高，一行最宽多少；离方框至少留这么多，箭头也露得出来。 */
-const NOTE = 12
+export const NOTE = 12
 export const NOTE_H = 15
 const NOTE_W = NOTE * 6.5
 const NOTE_GAP = 12
@@ -88,9 +89,9 @@ function leave(box: NodeBox, toward: Pt, gap: number): Pt {
 
 /** 箭头上的一句话：折好的行，最宽的一行多宽。 */
 interface Note { readonly lines: readonly string[]; readonly w: number }
-interface Area { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
+export interface Area { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
 const inside = (p: Pt, area: Area): boolean => p.x > area.left && p.x < area.right && p.y > area.top && p.y < area.bottom
-const overlap = (p: Area, q: Area): boolean => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top
+export const overlap = (p: Area, q: Area): boolean => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top
 
 /** 字贴着线写：先试线的上面（竖线是右边），再试另一边，最后才压在线上。不碰方框、箭头尖和别的字，能不压别的线就不压。 */
 function placeNote(curve: EdgeCurve, note: Note, width: number, boxes: readonly NodeBox[], placed: readonly Area[], others: readonly EdgeCurve[]): Area {
@@ -173,11 +174,11 @@ export function layoutDiagram(action: DiagramAction, available: number, values: 
     return up === r && down === r + 1 && notes[i]!.w > 0 ? 34 + notes[i]!.lines.length * NOTE_H : 0
   })))
   const topOf = (row: number): number => PAD + rowH.slice(0, row).reduce((sum, h, r) => sum + h + gaps[r]!, 0)
-  const nodes = sized.map(({ node, w, h, labelLines, valueLines }): NodeBox => ({
+  const nodes = forked(action, sized.map(({ node, w, h, labelLines, valueLines }): NodeBox => ({
     id: node.id, label: node.label, value: node.value, w, h, labelLines, valueLines,
     x: left(node.col - minCol) + (cell - w) / 2,
     y: topOf(node.row - minRow) + ((rowH[node.row - minRow] ?? h) - h) / 2,
-  }))
+  })))
   const byId = new Map(nodes.map((node) => [node.id, node]))
   // 绕开中间方框的弧线会鼓到最外排之外，上下留出空间
   let top = 0
@@ -229,20 +230,6 @@ export function findRoute(layout: DiagramLayout, from: string, to: string): Pick
   return back && { a: back.b, c: back.c, b: back.a }
 }
 
-/** 方块沿线走的起止位置：停在方框外面，不盖住框里的字。两框离得太近时只好全程走。 */
-export function tokenSpan(layout: DiagramLayout, route: Pick<EdgeCurve, 'a' | 'b' | 'c'>, from: string, to: string, width: number): readonly [number, number] {
-  const clear = (id: string, t: number): boolean => {
-    const box = layout.nodes.find((node) => node.id === id)
-    const p = curveAt(route, t)
-    return !box || p.x + width / 2 < box.x || p.x - width / 2 > box.x + box.w || p.y + 13 < box.y || p.y - 13 > box.y + box.h
-  }
-  let start = 0
-  let end = 1
-  while (start < 1 && !clear(from, start)) start += 0.02
-  while (end > 0 && !clear(to, end)) end -= 0.02
-  return end - start < 0.2 ? [0, 1] : [start, end]
-}
-
 export interface PlotLayout {
   readonly width: number; readonly height: number
   readonly xSpan: number
@@ -284,20 +271,6 @@ function ticks(min: number, max: number, parts = 5): number[] {
 
 const SAMPLES = 180
 
-/** abs、relu 内的仿射式在零处换边。折线、纵轴和手写的节点值用同一组位置。 */
-export function plotKnots({ xMin, xMax, fn }: PlotAction): number[] {
-  const source = fn.replace(/\s+/g, ''), xs = new Set<number>()
-  for (const match of source.matchAll(/(?:abs|relu)\(/gi)) {
-    const start = match.index + match[0].length
-    let end = start
-    for (let depth = 1; depth > 0 && end < source.length; end++) depth += source[end] === '(' ? 1 : source[end] === ')' ? -1 : 0
-    const inner = compileExpr(source.slice(start, end - 1))
-    const a = inner(xMin), b = inner(xMax)
-    const x = xMin + (xMax - xMin) * (a / (a - b))
-    if (xMin < x && x < xMax && Math.abs(inner(x)) <= 1e-12 * Math.max(Math.abs(a), Math.abs(b))) xs.add(x)
-  }
-  return [...xs]
-}
 function samples(action: PlotAction, marked: readonly number[]): number[] {
   const { xMin, xMax } = action
   const xs = new Set(Array.from({ length: SAMPLES + 1 }, (_, i) => i === SAMPLES ? xMax : xMin + ((xMax - xMin) * i) / SAMPLES))
@@ -366,7 +339,9 @@ export function layoutPlot(action: PlotAction, available: number, others: readon
   const right = width - Math.max(18, Math.ceil(label / 2) + 4)
   const frame = { left, right, top: 16 + above, bottom: height - 30 - below }
   const parts = Math.max(2, Math.min(5, Math.floor((right - left) / (label + 10))))
-  const xTicks = ticks(action.xMin, action.xMax, parts)
+  // 一轮一轮的数，刻度就落在每一轮上，放不下才隔着写
+  const rounds = throughPoints(action.fn) ? plotKnots(action) : []
+  const xTicks = rounds.length > 1 && rounds.length * (label + 10) <= right - left ? rounds : ticks(action.xMin, action.xMax, parts)
   const toX = (x: number): number => frame.left + ((x - action.xMin) / (action.xMax - action.xMin)) * (frame.right - frame.left)
   const toY = (y: number): number => frame.bottom - ((y - min) / (max - min)) * (frame.bottom - frame.top)
   const trace = (curve: (x: number) => number, source: string): (Pt | null)[] => samples({ ...action, fn: source }, marked).map((x) => {

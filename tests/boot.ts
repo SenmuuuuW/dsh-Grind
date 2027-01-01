@@ -51,7 +51,15 @@ export async function boot(options: { dir?: string; broken?: string } = {}) {
   await ctx.plugin(Tools, {})
   ctx.tools.setRoot(new NativeToolRegistry())
   const routes: Route[] = []
-  ctx.provide('webServer', { register: (route: Route) => { routes.push(route); return () => {} } })
+  let removeServer = ctx.provide('webServer', { register: (route: Route) => { routes.push(route); return () => {} } })
+  /** 模拟宿主替换 webServer 实例（0.4 启动后会重建），返回新实例收到的路由。 */
+  const replaceServer = async (): Promise<Route[]> => {
+    removeServer()
+    const next: Route[] = []
+    removeServer = ctx.provide('webServer', { register: (route: Route) => { next.push(route); return () => {} } })
+    for (let i = 0; i < 100 && next.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 5))
+    return next
+  }
   await ctx.plugin(plugin)
 
   const agent = async (id: string) => {
@@ -87,5 +95,5 @@ export async function boot(options: { dir?: string; broken?: string } = {}) {
     return await tool.execute((name === 'whiteboard_teach' ? prepared(args) : args) as never, { agent: target } as never) as Record<string, unknown>
   }
   const stop = async (): Promise<void> => { contexts.splice(contexts.indexOf(ctx), 1); await ctx.fiber.dispose() }
-  return { root, ctx, routes, agent, call, sees, use, event, stop }
+  return { root, ctx, routes, replaceServer, agent, call, sees, use, event, stop }
 }

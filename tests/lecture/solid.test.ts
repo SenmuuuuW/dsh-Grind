@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { checkGrow, endsOf, grown, placesOf } from '../../src/model/lecture/scene.js'
+import { endsOf, grown, placesOf } from '../../src/model/lecture/scene.js'
+import { checkGrow } from '../../src/model/lecture/scene-check.js'
 import type { ScenePart } from '../../src/model/lecture/scene.js'
 import { opened } from '../../src/model/lecture/solid.js'
 

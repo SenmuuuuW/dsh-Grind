@@ -3,7 +3,7 @@
  * 学习者自己选了 DeepSeek、GPT-SoVITS 或别的语音服务时，才交给 `cloud-voice.ts`。
  * 没有可用语音时换成「无声」：按估算时间走字幕，板书照常写。
  */
-import { asRead } from '../../model/lecture/readings.js'
+import { asDeepSeekReads, asRead, asTingtingReads } from '../../model/lecture/readings.js'
 import { speechMs } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { parseVoiceChoice } from '../../model/tts-types.js'
@@ -83,6 +83,30 @@ export async function listVoices(locale: Locale): Promise<{ name: string; good: 
   return [...new Map(names.map((voice) => [voice.name, voice])).values()].sort((a, b) => Number(b.good) - Number(a.good))
 }
 
+export interface SapiVoiceName {
+  readonly name: string
+  readonly culture: string
+}
+
+/** 宿主从 Windows SAPI 5 枚举到的声音（支持 NaturalVoiceSAPIAdapter 及其他 SAPI 引擎）。非 Windows 或读取失败时为空。 */
+export async function listSapiVoices(locale: Locale): Promise<SapiVoiceName[]> {
+  try {
+    const reply = await fetch('/diagnostic-tutor/voice/sapi/voices', { headers: { accept: 'application/json' } })
+    if (!reply.ok) return []
+    const body = (await reply.json()) as { voices?: unknown }
+    if (!Array.isArray(body.voices)) return []
+    const out = new Map<string, SapiVoiceName>()
+    for (const row of body.voices) {
+      if (!row || typeof row !== 'object') continue
+      const { name, culture } = row as { name?: unknown; culture?: unknown }
+      if (typeof name !== 'string' || typeof culture !== 'string' || !name.trim() || !culture.trim()) continue
+      if (!culture.replace('_', '-').toLowerCase().startsWith(locale)) continue
+      out.set(name, { name, culture })
+    }
+    return [...out.values()]
+  } catch { return [] }
+}
+
 export interface ChosenVoiceOptions {
   readonly onStatus?: ((status: RemoteStatus) => void) | undefined
   readonly warmed?: boolean | undefined
@@ -94,8 +118,12 @@ export interface ChosenVoiceOptions {
 export async function chosenVoice(locale: Locale, choice: string, onTrouble: (problem: CloudProblem, detail?: string) => void, { onStatus, warmed, alone = false }: ChosenVoiceOptions = {}): Promise<Voice | undefined> {
   const parsed = parseVoiceChoice(choice)
   const own = alone && parsed.provider !== 'system' ? undefined : await systemVoice(locale, parsed.provider === 'system' ? parsed.name : undefined)
+  if (parsed.provider === 'deepseek') {
+    const backup = own && locale === 'zh' ? wellRead(own) : own
+    const found = cloudVoice(parsed.voice, backup, onTrouble, locale === 'zh' ? asDeepSeekReads : undefined)
+    return alone ? found : steady(found, () => { onTrouble('lost') })
+  }
   const found = parsed.provider === 'system' ? own
-    : parsed.provider === 'deepseek' ? cloudVoice(parsed.voice, own, onTrouble)
     : remoteVoice(choice, { locale, backup: own, onTrouble, onStatus, warmed })
   const voice = found && (alone && parsed.provider !== 'system' ? found : steady(found, () => { onTrouble('lost') }))
   return voice && locale === 'zh' ? wellRead(voice) : voice
@@ -147,12 +175,13 @@ export async function systemVoice(locale: Locale, name?: string): Promise<Voice 
   if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return undefined
   const chosen = await pickLocal(synth, locale, name)
   if (!chosen) return undefined
+  const tingting = /ting-?ting|婷婷/i.test(`${chosen.name} ${chosen.voiceURI}`)
   /** 这个声音会不会报念到哪个字。念过一句才知道；会报的，报了第一个字才算真的出声了。 */
   let tells: boolean | undefined
   return {
     silent: false,
     speak(whole, { rate, from = 0, onStart, onProgress, onEnd, onFail }) {
-      const text = whole.slice(from)
+      const text = tingting ? asTingtingReads(whole.slice(from)) : whole.slice(from)
       let stop = (): void => {}
       const attempt = (again: boolean): void => {
         const utterance = new SpeechSynthesisUtterance(text)

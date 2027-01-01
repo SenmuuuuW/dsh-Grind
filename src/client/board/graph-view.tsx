@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import { useId } from 'react'
 
 import type { ConceptStatus } from '../../model/derive.js'
+import { plainMath } from '../../model/lecture/labels.js'
 import { fill, useText } from '../text.js'
 import type { GraphNodeInput, LayoutResult, PlacedNode } from './layout.js'
 import { Line } from '../ui/words.js'
@@ -79,7 +80,7 @@ export function GraphView({ result, nodes, onPick }: {
         type="button"
         className={`dt2-node dt2-status-${node.status}`}
         style={box && { left: box.x, top: box.y, width: box.width, height: box.height }}
-        title={node.label}
+        title={plainMath(node.label)}
         aria-label={node.description}
         aria-pressed={node.pressed}
         data-dt2-node={id}

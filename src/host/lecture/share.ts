@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { lessonModels, lessonPlayer } from './player.js'
 import { illustrations } from './art.js'
 import { SAFE_KEY } from '../../model/lecture/schema.js'
+import { stepActions } from '../../model/lecture/types.js'
 import type { LectureView, Picture, SavedNotes, Segment, SharedLesson } from '../../model/lecture/types.js'
 import type { WebServerLike } from '../http.js'
 import { guarded } from '../trust-fence.js'
@@ -44,7 +45,7 @@ async function bodyOf<T>(req: IncomingMessage, shape: z.ZodType<T>): Promise<T |
 /** 每份更正放在哪段课的第几步后面。更正的是课里的东西才算；只是更正某次单独的回答，别人没看过那次回答，就不带。 */
 function fixesOf(segments: readonly Segment[], lessons: readonly Segment[]): Map<Segment, { host: string; step: number }> {
   const byId = new Map(segments.map((segment) => [segment.id, segment]))
-  const taught = new Set(lessons.flatMap(({ steps }) => steps.flatMap(({ do: action }) => (action && 'id' in action ? [action.id] : []))))
+  const taught = new Set(lessons.flatMap(({ steps }) => steps.flatMap(stepActions).flatMap(action => 'id' in action ? [action.id] : [])))
   const told = new Set(lessons.map(({ id }) => id))
   const out = new Map<Segment, { host: string; step: number }>()
   for (const fix of [...segments].sort((a, b) => a.seq - b.seq)) {
@@ -52,14 +53,17 @@ function fixesOf(segments: readonly Segment[], lessons: readonly Segment[]): Map
     // 旧版本把每个 cross 都当作更正。只划掉个人答疑里的东西，不属于可分享的正文。
     const crossed = fix.steps.flatMap(({ do: a }) => a?.type === 'cross' ? [a.target] : [])
     if (crossed.length && !crossed.some((target) => taught.has(target))) continue
-    let [host = '', step = '0'] = fix.anchor.split(':')
-    if (!told.has(host) && !fix.steps.some(({ do: action }) => action && 'target' in action && taught.has(action.target))) continue
+    // Attach a correction to the original material, even when the learner
+    // moved the live playhead while waiting for it. Never export a hand.
+    const source=fix.frame&&told.has(fix.frame.segmentId)?fix.frame.segmentId+':'+fix.frame.step:fix.anchor
+    let [host = '', step = '0'] = source.split(':')
+    if (!told.has(host) && !fix.steps.flatMap(stepActions).some(action => 'target' in action && taught.has(action.target))) continue
     // 在听另一份回应时提出来的，顺着找回原来那段课
     for (let hop = 0; byId.get(host)?.kind === 'answer' && hop <= segments.length; hop += 1) [host = '', step = '0'] = (byId.get(host)?.anchor ?? '').split(':')
     if (!lessons.some(({ id }) => id === host)) continue
     out.set(fix, { host, step: Number(step) })
     told.add(fix.id)
-    for (const { do: action } of fix.steps) if (action && 'id' in action) taught.add(action.id)
+    for (const action of fix.steps.flatMap(stepActions)) if (action && 'id' in action) taught.add(action.id)
   }
   return out
 }
@@ -74,7 +78,8 @@ export async function sharedOf({ lecture, segments }: LectureView, pictures: Pic
   })
   const picks = parts.flatMap(({ steps, fixes = [] }) => [...steps, ...fixes.flatMap((fix) => fix.steps)].flatMap(({ do: action }) => (action?.type === 'picture' ? [action.pick] : [])))
   const kept: Record<string, Picture> = {}
-  for (const pick of new Set(picks)) { const picture = await pictures.read(pick); if (picture) kept[pick] = picture }
+  // 全网搜来的说不清授权，图不跟着走，只留网址
+  for (const pick of new Set(picks)) { const picture = await pictures.read(pick); if (picture) kept[pick] = picture.site ? { ...picture, src: '' } : picture }
   const art = await illustrations(lessonModels(parts))
   return { v: 1, topic: lecture.topic, locale: lecture.locale, parts, pictures: kept, ...(Object.keys(art).length ? { art } : {}) }
 }

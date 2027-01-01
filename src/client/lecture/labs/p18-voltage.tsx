@@ -10,14 +10,14 @@ export function Voltage({p,t,zh,compact,counterpart}:SceneProps){
   const low=Math.min(b.min,axis.min),high=Math.max(b.max,axis.max)
   const g=plane(w,h,0,2*a.width,low,high,{left:54,right:51,top:64,bottom:compact?185:151})
   const {X,Y}=g,mid=X(a.width)
-  const word=(zh?'膜电位 ':'Voltage ')+(wait?'?':clean(a.v,6))+' mV'
+  const word=(zh?'膜电位 ':'Voltage ')+(wait?'?':a.v.toFixed(1))+' mV'
   const peak=(q:typeof a)=>Math.max(Math.abs(q.eb-q.ea)*q.ga,Math.abs(q.volts(q.width)-q.eb)*q.gb)
   const max=Math.max(peak(a),counterpart?peak(opening(counterpart,t)):0)
   const x=compact?175:302,len=compact?108:207,unit=len/(max||1)
   const baseline=compact?301:236,row=compact?38:32
   const sum=a.na+a.k,almost=!!max&&Math.abs(sum)<1e-12*max
   const trend=almost||!sum?zh?'平稳':'Flat':sum>0?zh?'下降':'Fall':zh?'上升':'Rise'
-  const current=(v:number)=>v>0?'+'+clean(v,6):clean(v,6)
+  const current=(v:number)=>v>0?'+'+clean(v,3):clean(v,3)
   // 两个反转电位接近或重合时，两条线仍在真实高度，只把标注引开。
   const diff=Y(a.eb)-Y(a.ea),dy=Math.max(0,22-Math.abs(diff))*(diff<0?-1:1)/2
   const baseY=(Y(a.ea)+Y(a.eb))/2

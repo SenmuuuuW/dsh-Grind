@@ -20,9 +20,12 @@ e2e="$repo/tools/e2e"
 root_arg=${DTUTOR_E2E_ROOT:-/tmp/dtutor-m1}
 app=${DTUTOR_E2E_APP:-/Applications/DeepSeek Harness.app}
 node=${DTUTOR_E2E_NODE:-"$app/Contents/Resources/runtime/primary-runtime/dependencies/node/bin/node"}
-if [ ! -x "$node" ]; then node=$(command -v node || true); fi
+if [ ! -x "$node" ]; then
+  node=$(command -v node || true)
+  if [ -x "$node" ]; then node=$("$node" -p 'process.execPath' 2>/dev/null || printf '%s' "$node"); fi
+fi
 [ -x "$node" ] || die "找不到可用的 node：$node"
-[ -f "$app/Contents/Resources/app.asar" ] || die "找不到宿主应用：$app"
+[ -n "${DTUTOR_E2E_SOURCE:-}" ] || [ -f "$app/Contents/Resources/app.asar" ] || die "找不到宿主应用：$app（在 Linux/WSL 上可设 DTUTOR_E2E_SOURCE 指向已编译的 DSH 源码目录）"
 port=${DTUTOR_E2E_PORT:-18742}
 mock_port=${DTUTOR_MOCK_PORT:-18749}
 model=${DTUTOR_MODEL:-deepseek-flash}
@@ -89,10 +92,17 @@ else
   bin="$extract/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
 fi
 ln -s "$node" "$root/bin/node"
-cat > "$root/bin/pnpm" <<WRAPPER
+bundled_pnpm="$app/Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs"
+if [ -f "$bundled_pnpm" ]; then
+  cat > "$root/bin/pnpm" <<WRAPPER
 #!/bin/sh
-exec "$node" --expose-internals "$app/Contents/Resources/runtime/primary-runtime/dependencies/pnpm/bin/pnpm.mjs" "\$@"
+exec "$node" --expose-internals "$bundled_pnpm" "\$@"
 WRAPPER
+else
+  sys_pnpm=${DTUTOR_E2E_PNPM:-$(command -v pnpm || true)}
+  [ -x "$sys_pnpm" ] || die '找不到可用的 pnpm（未在宿主包内且 PATH 中无 pnpm）'
+  "$node" "$e2e/lib/resolve-pnpm.mjs" "$node" "$sys_pnpm" > "$root/bin/pnpm"
+fi
 chmod +x "$root/bin/pnpm"
 if [ "${DTUTOR_E2E_SKIP_BUILD:-}" = 1 ]; then
   [ -f "$repo/lib/client.js" ] || die '还没打包过，先去掉 DTUTOR_E2E_SKIP_BUILD'

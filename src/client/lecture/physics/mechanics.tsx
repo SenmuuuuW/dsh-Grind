@@ -281,6 +281,7 @@ function Collision({ p, t, zh, compact = false, uid }: SceneProps) {
 function Motion({ p, t, zh, compact }: SceneProps) {
   const span = motionSpan(p), intervals = span > 600 ? 3 : 6
   const end = motionAt(p, span), { x, v, v0, turn } = motionAt(p, t)
+  const atStop = turn > 0 && Math.abs(t - turn) <= 1e-10
   const w = compact ? 400 : 640, rail = compact ? 107 : 88
   const extreme = turn > 0 && turn < span ? motionAt(p, turn).x : 0
   const lo = min(0, end.x, extreme), hi = max(0, end.x, extreme)
@@ -300,12 +301,13 @@ function Motion({ p, t, zh, compact }: SceneProps) {
   }
   return <g>
     <Rail y={rail} right={w - 18} />
-    <text data-detail="" x={w / 2} y={23} textAnchor="middle" fontWeight={600}>x = {num(x)} m</text>
+    <text data-detail={atStop ? undefined : ''} x={w / 2} y={23} textAnchor="middle" fontWeight={600}>
+      {atStop && `t = ${num(t)} s　`}x = {num(x)} m</text>
     <path d={`M${X(0)} 25V${rail + 14}`} stroke={muted} strokeDasharray="4 5" strokeWidth="1.6" />
     <text x={X(0)} y={rail + 31} textAnchor="middle">0 m</text>
     {abs(X(extreme) - X(0)) > 62 && <g>
       <path d={`M${X(extreme)} ${rail}v14`} stroke={warm} strokeWidth="2" />
-      <text {...spot('mv-turn', `${zh ? '折返' : 'Turn'} · x = ${num(extreme)} m, t = ${num(turn)} s`)} x={X(extreme)} y={rail + 31} textAnchor="middle" style={{ fill: warm }}>v = 0</text>
+      <text {...spot('mv-turn', `${zh ? '速度为零' : 'Zero speed'} · x = ${num(extreme)} m, t = ${num(turn)} s`)} x={X(extreme)} y={rail + 31} textAnchor="middle" style={{ fill: warm }}>v = 0</text>
     </g>}
     <g {...spot('mv-cart', `${zh ? '小车' : 'Cart'} · x = ${num(x)} m, v = ${num(v)} m/s`)}>
       <Cart x={X(x)} y={rail} roll={X(x) - X(0)} name="x" color={blue} />
@@ -321,7 +323,7 @@ function Motion({ p, t, zh, compact }: SceneProps) {
     </g>)}
     <text x={w - 15} y={V(-vmax) + 30} textAnchor="end">s</text>
     {fill(0, edge)}{fill(edge, t)}
-    <path {...spot('mv-velocity-graph', `v₀ = ${v0} m/s, a = ${end.a} m/s²`, 'line')} d={`M62 ${V(v0)}L${T(span)} ${V(end.v)}`} stroke={muted} strokeDasharray="5 6" strokeWidth="1.8" />
+    <path {...spot('mv-velocity-graph', `v₀ = ${v0} m/s, a = ${end.a} m/s²`, 'line')} d={`M62 ${V(v0)}L${T(atStop ? t : span)} ${V(atStop ? 0 : end.v)}`} stroke={muted} strokeDasharray="5 6" strokeWidth="1.8" />
     <path d={`M62 ${V(v0)}L${T(t)} ${V(v)}`} stroke={blue} strokeWidth="3" />
     <path d={`M${T(t)} ${V(v)}V${zero}`} stroke={warm} strokeWidth="1.7" />
     <circle {...spot('mv-now', `t = ${num(t)} s, v = ${num(v)} m/s`)} cx={T(t)} cy={V(v)} r="6.5" fill={warm} stroke={paper} strokeWidth="2" />

@@ -1,12 +1,16 @@
-/** 一道选择题：选一项，马上看对错和原因，点了才往下走。小测和今日回顾都用它。 */
+/** 一道选择题：单选题点一项就交，多选题勾好几项再点「确定」；马上看对错和原因，点了才往下走。小测和今日回顾都用它。 */
 import { QuestionFigure } from '../circuit/question.js'
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 
+import { isPartly, isRight, picks, textOf } from '../../model/course/picks.js'
+import type { Picked } from '../../model/course/picks.js'
 import type { QuizItem } from '../../model/course/types.js'
 import { pointsByPlace } from '../../model/options.js'
 import { Choice } from '../ui/answer.js'
+import { Icon } from '../ui/icons.js'
 import { TutorFace } from '../ui/tutor.js'
-import { Line, Words } from '../ui/words.js'
+import { Line, Roomy, Words } from '../ui/words.js'
 import { useChoiceKeys } from './parts.js'
 import { useCourseText } from './text.js'
 
@@ -17,11 +21,10 @@ import { useCourseText } from './text.js'
 /** 交完以后，一题的两行答案：先说你选的，再说对的。前面都写着字，不能只靠颜色分。 */
 export function Answers({ of }: { readonly of: QuizItem }): ReactNode {
   const copy = useCourseText()
-  const chose = typeof of.chosen === 'number' ? of.options[of.chosen] : undefined
   return (
     <>
-      {of.chosen !== of.right && (chose === undefined ? <p className="dt2-muted">{copy.unsure}</p> : <p className="dt2-cq-answer" data-mark="wrong"><small>{copy.youChose}</small><Line text={chose} /></p>)}
-      <p className="dt2-cq-answer" data-mark="right"><small>{copy.answerIs}</small><b><Line text={of.options[of.right ?? 0] ?? ''} /></b></p>
+      {!isRight(of.chosen, of.right) && (of.chosen == null ? <p className="dt2-muted">{copy.unsure}</p> : <p className="dt2-cq-answer" data-mark="wrong"><small>{copy.youChose}</small><Line text={textOf(of.options, of.chosen)} /></p>)}
+      <p className="dt2-cq-answer" data-mark="right"><small>{copy.answerIs}</small><b><Line text={textOf(of.options, of.right)} /></b></p>
     </>
   )
 }
@@ -39,51 +42,68 @@ export interface QuestionCardProps {
   readonly total: number
   readonly busy: boolean
   readonly failed: boolean
-  readonly onPick: (choice: number | null) => void
+  readonly onPick: (choice: Picked | null) => void
   readonly onNext: () => void
+  /** 回头看上一题、先跳过这一题。给了 `onBack` 才有这两个按钮。 */
+  readonly onBack?: () => void
+  readonly onSkip?: () => void
   /** 放在进度右边：这题从哪儿来。 */
   readonly from?: ReactNode
   /** 答完以后，接在原因下面。 */
   readonly after?: ReactNode
 }
 
-export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, from, after }: QuestionCardProps): ReactNode {
+export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, onBack, onSkip, from, after }: QuestionCardProps): ReactNode {
   const copy = useCourseText()
   const answered = item.right !== undefined
-  const right = answered && item.chosen === item.right
-  useChoiceKeys(item.options.length, !answered && !busy, onPick)
+  const right = isRight(item.chosen, item.right)
+  /** 多选题勾上了、还没交的几项。没交成功的话留着。 */
+  const [marked, setMarked] = useState<readonly number[]>([])
+  const pick = (index: number): void => (item.multi ? setMarked((now) => (now.includes(index) ? now.filter((one) => one !== index) : [...now, index].sort((a, b) => a - b))) : onPick(index))
+  const confirm = (): void => { if (marked.length > 0) onPick([...marked]) }
+  useChoiceKeys(item.options.length, !answered && !busy, pick, item.multi ? confirm : undefined)
+  const chosen = answered || !item.multi ? item.chosen : [...marked]
   const options = (
     <div className="dt2-grill-options">
         {item.options.map((option, i) => (
-          <Choice key={option} index={i} chosen={item.chosen === i} disabled={answered || busy} onPick={() => onPick(i)} data-mark={!answered ? undefined : i === item.right ? 'right' : i === item.chosen ? 'wrong' : 'rest'}><Words text={option} /></Choice>
+          <Choice key={option} index={i} chosen={picks(chosen, i)} disabled={answered || busy} onPick={() => pick(i)} data-mark={!answered ? undefined : picks(item.right, i) ? 'right' : picks(chosen, i) ? 'wrong' : 'rest'}><Words text={option} />{item.multi && item.chosen != null && picks(item.right, i) && !picks(item.chosen, i) && <small className="dt2-choice-hint">{copy.leftOut}</small>}</Choice>
         ))}
       </div>
   )
   return (
-    <div className="dt2-quiz-card" data-dt2-quiz-item={at} data-answered={answered}>
+    <Roomy><div className="dt2-quiz-card" data-dt2-quiz-item={at} data-answered={answered}>
       <div className="dt2-grill-top">
         <span className="dt2-grill-dots" aria-hidden="true">{Array.from({ length: total }, (_, i) => <i key={i} data-on={i <= at ? '' : undefined} />)}</span>
         <span>{copy.counter(at + 1, total)}</span>
         {from}
+        {onBack && (
+          <span className="dt2-quiz-steps">
+            <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="last-question" disabled={busy || at === 0} onClick={onBack}><Icon name="back" size={16} />{copy.lastQuestion}</button>
+            {answered
+              ? <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="ahead-question" disabled={at + 1 >= total} onClick={onNext}>{copy.nextQuestion}<Icon name="forward" size={16} /></button>
+              : <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="skip-question" title={copy.putOffHint} disabled={busy || at + 1 >= total} onClick={onSkip}>{copy.putOff}<Icon name="forward" size={16} /></button>}
+          </span>
+        )}
       </div>
       <h2 className="dt2-grill-q"><Words text={item.question} /></h2>
-      <QuestionFigure key={at} circuit={item.circuit} lab={item.lab} answered={answered} />
+      {item.multi && <p className="dt2-muted">{copy.pickSeveral}</p>}
+      <QuestionFigure key={at} circuit={item.circuit} lab={item.lab} figure={item.figure} answered={answered} />
       {answered && (item.circuit || item.lab) ? (
         <details className="dt2-quiz-options">
           <summary>
-            {!right && (item.chosen == null ? <span>{copy.unsure}</span> : <span className="dt2-cq-answer" data-mark="wrong"><small>{copy.youChose}</small><Line text={item.options[item.chosen]!} /></span>)}
-            <span className="dt2-cq-answer" data-mark="right"><small>{copy.answerIs}</small><b><Line text={item.options[item.right!]!} /></b></span>
+            {!right && (item.chosen == null ? <span>{copy.unsure}</span> : <span className="dt2-cq-answer" data-mark="wrong"><small>{copy.youChose}</small><Line text={textOf(item.options, item.chosen)} /></span>)}
+            <span className="dt2-cq-answer" data-mark="right"><small>{copy.answerIs}</small><b><Line text={textOf(item.options, item.right)} /></b></span>
             <span>{copy.seeOptions}</span>
           </summary>
           {options}
         </details>
       ) : options}
-      {!answered && <div className="dt2-grill-foot"><button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="unsure" disabled={busy} onClick={() => onPick(null)}>{copy.unsure}</button></div>}
+      {!answered && <div className="dt2-grill-foot"><button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="unsure" disabled={busy} onClick={() => onPick(null)}>{copy.unsure}</button>{item.multi && <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="confirm-picks" disabled={busy || marked.length === 0} onClick={confirm}>{copy.pickSure}</button>}</div>}
       {answered && (
         <div className="dt2-verdict" data-right={right} role="status">
           <TutorFace size={34} mood={right ? 'talk' : 'calm'} />
           <div>
-            <p className="dt2-verdict-title">{right ? copy.right : item.chosen === null ? copy.unsureLine : copy.wrong}</p>
+            <p className="dt2-verdict-title">{right ? copy.right : item.chosen === null ? copy.unsureLine : isPartly(item.chosen, item.right) ? copy.partly : copy.wrong}</p>
             <Words text={item.why ?? ''} />
             <Astray of={{ astray: item.astray }} />
             {after}
@@ -92,6 +112,6 @@ export function QuestionCard({ item, at, total, busy, failed, onPick, onNext, fr
         </div>
       )}
       {failed && <p className="dt2-error" role="alert">{copy.failed}</p>}
-    </div>
+    </div></Roomy>
   )
 }

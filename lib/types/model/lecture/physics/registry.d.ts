@@ -4,6 +4,7 @@ export { studies };
 import type { Metric, Params, PhysicsSpec } from './types.js';
 export declare const MODELS: Readonly<Record<string, PhysicsSpec>>;
 export declare const modelOf: (name: string) => PhysicsSpec | undefined;
+export declare function boardSpec(a: PhysicsAction): PhysicsSpec | undefined;
 export declare function settings(spec: PhysicsSpec, action: PhysicsAction): Params;
 /** 换条件就从头演。只给一个时间则沿用刚才的条件。 */
 export declare function tuned(action: PhysicsAction, step: TuneAction): PhysicsAction;

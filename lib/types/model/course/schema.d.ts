@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import type { SharedCourse } from './shared.js';
 import type { Course, Quiz } from './types.js';
+import type { Work } from './work.js';
 export declare const LessonId: z.ZodString;
 export declare const DaySchema: z.ZodString;
 export declare const CourseKindSchema: z.ZodEnum<{
@@ -56,7 +57,12 @@ export declare const SourceSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>], "kind">;
 export type Source = z.infer<typeof SourceSchema>;
 export declare const CourseSchema: z.ZodType<Course>;
+/** 单选题一个，多选题一组。 */
+export declare const PickedSchema: z.ZodUnion<readonly [z.ZodNumber, z.ZodArray<z.ZodNumber>]>;
 export declare const QuizSchema: z.ZodType<Quiz>;
+export declare const WorkSchema: z.ZodType<Work>;
+/** 学习者交上来的：一行一步。 */
+export declare const WorkLinesSchema: z.ZodArray<z.ZodString>;
 export declare const AskArgsSchema: z.ZodObject<{
     questions: z.ZodArray<z.ZodObject<{
         question: z.ZodString;
@@ -121,6 +127,19 @@ export declare const QuizArgsSchema: z.ZodObject<{
             parts: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 kind: z.ZodEnum<{
+                    npn: "npn";
+                    pnp: "pnp";
+                    nmos: "nmos";
+                    pmos: "pmos";
+                    opamp: "opamp";
+                    capacitor: "capacitor";
+                    inductor: "inductor";
+                    diode: "diode";
+                    zener: "zener";
+                    led: "led";
+                    ac: "ac";
+                    current: "current";
+                    controlled: "controlled";
                     source: "source";
                     resistor: "resistor";
                     lamp: "lamp";
@@ -130,13 +149,25 @@ export declare const QuizArgsSchema: z.ZodObject<{
                 }>;
                 a: z.ZodString;
                 b: z.ZodString;
+                c: z.ZodOptional<z.ZodString>;
                 value: z.ZodOptional<z.ZodNumber>;
                 closed: z.ZodOptional<z.ZodBoolean>;
+                note: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>;
             wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
             nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 at: z.ZodString;
                 name: z.ZodString;
+            }, z.core.$strict>>>;
+            ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                at: z.ZodString;
+                is: z.ZodEnum<{
+                    ground: "ground";
+                    supply: "supply";
+                    in: "in";
+                    out: "out";
+                }>;
+                name: z.ZodOptional<z.ZodString>;
             }, z.core.$strict>>>;
             find: z.ZodOptional<z.ZodObject<{
                 id: z.ZodString;
@@ -150,6 +181,7 @@ export declare const QuizArgsSchema: z.ZodObject<{
         }, z.core.$strict>>;
         lab: z.ZodOptional<z.ZodObject<{
             model: z.ZodEnum<{
+                opamp: "opamp";
                 netfold: "netfold";
                 nodewalk: "nodewalk";
                 sourceport: "sourceport";
@@ -159,7 +191,6 @@ export declare const QuizArgsSchema: z.ZodObject<{
                 rectcap: "rectcap";
                 bjtload: "bjtload";
                 cescope: "cescope";
-                opamp: "opamp";
                 cmosgate: "cmosgate";
                 logiccmos: "logiccmos";
                 kmap: "kmap";
@@ -174,15 +205,92 @@ export declare const QuizArgsSchema: z.ZodObject<{
                 value: z.ZodNumber;
             }, z.core.$strict>>>;
         }, z.core.$strict>>;
-        answer: z.ZodString;
+        figure: z.ZodOptional<z.ZodPreprocess<z.ZodRecord<z.ZodString, z.ZodUnknown>, unknown>>;
+        answer: z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>;
         why: z.ZodString;
         point: z.ZodOptional<z.ZodNumber>;
         of: z.ZodOptional<z.ZodString>;
         place: z.ZodOptional<z.ZodNumber>;
         like: z.ZodOptional<z.ZodString>;
     }, z.core.$strict>>;
+    work: z.ZodOptional<z.ZodString>;
+    work_circuit: z.ZodOptional<z.ZodObject<{
+        parts: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            kind: z.ZodEnum<{
+                npn: "npn";
+                pnp: "pnp";
+                nmos: "nmos";
+                pmos: "pmos";
+                opamp: "opamp";
+                capacitor: "capacitor";
+                inductor: "inductor";
+                diode: "diode";
+                zener: "zener";
+                led: "led";
+                ac: "ac";
+                current: "current";
+                controlled: "controlled";
+                source: "source";
+                resistor: "resistor";
+                lamp: "lamp";
+                switch: "switch";
+                ammeter: "ammeter";
+                voltmeter: "voltmeter";
+            }>;
+            a: z.ZodString;
+            b: z.ZodString;
+            c: z.ZodOptional<z.ZodString>;
+            value: z.ZodOptional<z.ZodNumber>;
+            closed: z.ZodOptional<z.ZodBoolean>;
+            note: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+        wires: z.ZodOptional<z.ZodArray<z.ZodString>>;
+        nodes: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            at: z.ZodString;
+            name: z.ZodString;
+        }, z.core.$strict>>>;
+        ends: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            at: z.ZodString;
+            is: z.ZodEnum<{
+                ground: "ground";
+                supply: "supply";
+                in: "in";
+                out: "out";
+            }>;
+            name: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>>;
+        find: z.ZodOptional<z.ZodObject<{
+            id: z.ZodString;
+            quantity: z.ZodEnum<{
+                current: "current";
+                voltage: "voltage";
+                power: "power";
+            }>;
+        }, z.core.$strict>>;
+        hide: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    work_figure: z.ZodOptional<z.ZodPreprocess<z.ZodRecord<z.ZodString, z.ZodUnknown>, unknown>>;
 }, z.core.$strict>;
 export type QuizArgs = z.infer<typeof QuizArgsSchema>;
+/** 看完学习者写的过程。 */
+export declare const WorkArgsSchema: z.ZodObject<{
+    lesson: z.ZodString;
+    verdict: z.ZodEnum<{
+        right: "right";
+        wrong: "wrong";
+        stuck: "stuck";
+        unread: "unread";
+    }>;
+    line: z.ZodOptional<z.ZodNumber>;
+    say: z.ZodString;
+    cause: z.ZodOptional<z.ZodString>;
+    before: z.ZodOptional<z.ZodObject<{
+        title: z.ZodString;
+        why: z.ZodString;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
+export type WorkArgs = z.infer<typeof WorkArgsSchema>;
 /** 把往年卷子上的题按考点分开。`missed`：程序没认出来的题，指给程序看写在哪。 */
 export declare const SortArgsSchema: z.ZodObject<{
     topics: z.ZodArray<z.ZodObject<{

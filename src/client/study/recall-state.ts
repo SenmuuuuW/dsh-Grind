@@ -6,6 +6,8 @@
  */
 import { useSyncExternalStore } from 'react'
 
+import { moved } from '../../model/course/picks.js'
+import type { Picked } from '../../model/course/picks.js'
 import { dayDate } from '../../model/course/types.js'
 import type { RecallCard, RecallReply, RecallView } from '../../model/recall.js'
 import { ApiError, post, request } from '../request.js'
@@ -17,8 +19,8 @@ export interface Entry {
   readonly order: readonly number[]
   /** 刚才没答对，再来的那一次。 */
   readonly again: boolean
-  /** 选了第几个位置；null 是「说不准」。 */
-  readonly chosen?: number | null
+  /** 选了第几个位置（多选题是一组）；null 是「说不准」。 */
+  readonly chosen?: Picked | null
   readonly reply?: RecallReply
 }
 export interface RecallState {
@@ -83,7 +85,7 @@ export function startRecall(cards: readonly RecallCard[]): void {
   showRecall()
 }
 
-export async function answerRecall(chosen: number | null): Promise<void> {
+export async function answerRecall(chosen: Picked | null): Promise<void> {
   const { deck, at, busy } = state
   const entry = deck[at]
   if (!entry || entry.chosen !== undefined || busy) return
@@ -92,7 +94,7 @@ export async function answerRecall(chosen: number | null): Promise<void> {
   if (entry.again) return settle({ ...entry, chosen })
   patch({ busy: true, failed: false })
   try {
-    const reply = await post<RecallReply>('/recall', { id: entry.card.id, choice: chosen === null ? null : entry.order[chosen] ?? null }, 'study')
+    const reply = await post<RecallReply>('/recall', { id: entry.card.id, choice: chosen === null ? null : moved(chosen, (at) => entry.order[at] ?? at) }, 'study')
     settle({ ...entry, chosen, reply }, reply.correct ? [] : [{ card: entry.card, order: entry.card.fixed ? entry.order : [...entry.order].reverse(), again: true, reply }])
   } catch (error) {
     // 在别处答过了，或者过了零点：这一题今天不算，跳过去

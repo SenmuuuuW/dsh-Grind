@@ -5,12 +5,13 @@
  * 在哪条线上；是图上单独摆的点；沿着线走一步的账（少种 10 斤，换 2 台）。
  * 拿不准的都放过：认不出是同一样东西、写的是约数、差得肉眼看不出来。错误信息写给模型看，也说清不是同一回事时该怎么写。
  */
-import { compileExpr } from './expr.js'
+import { compileExpr, plotKnots } from './expr.js'
 import { opticalIssue } from './check-optics-table.js'
 import type { Fn } from './expr.js'
 import { bareTex } from './ink.js'
-import { plotKnots, plotNumber, plotRange } from './layout.js'
-import type { Action, Step } from './types.js'
+import { plotNumber, plotRange } from './layout.js'
+import { wrongNames } from './check-names.js'
+import { stepActions, type Action, type Step } from './types.js'
 
 type Of<T extends Action['type']> = Extract<Action, { type: T }>
 /** 一根轴，或者表里的一列。`gap`：写的是多了多少、少了多少，不是一共多少。 */
@@ -227,7 +228,7 @@ export function checkNumbers(before: readonly Action[], steps: readonly Step[]):
     }
   }
   for (const action of before) take(action, 0)
-  steps.forEach(({ do: action }, i) => { if (action) take(action, i + 1) })
+  steps.forEach((step, i) => stepActions(step).forEach(action => take(action, i + 1)))
 
   steps.forEach(({ do: action }, i) => {
     if (action?.type !== 'point' || action.label === undefined) return
@@ -245,6 +246,8 @@ export function checkNumbers(before: readonly Action[], steps: readonly Step[]):
       issues.push({ step: i + 1, message: `the label says (${a}, ${b}) but the point is at (${plotNumber(action.x, width)}, ${plotNumber(y, span)})` })
     }
   })
+
+  issues.push(...wrongNames(before, steps))
 
   const real = [...sheets.values()].find(({ rows }) => isReal(rows))
   for (const { plot, step } of graphs.values()) {

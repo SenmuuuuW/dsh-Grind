@@ -90,7 +90,7 @@ it('鼠标点过按钮再按空格，是播放和暂停，不是又按一次那�
   expect(space(inside)).toEqual([false, false])
   expect([player.pause.mock.calls.length, own.mock.calls.length]).toEqual([2, 2])
 })
-it('按住板书快进；手一挪就是在选字，不快进；按钮上不算', () => {
+it('按住板书快进；手一挪就是在选字，不快进；按钮上不算，手指按着也不算', () => {
   const { container } = render(<Desk />)
   const at = container.querySelector('p')!
   const down = (el: Element) => fire(el, Object.assign(new MouseEvent('pointerdown', { bubbles: true, button: 0, clientX: 10, clientY: 10 }), { isPrimary: true }))
@@ -100,6 +100,8 @@ it('按住板书快进；手一挪就是在选字，不快进；按钮上不算'
   expect(view.rate).toBe(1.25)
   down(at); fire(window, new MouseEvent('pointermove', { clientX: 40, clientY: 10 })); wait(600)
   down(container.querySelector('button')!); wait(600)
+  expect(view.rate).toBe(1.25)
+  fire(at, Object.assign(new MouseEvent('pointerdown', { bubbles: true, button: 0 }), { isPrimary: true, pointerType: 'touch' })); wait(600)
   expect(view.rate).toBe(1.25)
 })
 it('简约模式：头像、反应、立绘都不出现，在想的时候留个点，小图上的鲸鱼盖掉', () => {

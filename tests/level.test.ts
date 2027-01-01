@@ -51,6 +51,7 @@ describe('每道问会不会的题都有出口', () => {
     expect(withWayOut({ question: 'Which of these can you do?', options: ['Solve a system', 'None of these'] }, 'en')).toMatchObject({ none: 'None of these', options: ['Solve a system', 'None of these'] })
   })
   it('问打算、问考纲的不加', () => {
+    expect(withWayOut({ question: '下面这几环，你现在最想弄明白哪些？', options: ['怎么过缝', '怎么再兴奋'] }, 'zh').none).toBeUndefined()
     expect(withWayOut({ question: '你想用它做什么？', options: ['考研', '写论文'] }, 'zh').none).toBeUndefined()
     expect(withWayOut({ question: '学校用哪份考纲？', options: ['人教版', '北师大版'], newcomer: true }, 'zh').none).toBeUndefined()
   })

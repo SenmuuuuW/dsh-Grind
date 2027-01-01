@@ -1,6 +1,6 @@
 import type { Domain, DomainFacility } from '@deepseek-ai/dsh-storage-domain';
 import type { Jot, JotChange } from '../../model/lecture/jots.js';
-import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, Segment, Step, ToldLine } from '../../model/lecture/types.js';
+import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, RaisedHand, Segment, Step, ToldLine } from '../../model/lecture/types.js';
 export declare const DOMAIN_NAME = "wblecture";
 declare const domainDef: {
     name: string;
@@ -58,8 +58,6 @@ export declare class LectureError extends Error {
     readonly code: 'not-found' | 'conflict' | 'invalid-input';
     constructor(code: 'not-found' | 'conflict' | 'invalid-input', message: string);
 }
-/** 回头重听不会使听完的段落变回待备课。旧课可能只记了结课时间。 */
-export declare const discardable: (view: LectureView) => readonly Segment[];
 export declare class LectureStore {
     #private;
     private readonly domain;
@@ -106,8 +104,9 @@ export declare class LectureStore {
     keepOld(sessionId: string): Promise<LectureView>;
     /** 没叫到导师：记录放回原来的样子。 */
     restore(lecture: Lecture, unheard?: readonly Segment[]): Promise<void>;
-    addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & {
+    addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'redraw' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & {
         forLecture?: string;
+        emptyOnly?: boolean;
         steps: Step[];
         last: boolean;
         replan: ReadonlySet<string> | undefined;
@@ -119,7 +118,7 @@ export declare class LectureStore {
     setCursor(sessionId: string, cursor: Cursor, rate?: number): Promise<LectureView>;
     markWoken(sessionId: string, seq: number): Promise<LectureView>;
     /** 问题分别排队，圈、原话和补讲目标跟着这一次举手。 */
-    setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number, mends?: string): Promise<LectureView>;
+    setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number, mends?: string, edit?: RaisedHand['edit']): Promise<LectureView>;
     /** 学习者自己讲了一遍。上一遍导师还没听完，就当是重讲，换成这一遍。 */
     tell(sessionId: string, lines: ToldLine[]): Promise<LectureView>;
     /** 导师听完了，把标注记到那一遍上。 */

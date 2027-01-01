@@ -28,7 +28,7 @@ async function teaching(usual: ModelPick = USUAL) {
   const state = async () => (await it.call(`${LECTURE}/state?sessionId=${KEY}`)).body.view as unknown as { segments: { id: string }[] }
   await it.call(`${LECTURE}/cursor`, { sessionId: KEY, cursor: { segmentId: (await state()).segments[0]!.id, step: 0 } })
   return {
-    ...it, select, board: state, now: () => current.reasoningEffort, change: (next: ModelPick) => { current = next },
+    ...it, select, board: state, now: () => current.reasoningEffort, pick: () => current, change: (next: ModelPick) => { current = next },
     /** 主页「模型」里给平时回答选一档。 */
     answers: (answerEffort: string, model = 'k3') => it.call('/diagnostic-tutor/study/model', { own: { provider: 'kimi', model, reasoningEffort: 'high', answerEffort } }),
     ask: (effort?: string) => it.call(`${LECTURE}/question`, { sessionId: KEY, text: '为什么？', effort }),
@@ -102,7 +102,7 @@ it('没答完就关了 DSH：下次叫导师时，答完了的照样换得回来
   const it = await teaching()
   await it.ask('max')
   let raised = true
-  const again = await new AskEfforts(it.ctx, { view: () => ({ lecture: { raised }, segments: [] }) as never }, { dir: join(it.root, 'diagnostic-tutor'), effortsOf: async () => ({ efforts: [] }), answering: () => undefined }).load()
+  const again = await new AskEfforts(it.ctx, { view: () => ({ lecture: { raised }, segments: [] }) as never }, { dir: join(it.root, 'diagnostic-tutor'), effortsOf: async () => ({ efforts: [] }), answering: () => undefined, newer: () => undefined, follow: () => undefined }).load()
   again.settle('a')
   expect(it.now()).toBe('max')
   raised = false
@@ -124,12 +124,35 @@ it('主页给平时回答选了一档：举手不用再选，在上的课马上�
   expect(it.now()).toBe('high')
 })
 
-it('这门课用的是别的模型：主页选的那一档不管它', async () => {
-  const it = await teaching({ provider: 'kimi', model: 'k2', reasoningEffort: 'high' })
+it('这门课他自己另换了模型：主页选的那一档不管它', async () => {
+  const it = await teaching()
   await it.answers('low')
+  await it.call(`${LECTURE}/continue`, { sessionId: KEY })
+  it.change({ provider: 'kimi', model: 'k2', reasoningEffort: 'high' })
+  it.select.mockClear()
   expect((await it.efforts()).now).toBe('High')
   await it.ask()
   expect(it.select).not.toHaveBeenCalled()
+})
+
+it('在上的课，主页换了模型就举手：列的是新模型的等级，回答和后面备课都用新的', async () => {
+  const it = await teaching({ provider: 'old', model: 'plain' })
+  await it.answers('low')
+  expect(await it.efforts()).toMatchObject({ now: 'Low', answers: true })
+  await it.ask()
+  expect(it.pick()).toEqual({ ...USUAL, reasoningEffort: 'low' })
+  await it.use(it.a, 'whiteboard_teach', ANSWER)
+  expect(it.pick()).toEqual(USUAL)
+})
+
+it('举手还没答完又换了模型：不再换回旧的那个', async () => {
+  const it = await teaching()
+  await it.ask('max')
+  await it.answers('low', 'k4')
+  await it.ask()
+  expect(it.pick()).toEqual({ provider: 'kimi', model: 'k4', reasoningEffort: 'low' })
+  await it.use(it.a, 'whiteboard_teach', { ...ANSWER, replyTo: ['q1', 'q2'] })
+  expect(it.pick()).toEqual({ provider: 'kimi', model: 'k4', reasoningEffort: 'high' })
 })
 
 it('他写的答案：回应时用平时回答那一档，回应完换回来；一直没回应，轮到备课也换回来', async () => {

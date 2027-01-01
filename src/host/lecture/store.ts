@@ -10,10 +10,13 @@ import { withJots } from '../../model/lecture/jots-limits.js'
 import { JotBookSchema, MOST_JOTS } from '../../model/lecture/jots.js'
 import type { Jot, JotBook, JotChange } from '../../model/lecture/jots.js'
 import { splitKey } from '../../model/course/types.js'
+import { untouchedBoard } from './opening.js'
+import { discardable, fitsBoard } from './standing.js'
 import { atEnd, progressOf } from '../../model/lecture/guide.js'
 import { guessFits, inviteOf } from '../../model/lecture/guess.js'
 import { instantAnswer } from '../../model/lecture/instant.js'
 import { handsOf, pending } from '../../model/lecture/pending.js'
+import { handFrameIssue } from '../../model/lecture/hand-frame.js'
 import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
 import { bestOf, halfwayOf, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
 import { LESSON_RULES } from '../../model/rules.js'
@@ -41,9 +44,6 @@ export class LectureError extends Error {
 }
 const segmentKey = (sessionId: string, id: string): string => `${sessionId}--${id}`
 
-/** 回头重听不会使听完的段落变回待备课。旧课可能只记了结课时间。 */
-export const discardable = (view: LectureView): readonly Segment[] =>
-  view.lecture.finishedAt !== undefined ? [] : progressOf(view).ahead.filter(({ seq }) => seq > (view.lecture.heardTo ?? 0))
 
 function projectHands(hands: RaisedHand[], repair?: string): Partial<Lecture> {
   const last = hands.at(-1)
@@ -58,6 +58,8 @@ function resolveAnswer(before: LectureView, input: Pick<Segment, 'kind' | 'reply
   if (!replyTo || (answer && ids.length && !replyTo.length) || replyTo.some(id => !ids.includes(id)) || new Set(replyTo).size !== replyTo.length) {
     throw new LectureError('conflict', `rejected: set replyTo to the pending IDs this answer actually addresses. Pending: ${JSON.stringify(ids)}. Nothing was cleared.`)
   }
+  const conflict = handFrameIssue(before, replyTo)
+  if (conflict) throw new LectureError('conflict', conflict)
   const targets = new Set(replyTo)
   const answered = hands.filter(h => targets.has(h.id))
   const replies = written.filter(s => targets.has(s.id))
@@ -205,10 +207,10 @@ export class LectureStore {
     })
   }
 
-  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & { forLecture?: string; steps: Step[]; last: boolean; replan: ReadonlySet<string> | undefined }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
+  addSegment(sessionId: string, input: Pick<Segment, 'kind' | 'title' | 'replyTo' | 'covers' | 'lost' | 'redraw' | 'missed' | 'correction' | 'more' | 'wonder' | 'card' | 'sheet'> & { forLecture?: string; emptyOnly?: boolean; steps: Step[]; last: boolean; replan: ReadonlySet<string> | undefined }): Promise<{ segment: Segment; view: LectureView; discarded: string[] }> {
     return this.#write(async () => {
       const before = this.need(sessionId)
-      if (input.forLecture !== undefined && before.lecture.createdAt !== input.forLecture) {
+      if ((input.forLecture !== undefined && before.lecture.createdAt !== input.forLecture) || (input.emptyOnly && !untouchedBoard(before))) {
         throw new LectureError('conflict', 'rejected: the lecture changed before the segment was saved. Check the active lecture and pending requests.')
       }
       const table = this.#segments
@@ -223,15 +225,21 @@ export class LectureStore {
       for (const old of discarded) await table.put(segmentKey(sessionId, old.id), { ...old, dropped: true })
       const seq = this.#last(sessionId) + 1
       const { asked, question } = answered[0] ?? {}
-      if (owed && input.missed?.length) await table.put(segmentKey(sessionId, owed.id), { ...owed, missed: [...new Set(input.missed)] })
+      const continuation=replyTo.length===1?before.segments.find(s=>s.id===replyTo[0]&&s.more&&!s.dropped):undefined
+      const frame=answered[0]?.cursor??(continuation?.id===before.lecture.cursor?.segmentId&&continuation?before.lecture.cursor:continuation?.frame)
+      // 最后一问他用自己的话答了，导师就在回答里收尾：「讲完了」和课后笔记记在出题的那一段上，不然这节课永远停在「请导师接着准备」
+      const closes = input.last && input.kind === 'answer' && !input.more && owed?.kind === 'lesson' && !before.segments.some((s) => s.kind === 'lesson' && !s.dropped && s.seq > owed.seq && !discarded.some(({ id }) => id === s.id))
+      if (owed && (closes || input.missed?.length)) await table.put(segmentKey(sessionId, owed.id), { ...owed, ...(input.missed?.length ? { missed: [...new Set(input.missed)] } : {}), ...(closes ? { last: true, ...(input.sheet ? { sheet: input.sheet } : {}) } : {}) })
       const covers = [...new Set([...(input.covers ?? []), ...answered.flatMap(h => h.point ? [h.point] : [])])]
       const segment: Segment = {
         v: 1, id: `s${seq}`, sessionId, seq, kind: input.kind, title: input.title, steps: input.steps, createdAt: new Date().toISOString(),
         ...(covers.length ? { covers } : {}), ...(input.lost?.length ? { lost: input.lost } : {}),
+        ...(input.redraw?.length ? { redraw:input.redraw } : {}),
         ...(input.correction && input.kind === 'answer' ? { correction: true } : {}), ...(input.more && input.kind === 'answer' ? { more: true } : {}),
         ...(input.last && input.kind === 'lesson' ? { last: true } : {}),
         ...(input.kind === 'lesson' && input.wonder?.length ? { wonder: [...new Set(input.wonder)] } : {}), ...(input.kind === 'lesson' && input.card ? { card: input.card } : {}),
         ...(input.last && input.kind === 'lesson' && input.sheet ? { sheet: input.sheet } : {}),
+        ...(frame ? { frame } : {}),
         ...(input.kind === 'answer' ? { replyTo } : {}), ...(answered.length > 1 ? { answeredHands: answered } : {}),
         ...(asked ? { circled: asked } : {}), ...(question ? { question } : {}), ...(mends ? { mends } : {}),
       }
@@ -282,12 +290,15 @@ export class LectureStore {
   markWoken(sessionId: string, seq: number): Promise<LectureView> { return this.#patchLecture(sessionId, { wokenAfter: seq }) }
 
   /** 问题分别排队，圈、原话和补讲目标跟着这一次举手。 */
-  setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number, mends?: string): Promise<LectureView> {
+  setAsked(sessionId: string, asked: Circled | undefined, question?: string, point?: number, mends?: string, edit?: RaisedHand['edit']): Promise<LectureView> {
     return this.#write(async () => {
-      const { lecture } = this.need(sessionId)
+      const before = this.need(sessionId)
+      const { lecture } = before
+      if (edit && !fitsBoard(before, edit, question)) throw new LectureError('conflict', 'The edited diagram no longer matches the visible board.')
       const hands = handsOf(lecture)
       const handCount = (lecture.handCount ?? hands.length) + 1
-      const next = [...hands, { id: `q${handCount}`, asked, question, point, mends }]
+      const next = [...hands, { id: `q${handCount}`, asked, question, point, mends,
+        ...(lecture.cursor ? { cursor: { ...lecture.cursor } } : {}), ...(edit ? { edit } : {}) }]
       await this.domain.table('lectures').put(sessionId, { ...lecture, handCount, ...projectHands(next) })
       return this.need(sessionId)
     })

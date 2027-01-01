@@ -162,7 +162,7 @@ export const mechanics: Record<string, PhysicsSpec> = {
     },
   },
   incline: {
-    title: '斜面受力与摩擦', en: 'Forces on an incline',
+    title: '斜面受力与重力分解', en: 'Forces on an incline, weight resolved',
     controls: [
       domain(control('angle', '倾角', 'Slope angle', 10, 55, 1, 30, '°'), 0, 90, 'slope measured from the horizontal with contact maintained'),
       domain(control('friction', '摩擦系数', 'Friction μ', 0, 1, 0.05, 0.25, ''), 0, 2, 'use a nonnegative coefficient for both static and sliding friction'),

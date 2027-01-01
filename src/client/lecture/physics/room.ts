@@ -52,6 +52,8 @@ export function useLabRoom(active: boolean, frozen: boolean) {
     if (!active || frozen || !board || !el) return
     // 只在工具刚展开或高度改变时让出位置。学生已经滚到别的段落时不能拉回。
     const reveal = (): void => {
+      // 跟讲时由白板让同一步的图和推导一起入镜。学生展开工具才单独给工具留位。
+      if (el.closest('[data-beat$=":v"]') && tools.querySelector('.dt2-lab-tools[hidden]')) return
       const pane = board.getBoundingClientRect(), box = tools.getBoundingClientRect()
       if (box.bottom < pane.top || box.top > pane.bottom + pane.height / 2) return
       const overlay = board.closest('.dt2-wb-stage')?.querySelector('.dt2-wb-dock') ? 43 : 10
@@ -60,13 +62,20 @@ export function useLabRoom(active: boolean, frozen: boolean) {
       // 展开工具后器材会重新适配高度，别按适配前的图高多滚一截。
       let distance = down > 1 ? down : top < -1 ? Math.max(down, top) : 0
       // 读数太长时，先保住回到板书和第一行。不要为了显示最末的出处，把按钮卷走。
-      const first = tools.querySelector('.dt2-lab-notes .dt2-lab-metrics > span')
+      const first = tools.querySelector('.dt2-lab-notes:not([hidden]) .dt2-lab-metrics > span')
       const header = el.parentElement?.querySelector('header')
       if (first && header) {
         const start = header.getBoundingClientRect().top
         const fits = first.getBoundingClientRect().bottom - start <= pane.height - overlay - 4
         // 极矮的窗里先让控件和读数一起出现，白板仍可上下滚动。
         distance = Math.min(distance, (fits ? start : box.top) - pane.top - 4)
+      }
+      // 展开滑块和揭晓猜测都会改变高度。先用掉控制条上方的留白，别把“回到板书”滚走。
+      if (!first && header && !tools.querySelector('.dt2-lab-drawer:not([hidden])') && !el.hasAttribute('data-twin')) {
+        const start = header.getBoundingClientRect().top
+        const bottom = tools.querySelector('.dt2-lab-settings')?.getBoundingClientRect().bottom ?? box.bottom
+        if (bottom - start <= pane.height - Math.min(overlay, 30) - 4)
+          distance = Math.min(distance, start - pane.top - 4)
       }
       if (Math.abs(distance) > 1) board.scrollTo({ top: board.scrollTop + distance, behavior: 'auto' })
     }

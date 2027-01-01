@@ -5,6 +5,6 @@ export declare function readoutProblems(q: {
     lab?: LabFigure | undefined;
     circuit?: Circuit | undefined;
     options: string[];
-    answer: string;
+    answer: string | string[];
 }): string[];
 //# sourceMappingURL=readout.d.ts.map

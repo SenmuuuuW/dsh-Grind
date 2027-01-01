@@ -459,7 +459,7 @@ describe('http.ts routes and host admission', () => {
     })
     expect(started.status).toBe(200)
     expect(started.json.view).toMatchObject({ missingIntake: ['purpose', 'targetLevel', 'timeBudget'] })
-    expect(prompt).toHaveBeenCalledWith('sess-form', expect.stringContaining(`${goal}". My background is already recorded.`))
+    expect(prompt).toHaveBeenCalledWith('sess-form', expect.stringContaining(`${goal}". My background is already recorded.`), true)
 
     const assembly = await ctx.systemPrompt.assemble({ agent: { id: 'sess-form' } as never })
     const context = renderContextSnapshot(assembly)
@@ -684,7 +684,7 @@ describe('learner blueprint routes', () => {
     expect(await post('/diagnosis/end')).toMatchObject({
       status: 200, json: { prompted: true, view: { phase: 'ready-for-blueprint', blueprint: null } },
     })
-    expect(prompt).toHaveBeenCalledWith(sessionId, '我结束了诊断，请总结并起草学习路线。')
+    expect(prompt).toHaveBeenCalledWith(sessionId, '我结束了诊断，请总结并起草学习路线。', true)
     expect((await post('/blueprint/replan', { request })).status).toBe(400)
     await store.createBlueprint(goalId, { author: 'tutor', changeNote: '初稿', modules })
     for (const invalid of [' ', 'x'.repeat(501)]) {
@@ -692,7 +692,7 @@ describe('learner blueprint routes', () => {
     }
     expect(prompt).toHaveBeenCalledTimes(1)
     expect(await post('/blueprint/replan', { request })).toEqual({ status: 200, json: { ok: true, prompted: true } })
-    expect(prompt).toHaveBeenLastCalledWith(sessionId, '请按我的要求重新调整路线：' + request)
+    expect(prompt).toHaveBeenLastCalledWith(sessionId, '请按我的要求重新调整路线：' + request, true)
     expect(store.listBlueprints(goalId)).toHaveLength(1)
     await post('/blueprint/confirm', { rev: 1 })
     expect((await post('/blueprint/replan', { request })).status).toBe(400)
@@ -752,7 +752,7 @@ describe('learner blueprint routes', () => {
     expect(await post('/blueprint/replan', { request })).toEqual({
       status: 200, json: { ok: true, prompted: false, promptReason: 'no live agent' },
     })
-    expect(prompt).toHaveBeenCalledWith(sessionId, 'Please revise my learning route as follows: ' + request)
+    expect(prompt).toHaveBeenCalledWith(sessionId, 'Please revise my learning route as follows: ' + request, true)
   })
 
   it('previews the same modules and warnings as saving without persisting or waking the tutor', async () => {

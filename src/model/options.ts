@@ -40,6 +40,20 @@ export function tidied({ options, answer }: { readonly options: readonly string[
   return { options: bare, answer: (found === undefined ? optionOf(bare, answer) : bare[options.indexOf(found)]) ?? answer }
 }
 
+/** 「ABD」「A、C」：题库里多选题的答案常这么写。 */
+const SEVERAL = /^\s*(?:选项|选|答案[是为:：]?)?\s*([A-F](?:\s*[、,，/和与及&]?\s*[A-F])+)\s*[.。]?\s*$/
+function lettersIn(options: readonly string[], answer: string): string[] | undefined {
+  const letters = SEVERAL.exec(answer)?.[1]?.match(/[A-F]/g)
+  // 线段 AB、基因型 AA 也是几个字母。选项里提到它的、不按顺序的，都不当成选项的编号
+  return letters?.every((letter, i) => i === 0 || letters[i - 1]! < letter) && !options.some((option) => plain(option).includes(plain(answer))) ? [...letters] : undefined
+}
+/** 小测的一道题：答案可以是一组。只剩一项的就是单选。 */
+export function keyed({ options, answer }: { readonly options: readonly string[]; readonly answer: string | readonly string[] }): { options: string[]; answer: string | string[] } {
+  const given = typeof answer === 'string' ? lettersIn(options, answer) ?? [answer] : answer
+  const found = [...new Set(given.map((one) => tidied({ options, answer: one }).answer))]
+  return { options: bareOptions(options), answer: found.length === 1 ? found[0]! : found }
+}
+
 /** 英文里句首的 A 多半是冠词；后面跟着动词的，才是在说选项 A。 */
 const ARTICLE = /^\s+(?!(?:is|was|and|or|has|does|would|could|can|gives|says|uses|forgets|ignores|mixes|adds|only|also|treats|assumes|confuses|fails|works|looks|comes|leaves|swaps)\b)[a-z]/
 const NTH = /(?:选项?|答案(?:是|为)?|第)\s*[(（]?[a-f](?![a-z0-9_])|第\s*[一二三四五六1-6]\s*(?:个\s*)?(?:选项|答案|项|个)(?!人|月|年|星期|例子|步|数|坐标|分量|方程|式|字|词|行|列|格|条件|因子|样本)|(?:最后|前|后|上述|以上|上面|下面)\s*[一二两三四]\s*(?:个\s*)?(?:选项|答案|项)|\b(?:first|second|third|fourth|fifth|last)\s+(?:option|choice|answer|one)\b|\b(?:option|choice|answer)\s*[(（]?(?:[A-F]|[1-6])\b/i

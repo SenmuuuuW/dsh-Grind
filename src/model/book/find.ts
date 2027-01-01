@@ -108,6 +108,12 @@ export function captionOf({ lines }: Pick<BookPage, 'lines'>, area: Spot): strin
 /** 说的是一张图的标题：图多半在它上面。 */
 export const overFigure = (snippet: string): boolean => /^\s*(图|fig)/i.test(snippet) && CAPTION.test(snippet)
 
+/** 只抄了标题的后半截，也是在说那张图：看它印在哪一行上。 */
+export function onFigure(page: Pick<BookPage, 'lines'>, snippet: string): boolean {
+  const first = findChars(page, snippet)?.[0]
+  return overFigure(snippet) || (first !== undefined && overFigure(textOf(page.lines[first.line]!)))
+}
+
 /** 一行的字。中间隔着一段空白的（表格的两格、公式和它的编号）空开，免得几个数粘成一个。 */
 export const lineText = ({ runs }: Pick<PageLine, 'runs'>): string => runs.map(([x, , text], i) => {
   const before = runs[i - 1]

@@ -22,7 +22,7 @@ export const LAYOUT_STYLES = `
 .dt2-mirror { height: 100%; overflow: auto; background: var(--dt2-board); }
 .dt2-loading { display: flex; height: 100%; align-items: center; justify-content: center; gap: 14px; color: var(--dt2-muted); }
 .dt2-empty { margin: auto; padding: 20px; color: var(--dt2-muted); text-align: center; }
-.dt2-error { margin: 0; color: var(--dt2-red); font-size: 13px; }
+.dt2-error { margin: 0; color: var(--dt2-red); font-size: 13px; } .dt2-error > small { display: block; margin-top: 4px; color: var(--dt2-muted); font-size: 12px; overflow-wrap: anywhere; user-select: text; }
 .dt2-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .dt2-muted { margin: 0; color: var(--dt2-muted); font-size: 13px; }
 `

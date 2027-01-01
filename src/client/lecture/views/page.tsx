@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { adrift, findOnPage, overFigure } from '../../../model/book/find.js'
+import { adrift, findOnPage, onFigure } from '../../../model/book/find.js'
 import type { Spot } from '../../../model/book/find.js'
 import { Face } from '../../book/clip.js'
 import { booksAway, booksSpread, useSheet } from '../../book/sheets.js'
@@ -57,13 +57,13 @@ function useGlide(top: number, ready: boolean): { readonly current: HTMLDivEleme
 /** 要圈的话在这一页上，只是不知道印在哪：写在纸的上面。整页很高，写在下面就看不见了。 */
 export function Said({ lines }: { readonly lines: readonly string[] }): ReactNode {
   const copy = useBookText()
-  return lines.length > 0 && <p className="dt2-wb-page-said">{copy.said}{lines.map((text, i) => <q key={i}>{text}</q>)}</p>
+  return lines.length > 0 && <p className="dt2-wb-page-said">{copy.said}{lines.map((text, i) => <q key={i}><Line text={text} /></q>)}</p>
 }
 
 /** 导师给的是百分之几，出了纸边的那一截不要。 */
-const areaOn = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }): Spot => ({ x: x / 100, y: y / 100, w: Math.min(w, 100 - x) / 100, h: Math.min(h, 100 - y) / 100 })
+export const areaOn = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }): Spot => ({ x: x / 100, y: y / 100, w: Math.min(w, 100 - x) / 100, h: Math.min(h, 100 - y) / 100 })
 /** 图里标的那一块，旁边写几个字。上面放不下就写在下面。 */
-function Beside({ mark, text, box, wide, player }: { readonly mark: { readonly beat: number }; readonly text: string; readonly box: Spot; readonly wide: number; readonly player: LecturePlayer }): ReactNode {
+export function Beside({ mark, text, box, wide, player }: { readonly mark: { readonly beat: number }; readonly text: string; readonly box: Spot; readonly wide: number; readonly player: LecturePlayer }): ReactNode {
   if (useProgress(player, mark.beat) === 0) return null
   return <span className="dt2-wb-page-note" style={{ left: Math.min(box.x, wide * 0.6), top: box.y > 30 ? box.y - 30 : box.y + box.h + 7, maxWidth: wide - Math.min(box.x, wide * 0.6) - 8 }}><Line text={text} /></span>
 }
@@ -93,9 +93,9 @@ export function PageCard({ item, player, width, look }: { readonly item: Extract
     const at = middleOf(found[i])
     if (at === undefined) return now
     // 看得舒服就不动；讲的是图的标题，就把它放低一点，露出上面的图
-    const [y, figure] = [at * high, overFigure(action.snippet ?? '')]
+    const [y, figure] = [at * high, page !== undefined && onFigure(page, action.snippet ?? '')]
     return y - now > shown * (figure ? 0.5 : 0.1) && y - now < shown * (figure ? 0.95 : 0.82) ? now : clamp(y - shown * (figure ? 0.88 : 0.4))
-  }, clamp((start ?? 0) * high - shown * 0.4))
+  }, clamp((start ?? 0) * high - shown * (page && focus && onFigure(page, focus) ? 0.88 : 0.4)))
   const [back, setBack] = useState<number>()
   useEffect(() => { setBack(undefined) }, [item.marks.length])
   useEffect(() => { const at = page && look ? middleOf(spotsOn(page, look.spots)) : undefined; if (at !== undefined) setBack(at) }, [look?.n])
@@ -113,7 +113,7 @@ export function PageCard({ item, player, width, look }: { readonly item: Extract
       </figcaption>
       <Said lines={unplaced} />
       {sheet === null ? (
-        <div className="dt2-wb-page-away" style={{ maxWidth: wide }}><p>{told}</p>{quoted.map((text, i) => <q key={i}>{text}</q>)}</div>
+        <div className="dt2-wb-page-away" style={{ maxWidth: wide }}><p>{told}</p>{quoted.map((text, i) => <q key={i}><Line text={text} /></q>)}</div>
       ) : (
         <div className="dt2-wb-page-view" data-above={top > 4 ? '' : undefined} data-below={top + shown < high - 4 ? '' : undefined} style={{ width: wide, height: shown }}>
           <div ref={paper} className="dt2-wb-page-paper" data-book={book} data-no={no} role="img" aria-label={label} style={{ width: wide, height: high }}>

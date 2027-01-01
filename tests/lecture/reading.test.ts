@@ -74,7 +74,7 @@ describe('自己读', () => {
     const { player } = setup([seg(1, [write('a'), bars, { say: '再说一句。' }])])
     player.play()
     const { beats } = player.getView()
-    const [group] = foldBoard(beats, true)
+    const [group] = foldBoard(beats, undefined, true)
     expect(group!.items.map(({ kind }) => kind)).toEqual(['said', 'write', 'bars', 'said', 'said'])
     expect(foldBoard(beats)[0]!.items.map(({ kind }) => kind)).toEqual(['write', 'bars'])
     const only = setup([seg(1, [bars])])
@@ -82,6 +82,6 @@ describe('自己读', () => {
     const alone = only.player.getView().beats
     expect(splitting(kindsIn(alone)).size).toBe(0)
     expect(splitting(kindsIn(alone, true)).size).toBe(1)
-    expect(pile(foldBoard(alone, true)[0]!.items, true, false)[0]!.notes.map(({ kind }) => kind)).toEqual(['said'])
+    expect(pile(foldBoard(alone, undefined, true)[0]!.items, true, false)[0]!.notes.map(({ kind }) => kind)).toEqual(['said'])
   })
 })

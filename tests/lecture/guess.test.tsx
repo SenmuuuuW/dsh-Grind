@@ -1,19 +1,21 @@
 // @vitest-environment jsdom
 /** 先猜再讲：猜不猜由学习者选；差在哪由程序算；不打分；选过就不再问。 */
-import { act } from 'react'
+import { act, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { sharedOf } from '../../src/host/lecture/share.js'
 import { checkTex } from '../../src/host/lecture/tools.js'
-import { checkSteps, salvage } from '../../src/model/lecture/check.js'
+import { checkSteps } from '../../src/model/lecture/check.js'
+import { salvage } from '../../src/model/lecture/salvage.js'
 import { barsStep, barsTop, GUESS_POINTS, guessFits, guessXs, judge, nailed, verdictText } from '../../src/model/lecture/guess.js'
 import { stateSummary } from '../../src/model/lecture/guide.js'
 import { layoutPlot } from '../../src/model/lecture/layout.js'
 import { SegmentSchema } from '../../src/model/lecture/schema.js'
 import type { Action, BarsAction, Guess, LectureView, PlotAction, Segment, Step } from '../../src/model/lecture/types.js'
 import type { LectureApi } from '../../src/client/lecture/api.js'
+import { usePan } from '../../src/client/lecture/jot/pan.js'
 import { LecturePlayer } from '../../src/client/lecture/player.js'
 import { setBoardPrefs } from '../../src/client/lecture/prefs.js'
 import { TurnNote } from '../../src/client/lecture/views/guess.js'
@@ -30,6 +32,24 @@ const segment = (part: Partial<Segment> = {}): Segment => ({
   steps: [step('桌上有一杯九十度的茶。', { type: 'write', id: 'cup', text: '茶 90 度' }), step('一开始掉得最猛。', tea), step('讲完了。')], ...part,
 })
 const lecture = (segments: Segment[], step = 0): LectureView => ({ lecture: { v: 1, sessionId: 'sess', topic: '热茶', locale: 'zh', createdAt: at, cursor: { segmentId: 's1', step } }, segments })
+
+describe('触屏上画线', () => {
+  it('手按在图上是画线，不是滚页面；按在别处照样能滚', async () => {
+    const page = document.createElement('div')
+    document.body.append(page)
+    const root = createRoot(page)
+    function Page(): React.ReactNode {
+      const board = useRef<HTMLDivElement>(null)
+      usePan(board, true, () => undefined)
+      return <div ref={board}><svg><g className="dt2-wb-draw"><rect /></g><circle className="dt2-wb-grab" /></svg><p>字</p></div>
+    }
+    await act(async () => { root.render(<Page />) })
+    const touch = (on: string): boolean => page.querySelector(on)!.dispatchEvent(Object.assign(new Event('touchstart', { bubbles: true, cancelable: true }), { touches: [{}] }))
+    expect([touch('rect'), touch('circle'), touch('p')]).toEqual([false, false, true])
+    await act(async () => root.unmount())
+    page.remove()
+  })
+})
 
 describe('差在哪', () => {
   const say = (guess: number[], action: PlotAction | BarsAction = tea): string => verdictText(action, guess, 'zh')

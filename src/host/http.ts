@@ -10,6 +10,7 @@ import { z } from 'zod'
 import type { GoalView } from '../model/derive.js'
 import { BlueprintValidationError, schemaIssues } from '../model/blueprint.js'
 import { LocaleSchema, MAX_ANSWER_LENGTH, SAFE_KEY } from '../model/schema.js'
+import type { Said } from './lecture/prompt.js'
 import { DtutorStore, StoreError } from './store.js'
 import { guarded } from './trust-fence.js'
 import { previewBlueprint, readBlueprint, requestDraft, writeBlueprint } from './http-blueprint.js'
@@ -33,7 +34,7 @@ export interface PromptResult {
 
 export interface HttpDeps {
   readonly store: DtutorStore
-  readonly prompt: (sessionId: string | undefined, text: string) => PromptResult
+  readonly prompt: (sessionId: string | undefined, text: string, said?: Said) => PromptResult
   /** 这个会话的导师是不是正在跑。是运行状态，不是推导结果，所以不放进 GoalView。 */
   readonly tutorRunning: (sessionId: string) => boolean
 }
@@ -167,7 +168,7 @@ export function createHttpHandler(deps: HttpDeps): ReturnType<typeof guarded> {
           locale: data.locale,
           intake,
         })
-        const prompt = deps.prompt(data.sessionId, startPromptText(view))
+        const prompt = deps.prompt(data.sessionId, startPromptText(view), true)
         return sendJson(res, 200, {
           ok: true,
           view,
@@ -236,7 +237,7 @@ export function createHttpHandler(deps: HttpDeps): ReturnType<typeof guarded> {
         const text = view.goal.locale === 'zh'
           ? '我结束了诊断，请总结并起草学习路线。'
           : 'I ended the diagnosis. Please summarize it and draft my learning route.'
-        const { prompted, reason } = deps.prompt(parsed.data.sessionId, text)
+        const { prompted, reason } = deps.prompt(parsed.data.sessionId, text, true)
         return sendJson(res, 200, { ok: true, view, prompted, ...(reason === undefined ? {} : { promptReason: reason }) })
       }
 

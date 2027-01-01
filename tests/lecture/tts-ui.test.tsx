@@ -290,3 +290,38 @@ it('试听语音出错时直接显示详细报错，并提供「让 DSH 解决�
     }),
   ])
 })
+
+it('接一家配音服务：选哪家、填 Key、把全部声音取回来挑一个，存的东西对', async () => {
+  const calls: Array<[string, Record<string, unknown> | undefined]> = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    calls.push([url, init?.body ? JSON.parse(String(init.body)) : undefined])
+    if (url.endsWith('/openai/voices')) return new Response(JSON.stringify({ ok: true, voices: [{ voice: 'es-MX-Nuevo', name: 'Nuevo', about: 'es-MX' }] }))
+    return new Response(JSON.stringify(makeState()))
+  })
+  await act(async () => { root.render(<><VoiceButton /><VoiceSettingsDialog /></>) })
+  const click = (selector: string, words?: string) => act(async () => { [...box.querySelectorAll<HTMLElement>(selector)].find((one) => !words || one.textContent!.includes(words))!.click() })
+  const fill = (selector: string, value: string) => act(async () => {
+    const input = box.querySelector<HTMLInputElement>(selector)!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await click('[data-dt2-action="voice"]')
+  await click('[role="tab"], .dt2-tts-tabs button', '其他服务')
+  await click('[data-dt2-tts="add-service"]')
+  await click('[data-dt2-tts="service-kind"]')
+  await click('[role="option"]', 'Azure')
+  await click('[data-dt2-tts="save-service"]')
+  expect(box.querySelector('[role="alert"]')!.textContent).toContain('还没填')
+
+  await fill('[data-dt2-field="key"]', 'my-key')
+  await click('[data-dt2-tts="fetch-voices"]')
+  expect(calls.at(-1)).toMatchObject(['/diagnostic-tutor/voice/openai/voices', { kind: 'azure', apiKey: 'my-key', extra: { region: 'eastasia' }, locale: 'zh' }])
+  await click('[data-dt2-tts="service-found"]')
+  await click('[role="option"]', 'Nuevo')
+  await click('[data-dt2-tts="save-service"]')
+  const saved = calls.at(-1)![1] as { kind: string; name: string; voices: { voice: string; name: string }[] }
+  expect(saved).toMatchObject({ kind: 'azure', name: '微软 Azure 语音', baseUrl: 'https://region.tts.speech.microsoft.com', apiKey: 'my-key' })
+  expect(saved.voices.at(-1)).toMatchObject({ voice: 'es-MX-Nuevo', name: 'Nuevo' })
+  expect(box.querySelector('[data-dt2-tts="service-form"]')).toBeNull()
+  expect(box.querySelector('select')).toBeNull()
+})

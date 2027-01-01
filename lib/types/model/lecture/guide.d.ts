@@ -1,3 +1,4 @@
+import type { Revise } from './chalk/types.js';
 import type { LectureView, Segment, Step } from './types.js';
 export interface Progress {
     /** 正在讲的那段课，还没开讲就没有。 */
@@ -46,6 +47,10 @@ export declare function nextHint(view: LectureView): string;
 export declare function prepAfter(view: LectureView): number | undefined;
 /** `段 id:第几步` 指的那一步。段被作废了、没有这一步，就没有。 */
 export declare function stepAt({ segments }: LectureView, key: string): Step | undefined;
+/** 插话时只能看到讲到的条件。后面备好的 tune 可能已经换了物体、质量和时刻。 */
+export declare function playedParts({ lecture, segments }: LectureView, _current: Segment | undefined): Segment[];
+/** Recompute the learner's copy from the actual playhead, never from a prepared future section. */
+export declare function editSummary(view: LectureView, edit: Revise): string;
 /** `next` 由课程给时用课程的：一节课讲完以后该出小测，不是停下。 */
 export declare function stateSummary(view: LectureView, next?: string, shortHint?: boolean): string;
 //# sourceMappingURL=guide.d.ts.map

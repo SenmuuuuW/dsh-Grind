@@ -13,6 +13,7 @@ import {
   SAFE_TTS_ID,
   isAllowedTtsUrl,
 } from './tts-types.js'
+import { kindOf } from './voices/kinds.js'
 
 export * from './tts-types.js'
 
@@ -58,12 +59,17 @@ export const OpenAiTtsVoiceSchema = z.object({
   model: z.string().trim().max(160).optional(),
 })
 
+export const VoiceKindSchema = z.string().refine((id) => kindOf(id) !== undefined, { message: 'unknown voice service' })
+export const VoiceExtraSchema = z.record(z.string().regex(/^[a-zA-Z]{1,24}$/), z.string().max(4000))
+
 export const OpenAiTtsEndpointSchema = z.object({
   id: z.string().regex(SAFE_TTS_ID),
+  kind: z.string().max(40).optional(),
+  extra: VoiceExtraSchema.optional(),
   name: z.string().trim().min(1).max(80),
   baseUrl: TtsUrlSchema,
-  apiKey: z.string().trim().max(400).optional(),
-  model: z.string().trim().min(1).max(160).default('tts-1'),
+  apiKey: z.string().trim().max(4000).optional(),
+  model: z.string().trim().max(160).default('tts-1'),
   responseFormat: z.enum(OPENAI_FORMATS).default('wav'),
   voices: z.array(OpenAiTtsVoiceSchema).max(64).default([]),
 })

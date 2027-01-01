@@ -32,6 +32,7 @@ import { ttsErrorText, useTtsText } from './text.js'
 export interface SamplePlayerHandle {
   readonly playingId: string | null
   readonly play: (choice: string) => void
+  readonly stop: () => void
 }
 
 export function GptSovitsTab({ player }: { readonly player: SamplePlayerHandle }): ReactNode {

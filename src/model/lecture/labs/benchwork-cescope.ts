@@ -1,3 +1,4 @@
+import {domain} from '../physics/controls.js'
 import {clamp,ctl,fmt,lab,stop,tex,type Params} from './lab-kit.js'
 import {npn,npnName,vSat} from './silicon-bjtload.js'
 
@@ -40,8 +41,8 @@ export const cescope=lab({
   cue:/共(?:射|发射极).{0,13}(放大|削顶|动态|波形|反相)|(?:三极管|BJT).{0,13}(?:削顶|动态工作点|交流放大|示波器)|放大(?:器|电路).{0,10}(?:截止|饱和)失真|common[ -]emitter.{0,15}(?:amplif|scope|clipp)|(?:npn|bjt).{0,20}(?:clipp|signal swing|ac gain)/i,
   why:['输入电流到达峰顶时，输出为什么走向谷底？','Why does output fall as the input rises?'],
   controls:[ctl('bias','基极偏置','Base bias',0,64,24,1,'µA'),ctl('amp','正弦幅值','Sine amplitude',0,48,32,1,'µA'),
-    ctl('vcc','电源 VCC','Supply VCC',3,9,5,.5,'V'),ctl('rc','集电极 RC','Collector RC',.5,3,1,.1,'kΩ'),
-    ctl('beta','放大系数 β','Current gain β',60,200,100,5)],
+    domain(ctl('vcc','电源 VCC','Supply VCC',3,9,5,.5,'V'),3,24),domain(ctl('rc','集电极 RC','Collector RC',.5,3,1,.1,'kΩ'),.5,10),
+    domain(ctl('beta','放大系数 β','Current gain β',60,200,100,5),20,200)],
   primary:'amp',duration:6,compare:['amp',12,32],
   fields:[['vce','管压降 VCE','Collector voltage VCE','V',4],['ib','基极电流','Base current','µA',5],
     ['ic','集电极电流','Collector current','mA',5],['drop','电阻压降','Resistor drop','V',5],
@@ -58,7 +59,7 @@ export const cescope=lab({
     (zh?`偏置 ${p.bias} µA，幅值 ${p.amp} µA。`:`Bias ${p.bias} µA, amplitude ${p.amp} µA. `)+
     `β = ${p.beta}, VCC = ${p.vcc} V, RC = ${p.rc} kΩ.`,
   hint:['拖蓝线波峰改幅值，拖左端改偏置。横拖下方游标，观察工作点在直线上移动。','Drag the blue crest for amplitude or the left end for bias. Slide the lower cursor and watch the dot move on the load line.'],
-  caption:['上轨显示基极电流，下轨显示集电极对地电压。空心圈是静态点 Q，实心点跟随同一时刻。','The upper trace shows base current and the lower one shows collector voltage. The open ring is the bias point Q. The solid dots follow the cursor.'],
+  caption:['上轨是基极电流，下轨是集电极电压。空心圈为 Q 点，实心点是当前值。模型取正弦频率 1 kHz、饱和压降 0.2 V。','Top trace shows base current, bottom shows collector voltage. Open ring = Q. Solid dots follow the cursor. Model assumes a 1 kHz sine and a 0.2 V saturation floor.'],
   assume:['理想基极电流驱动，负值截为零。NPN 发射极接地，β 恒定，饱和 VCE 取 0.2 V。忽略储存时间、结电容和示波器负载。','Ideal base current drive clipped at zero. Grounded NPN emitter, fixed β and 0.2 V saturation. Ignore storage, capacitance and scope loading.'],
   math:[tex`I_B=\max(0,I_{B0}+\hat I\sin(2\pi ft))`,
     tex`I_C=\min\left(\beta I_B,\frac{V_{CC}-0.2\,\mathrm V}{R_C}\right),\quad V_{CE}=V_{CC}-I_C R_C`],

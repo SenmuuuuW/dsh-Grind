@@ -5,11 +5,12 @@ import { solveDC } from '../../model/circuit/solve.js'
 
 export type Tool=Kind|'wire'|'remove'
 export type Change={ok:true; circuit:Circuit; select?:string|undefined}|Fault
-const code={resistor:'R',lamp:'L',switch:'S',source:'E',voltmeter:'V',ammeter:'A'}
+const code:Partial<Record<Kind,string>>={resistor:'R',lamp:'L',switch:'S',source:'E',voltmeter:'V',ammeter:'A'}
 const names=new Set(['A','B','C','D','E'])
 function nextId(d:Circuit,kind:Kind){
   const taken=new Set([...d.parts.map(p=>p.id),...(d.nodes??[]).map(n=>n.name)])
-  for(let k=1;k<=99;k++)if(!taken.has(code[kind]+k))return code[kind]+k
+  const head=code[kind]??'X'
+  for(let k=1;k<=99;k++)if(!taken.has(head+k))return head+k
   throw new Error('Too many parts')
 }
 function done(circuit:Circuit,select?:string):Change{

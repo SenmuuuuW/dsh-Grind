@@ -17,6 +17,7 @@ import { continueAs } from '../study/state.js'
 import { useText } from '../text.js'
 import { Icon } from '../ui/icons.js'
 import type { DraftIssue } from './diagnosing.js'
+import { SymbolTopic } from '../ui/symbol-pad.js'
 import { Diagnosing } from './diagnosing.js'
 import { DiagnosisResult } from './diagnosis-result.js'
 import { IntakeForm } from './intake.js'
@@ -56,13 +57,13 @@ export function GoalBoard({ sessionId, view, tutorRunning = true }: {
   // 起草后导师再改地图，覆盖判断可能变回未完成；有大纲时仍按诊断结束显示，待回答 / 待判定提示也不再出现
   if (!view.diagnosisComplete && view.blueprint === null) {
     return (
-      <Diagnosing
+      <SymbolTopic.Provider value={view.goal.text}><Diagnosing
         sessionId={sessionId}
         view={view}
         tutorRunning={tutorRunning}
         map={renderMap(null)}
         onDraftIssue={setDraftIssue}
-      />
+      /></SymbolTopic.Provider>
     )
   }
 

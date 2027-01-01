@@ -25,6 +25,8 @@ const POST_MOST = 40_000
 export const REST_MS = 4000
 
 export interface Jots {
+  /** 拿写在板上的去问导师。没有导师在的地方不给。 */
+  readonly ask?: (() => void) | undefined
   readonly list: readonly Jot[]
   /** 写在这样板书旁边的。 */
   readonly near: (at: string) => readonly Jot[]

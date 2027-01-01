@@ -11,6 +11,7 @@ import { BOARD_STYLES } from '../lecture/styles.js'
 import { Stage } from '../lecture/views/stage.js'
 import { Hero, Opening } from '../ui/hero.js'
 import { Icon } from '../ui/icons.js'
+import { SymbolTopic } from '../ui/symbol-pad.js'
 import { dayText, HalfwayBar } from './again.js'
 import { Check } from './check.js'
 import { Gauge } from './gauge.js'
@@ -27,6 +28,8 @@ import { useCourseText } from './text.js'
 import { useLocale } from '../text.js'
 import type { StageProps } from '../lecture/views/stage.js'
 import { Ways } from './ways.js'
+import { WorkPage, WorkSwitch } from './work.js'
+import { WORK_STYLES } from './work-styles.js'
 
 export interface CourseBoardProps {
   readonly sessionId: string
@@ -73,9 +76,9 @@ function useWalk(view: CourseView, lesson: LessonView): Pick<StageProps, 'onRevi
     onReview: next ? () => { void openLesson(next) } : showNotes, onHome: alone,
     end: { title: copy.done, facts: copy.doneFacts, main: next ? copy.next(next.title) : copy.page, home: copy.one },
     quick: { note: note?.id === id ? note.text : undefined, items: [
-      ...(depth === 'kept' ? [] : [{ key: 'faster', label: copy.faster, hint: copy.fasterHint, run: () => pace('faster') }]),
-      { key: 'slower', label: copy.slower, hint: copy.slowerHint, ask: copy.slowerAsk, ...(depth === 'lost' ? {} : { run: () => pace('slower') }) },
-      { key: 'one', label: copy.oneTab, run: alone },
+      ...(depth === 'kept' ? [] : [{ key: 'faster', label: copy.faster, brief: copy.brief.faster, hint: copy.fasterHint, run: () => pace('faster') }]),
+      { key: 'slower', label: copy.slower, brief: copy.brief.slower, hint: copy.slowerHint, ask: copy.slowerAsk, ...(depth === 'lost' ? {} : { run: () => pace('slower') }) },
+      { key: 'one', label: copy.oneTab, brief: copy.oneTab, hint: copy.oneHint, run: alone },
     ] },
   }
 }
@@ -96,7 +99,8 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
   const done = lesson.quiz?.done === true
   const walk = useWalk(view, lesson)
   if (tab === 'check') return <Check view={view} lesson={lesson} onChat={onChat} />
-  if (tab === 'quiz' || lesson.kind === 'test') return <Quiz key={lesson.id} view={view} lesson={lesson} onChat={onChat} />
+  if (tab === 'work' && lesson.work) return <WorkPage key={`${lesson.id}:${lesson.work.createdAt}`} view={view} lesson={lesson} work={lesson.work} onChat={onChat} />
+  if (tab === 'quiz' || tab === 'work' || lesson.kind === 'test') return <Quiz key={lesson.id} view={view} lesson={lesson} onChat={onChat} />
   if (telling !== null) return <Past lesson={lesson} no={telling} />
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={lessonKey(sessionId, lesson.id)}>
@@ -110,7 +114,7 @@ function Lesson({ view, lesson, signal, onChat, onSample }: CourseBoardProps & {
           busy, failed: error !== null, declined: declined.includes(lesson.id), onCheck: () => { void startCheck(lesson.id) }, onDecline: () => declineCheck(lesson.id),
         }}
         look={part} ask={question} askPoint={point} shareKey={lessonKey(sessionId, lesson.id)}
-        tune={{ body: <Ways course={view.course} /> }} learn={waysOf(view.course).learn} points={lesson.points} puzzle={lesson.ask} {...walk}
+        tune={{ body: <><Ways course={view.course} /><WorkSwitch course={view.course} /></> }} learn={waysOf(view.course).learn} points={lesson.points} puzzle={lesson.ask} {...walk}
       />
     </div>
   )
@@ -138,13 +142,13 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
     if (view.phase === 'picking') return <Piles view={view} />
     if (view.phase === 'gauging') return <Gauge view={view} onChat={onChat} />
     if (view.phase === 'textbooks' || view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
-    if (lesson && view.phase !== 'draft') return <Lesson {...props} view={view} lesson={lesson} />
+    if (lesson && view.phase !== 'draft') return <SymbolTopic.Provider value={view.course.topic}><Lesson {...props} view={view} lesson={lesson} /></SymbolTopic.Provider>
     if (state.piles && view.course.exam?.topics) return <Piles view={view} />
     return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} foot={foot} />
   }
   return (
     <div className="dt2-course" data-dt2-root="course" data-dt2-session={sessionId}>
-      <style>{BOARD_STYLES + COURSE_STYLES + GAUGE_STYLES}</style>
+      <style>{BOARD_STYLES + COURSE_STYLES + GAUGE_STYLES + WORK_STYLES}</style>
       {page()}
     </div>
   )

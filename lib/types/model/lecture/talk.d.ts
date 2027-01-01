@@ -7,6 +7,8 @@ export interface TalkInput {
     readonly wonder?: readonly string[] | undefined;
     readonly last?: boolean | undefined;
     readonly card?: LessonCard | undefined;
+    /** 首次独立提问被标成了插话，原图与全部内容照常核验，只允许延后交备课卡。 */
+    readonly deferCard?: boolean;
     readonly notes?: LessonSheet | undefined;
     /** 讲法（`TeachWay`，或者学习者自己写的话）。没说就当简单上手。 */
     readonly way?: string | undefined;
@@ -30,5 +32,5 @@ export declare const cardOf: (segments: readonly Segment[]) => LessonCard | unde
 /** 备课卡上的新词，哪几个还没说出口。 */
 export declare function unsaid(card: LessonCard, segments: readonly Segment[]): string[];
 /** `step: 0` 说的是整段。 */
-export declare function checkTalk({ kind, title, steps, wonder, last, card: sent, notes, way, learn, topic, zh, points, covers, before }: TalkInput): Issue[];
+export declare function checkTalk({ deferCard, kind, title, steps, wonder, last, card: sent, notes, way, learn, topic, zh, points, covers, before }: TalkInput): Issue[];
 //# sourceMappingURL=talk.d.ts.map

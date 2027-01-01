@@ -49,6 +49,7 @@ export function JotBar({ jots }: { readonly jots: Jots }): ReactNode {
       {paints?.map((color) => <button key={color} type="button" className="dt2-jot-dye" data-kind={jots.tool} data-color={color} data-dt2-jot-color={color} aria-pressed={jots.color === color} aria-label={copy.jotColors[color]} title={copy.jotColors[color]} onClick={() => jots.dye(color)} />)}
       <i />
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-jot="undo" disabled={!jots.undoable} aria-label={copy.jotUndo} title={copy.jotUndo} onClick={jots.undo}><Icon name="undo" /></button>
+      {jots.ask && jots.list.some(({ kind }) => kind === 'pen' || kind === 'text') && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-jot="ask" title={copy.jotAskTip} onClick={jots.ask}><Icon name="hand" size={16} />{copy.jotAsk}</button>}
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" data-dt2-jot="close" aria-label={copy.jotClose} title={copy.jotClose} onClick={jots.close}><Icon name="close" size={16} /></button>
       {jots.unsaved && <span role="status">{copy.jotUnsaved}</span>}
     </div>

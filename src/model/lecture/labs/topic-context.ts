@@ -2,6 +2,25 @@
 const motor=/电(?:动)?机|马达|\bmotors?\b/i
 const mos=/\bn?MOS(?:FET)?\b|MOS\s*管|场效应(?:管|晶体管)/i
 const short:readonly [RegExp,RegExp,string][]=[
+  [/^(?:零相关|不相关|零协方差|协方差为零|uncorrelated|zero covariance)$/i,/概率(?:论|统计)|独立性|随机变量|probability|random variables/i,'zerocov'],
+  [/^(?:ACK|NACK|应答位|第九拍|第9拍|开漏应答)$/i,/I(?:2|I)C|SDA|SCL/i,'iicwrite'],
+  [/^(?:判决边界|星座图|判决区|调制与解调|constellation)$/i,/QPSK|四相|正交相移键控|quadrature phase/i,'iqdecision'],
+  [/^(?:复合体\s*(?:I{1,3}|IV|[1-4])|电子传递|质子泵|质子回流|辅酶\s*Q|complex (?:I{1,3}|IV))$/i,/线粒体|氧化磷酸化|呼吸链|电子传递链|mitochondri|oxidative phosphorylation/i,'respchain'],
+  [/^(?:卷积|卷积的计算|convolution)$/i,/连续时间|连续信号|连续系统|冲激响应|矩形脉冲|continuous.time/i,'pulseconv'],
+  [/^(?:扭转|扭转角|切应力|剪应力|torsion)$/i,/圆轴|空心轴|实心轴|圆形截面|材料力学|circular shaft/i,'shafttwist'],
+  [/^(?:鞍点|二阶判别法|海森矩阵|黑塞矩阵|Hessian|saddle point)$/i,/二元函数|多元微积分|高等数学|多元函数|高数|calculus/i,'hessiancut'],
+  [/^(?:氧解离曲线|协同结合|氧饱和度|P50|Hill 方程|cooperative binding|oxygen saturation)$/i,/肌红蛋白|血红蛋白|生物化学|生化|globin|biochemistry/i,'oxybind'],
+  [/^(?:竞争性?抑制|非竞争性?抑制|反竞争性?抑制|抑制剂|米氏常数|Vmax|Km|初速)$/i,/酶|生物化学|生化|enzyme|biochemistry/i,'enzrate'],
+  [/^(?:抗饱和|限幅后的响应|执行器饱和|windup)$/i,/PID|积分器|闭环控制|closed.loop control/i,'pidclamp'],
+  [/^(?:反折|翻转再平移|离散卷积|卷积|convolution|flip and shift)$/i,/离散(?:时间|信号|序列)|序列卷积|卷积和|discrete.time|discrete signal/i,'foldsum'],
+  [/^(?:死点|内止点|外止点|dead cent(?:er|re))$/i,/曲柄|滑块机构|slider.crank/i,'slidercrank'],
+  [/^(?:节点法|零力杆|底杆受力|method of joints)$/i,/桁架|结构力学|truss|structural mechanics/i,'jointtruss'],
+  [/^(?:转发|旁路|数据前递|前递|转发优先级|forwarding|bypass)$/i,/数据冒险|流水线|计算机组成|计算机体系结构|data hazard|pipelining|processor pipeline/i,'bypassmux'],
+  [/^(?:第二次机会|时钟算法|clock|second chance)$/i,/操作系统|页面置换|虚拟内存|页框|operating system|page replacement/i,'clockpage'],
+  [/^(?:优先级继承|优先级翻转|优先级倒转|priority inheritance)$/i,/操作系统|调度|互斥锁|实时系统|operating system|mutex/i,'prioritylock'],
+  [/^(?:缓冲液|缓冲溶液|缓冲对|缓冲作用|缓冲容量|buffers?)$/i,/生化|化学|酸碱|溶液|\bpH\b|chemistry|acid.base/i,'bufferpair'],
+  [/^(?:等电点|两性离子|净电荷|isoelectric point|zwitterions?)$/i,/氨基酸|生物化学|生化|amino acid|biochem/i,'aminocharge'],
+  [/^(?:投入阶段|收益阶段|底物水平磷酸化|ATP收支|payoff phase)$/i,/糖酵解|糖解途径|glycolysis/i,'glycolysis'],
   [/^(?:左视图|俯视图|主视图|从左[侧边面]?看|从上[面方]?看|长对正|高平齐|宽相等|left view|top view|front view)$/i,/工程制图|机械制图|第一角|三视图|engineering drawing|first.angle/i,'firstangle'],
   [/^(?:剖面线|剖切|剖视|切到孔|孔径|section lines?|hatching|section cut)$/i,/工程制图|机械制图|剖视图|沉孔|engineering drawing|counterbore/i,'sectioncut'],
   [/^(?:短路|串并联|电阻化简|旁路|short circuit|bypass)$/i,/等效电阻|混联电路|电阻网络|resistive network/i,'netfold'],
@@ -94,4 +113,19 @@ export function contextualTopic(text:string,scope:string){
   const options=short.filter(([name,context])=>name.test(text)&&context.test(scope))
   if(options.length)return options.length===1?options[0]![2]:undefined
   return asked.find(([say,about,,not])=>say.test(text)&&about.test(scope)&&!not?.test(scope))?.[2]
+}
+
+/** 学生知道现象，不一定知道课本名称。同一个别名既用于备课选实验，也用于逐句核图。 */
+const observations:Record<string,RegExp>={
+  pidclamp:/(?:限幅|执行器|饱和).{0,18}PID|执行器.{0,12}(?:限幅|最大输出|上限).{0,18}积分|actuator.{0,20}windup/i,
+  foldsum:/线性卷积.{0,24}(?:序列|y\[)|(?:序列|\bx\[n\]).{0,30}线性卷积|(?:序列|离散卷积).{0,16}反折.{0,10}移位/i,
+  bypassmux:/数据冒险.{0,18}(?:旁路|前递|转发)|\b(?:EX\s*\/\s*MEM|MEM\s*\/\s*WB)\b/i,
+  jointslice:/三角形.{0,12}(?:联合密度|均匀分布|均匀取点|条件密度)|(?:条件密度|联合密度|均匀密度).{0,18}三角形|三角形区域.{0,14}固定\s*x.{0,10}竖[带条]/i,
+  hessiancut:/鞍点.{0,18}(?:沿坐标轴|对角线|截面|切开)|saddle point.{0,26}(?:cut|diagonal)/i,
+  aminocharge:/^(?:甘氨酸|赖氨酸|天冬氨酸|glycine|lysine|aspartic acid)$/i,
+  glycolysis:/葡萄糖.{0,26}(?:拆成|裂解|分成|变成|分裂成).{0,10}(?:三|3)\s*碳|glucose.{0,30}split.{0,20}(?:three|3)[- ]carbon/i,
+}
+export function classroomCue(name:string,pattern:RegExp):RegExp{
+  const also=observations[name]
+  return also?new RegExp('(?:'+pattern.source+')|(?:'+also.source+')','i'):pattern
 }

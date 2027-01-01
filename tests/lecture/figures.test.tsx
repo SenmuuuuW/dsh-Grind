@@ -5,7 +5,8 @@ import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { actionsOf, checkSteps, elementsOf, salvage } from '../../src/model/lecture/check.js'
+import { actionsOf, checkSteps, elementsOf } from '../../src/model/lecture/check.js'
+import { salvage } from '../../src/model/lecture/salvage.js'
 import { plainMath, unitsOf, parseInk, weightOf } from '../../src/model/lecture/ink.js'
 import { dropAt, layoutPlot, slopeAt } from '../../src/model/lecture/layout.js'
 import { apply, compose, det, layoutPlane, num, partway, passedOver, resolve, startOf, step, tipOf } from '../../src/model/lecture/plane.js'
@@ -123,7 +124,12 @@ describe('检查', () => {
     const before = [{ steps: steps(plane, { type: 'vector', target: 'p', name: 'w', x: 1, y: 1 }) }] as unknown as Segment[]
     const next = steps({ type: 'vector', target: 'p', name: 'q', combo: [{ of: 'w', by: 2 }] })
     expect(checkSteps({ kind: 'answer', steps: next, onBoard: elementsOf(before), drawn: actionsOf(before), checkTex })).toEqual([])
-    expect(salvage({ kind: 'answer', steps: next, onBoard: elementsOf(before), checkTex }).dropped).toEqual([1])
+    // The snapshot already includes w. A missing history list should not erase it.
+    const recovered = salvage({ kind: 'answer', steps: next, onBoard: elementsOf(before), checkTex })
+    expect(recovered.dropped).toEqual([])
+    expect(recovered.steps).toEqual(next)
+    const withoutW = elementsOf([{ steps: steps(plane) }])
+    expect(salvage({ kind: 'answer', steps: next, onBoard: withoutW, checkTex }).dropped).toEqual([1])
   })
   it('一段课只说不画，退回去重写', () => {
     const talk = Array.from({ length: 5 }, (): Step => ({ say: '说一句。' }))

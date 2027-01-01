@@ -8,6 +8,7 @@ import type { LessonView } from '../../model/course/types.js'
 import { Clip } from '../book/clip.js'
 import { useLocale } from '../text.js'
 import { Icon } from '../ui/icons.js'
+import { Line } from '../ui/words.js'
 import { showPiles } from './state.js'
 import { useCourseText } from './text.js'
 
@@ -18,7 +19,7 @@ export function AskedBefore({ lesson, exam }: { readonly lesson: LessonView; rea
   if (!exam || piles.length === 0) return null
   return (
     <ul className="dt2-asked" data-dt2-asked={piles.map(({ topic }) => topic.id).join(' ')}>
-      {piles.map(({ topic, times }) => <li key={topic.id}><Icon name="cut" size={15} /><button type="button" className="dt2-btn-link" data-dt2-topic={topic.id} onClick={() => showPiles(topic.id)}>{topic.name}</button><span>{copy.askedBefore(times, exam.papers.length)}</span></li>)}
+      {piles.map(({ topic, times }) => <li key={topic.id}><Icon name="cut" size={15} /><button type="button" className="dt2-btn-link" data-dt2-topic={topic.id} onClick={() => showPiles(topic.id)}><Line text={topic.name} /></button><span>{copy.askedBefore(times, exam.papers.length)}</span></li>)}
     </ul>
   )
 }

@@ -43,7 +43,7 @@ export function RemoveAsk({ topic, forever = false, onClose, onRemoved }: { read
   }
   return (
     <div className="dt2-remove-ask" role="alertdialog" aria-labelledby={id} data-dt2-remove-ask={forever ? 'forever' : 'bin'}>
-      <b id={id}>{forever ? copy.askForever(topic.title) : copy.ask(topic.title)}</b>
+      <b id={id}><Line text={forever ? copy.askForever(topic.title) : copy.ask(topic.title)} /></b>
       <p>{forever ? copy.foreverNote : copy.note(topic.mode)}</p>
       {state === 'failed' && <p className="dt2-error" role="alert">{copy.failed}</p>}
       <div className="dt2-row">

@@ -29,6 +29,7 @@ import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
 import { Pips, pointState, Track } from './track.js'
 import type { PointState, StopState } from './track.js'
+import { WorkLine } from './work.js'
 
 /** 上到哪了。只说事实。 */
 export function lessonState(copy: CourseCopy, lesson: LessonView, locale: Locale): string {
@@ -77,7 +78,7 @@ function Points({ lesson, draft }: { readonly lesson: LessonView; readonly draft
         {!draft && lesson.kind === 'lesson' && <small>{[mark.unfound && copy.pointStates.unfound, mark.asked > 0 ? copy.pointScore(mark.right, mark.asked) : !mark.unfound && copy.pointStates[state], (mark.slips?.length ?? 0) > 1 && copy.slipTimes(mark.slips!.length, mark.again?.mended === true)].filter(Boolean).join(' · ')}</small>}
         {mark.part !== undefined && state !== 'none' && <button type="button" className="dt2-btn-link" data-dt2-part={mark.part} disabled={busy} onClick={() => { void openLesson(lesson, 'board', mark.part, lesson.heardIn ?? null) }}>{copy.toPart}</button>}
         {!draft && mark.unfound && <button type="button" className="dt2-btn-link" data-dt2-make-up={no} disabled={busy} onClick={() => { void makeUp(lesson, no, copy.makeUpAsk(no, term || text)) }}>{copy.makeUp}</button>}
-        {!draft && view && !mark.unfound && <MendButton view={view} lesson={lesson} no={no} />}
+        {!draft && view && !mark.unfound && <span className="dt2-point-more"><MendButton view={view} lesson={lesson} no={no} /></span>}
       </li>
     )
   }
@@ -146,6 +147,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
       {lesson.goal && <p className="dt2-lesson-goal"><Line text={lesson.goal} /></p>}
       <Points lesson={lesson} draft={draft} />
       <PausedAt lesson={lesson} />
+      {!draft && <WorkLine lesson={lesson} lessons={lessons} />}
       {!draft && <Again lesson={lesson}><Actions lesson={lesson} main={false} />{lesson.kind === 'lesson' && lesson.taught && sessionId && <ShareButton lessonKey={lessonKey(sessionId, lesson.id)} title={lesson.title} />}</Again>}
     </article>
   )

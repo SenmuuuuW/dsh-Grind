@@ -25,6 +25,12 @@ it('分清主题和背景，按所学的章给正确 PDF，进阶版和译本不
   expect(topicOf('有机化学')).toBe('organic')
   expect(topicOf('人工智能，想看注意力机制')).toBe('attention')
   expect(topicOf('mail')).toBeUndefined()
+  // 平时问的是一个具体的东西，话里没有学科名
+  expect(['SN1 和 SN2 到底差在哪？为什么一个会把构型翻过来，另一个变成外消旋？我只学过有机的命名', '减数分裂和有丝分裂有什么区别', '原电池和电解池的电极反应怎么写', '熵到底是什么', '死锁是怎么发生的', '支持向量机的核函数', '楞次定律怎么判断感应电流方向', '角动量守恒为什么花滑收手会变快', '行列式的几何意义', '三极管怎么放大信号', 'p 值到底是什么意思', '拉格朗日乘数法为什么要让梯度平行'].map(topicOf))
+    .toEqual(['organic', 'cell', 'physChem', 'thermo', 'os', 'ml', 'induction', 'mechanics', 'linear', 'electronics', 'inference', 'multiCalc'])
+  // 问的是一个具体的小问题，也要认得出是哪门课
+  expect(topicOf('二叉搜索树里删掉一个有两个孩子的结点，为什么要找右子树里最小的来顶上？我会插入和查找')).toBe('algorithms')
+  expect(topicOf('求曲线 y = x³ − 3x 和直线 y = x 围成的面积')).toBe('integral')
   const cards = course('高考力学', { kind: 'review' }).textbooks!.cards!
   expect(cards[0]!.access).toBe('buy')
   expect(cards.some((item) => item.access === 'download')).toBe(true)

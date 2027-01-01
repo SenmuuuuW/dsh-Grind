@@ -151,7 +151,7 @@ export async function nameSheets({ books, onTable, examOf }: BookSide, sessionId
     const book = step.do?.type === 'page' ? own.find(({ id }) => id === (step.do as { book: string }).book) : undefined
     if (step.do?.type !== 'page' || !book) return step
     void books.draw(book.id, [step.do.page])
-    const name = shortName(book.name)
+    const name = shortName(book.name, 24, 40)
     return { ...step, do: { ...step.do, label: `${locale === 'zh' ? `《${name}》` : `${name}, `}${pageName(book, step.do.page, undefined, locale)}` } }
   }))
 }

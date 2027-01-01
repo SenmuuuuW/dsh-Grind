@@ -25,7 +25,8 @@ it('6 张板书与题面共用数据，中英讲稿均可播。直流接线说�
     expect(demosFor(blank(name),undefined,undefined),name).toContain('schematic')
   }
   for(const name of ['电容器充电','交流电路相位','交通枢纽','古诗词赏析','基尔霍夫辐射定律','KCl','Kirchhoff radiation law']){
-    expect(demosFor(blank(name),undefined,undefined)).not.toContain('schematic')
+    // 交流、电容的课也要当场画接线，只是不给它们直流求解的那一套
+    expect(demosFor(blank(name),undefined,undefined),name).not.toContain('For actual DC topology')
   }
 })
 it('先猜给实际读数，改线后重新计算；续讲的副本不能覆盖第一段，回答插话不能改原图',()=>{

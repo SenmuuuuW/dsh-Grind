@@ -1,18 +1,25 @@
 /** 题图只传 circuit。答完或在课堂里才传结果。未答时连 title 和圈选文字里也不能出现读数。 */
 import { useId, useMemo, useRef } from 'react'
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react'
+import { DRAWN_KINDS, drawnOnly, litLeads, pinsOf } from '../../model/circuit/drawn.js'
+import type { DrawnKind } from '../../model/circuit/drawn.js'
 import { between, layout, meter, num, partName, pin } from '../../model/circuit/plan.js'
+import { namesOnFigure } from '../../model/lecture/quantity-names.js'
 import type { Circuit, Part } from '../../model/circuit/plan.js'
 import type { Solved } from '../../model/circuit/solve.js'
 import { spot } from '../lecture/circle/spots.js'
+import { Label } from '../ui/label.js'
 import { useLocale } from '../text.js'
 import { gridPoint, label, page, point, route } from './paper.js'
 import type { Glyph, Note } from './paper.js'
+import { EndMark, GAP, ThreePin, TwoPin } from './symbols.js'
 
 export interface DrawingProps{
   circuit:Circuit
   result?:Solved|undefined
   emphasis?:readonly string[]|undefined
+  /** 点亮的几样是电流依次走过的，中间的导线一起亮。 */
+  along?:boolean
   pins?:readonly string[]|undefined
   paths?:boolean|undefined
   running?:boolean|undefined
@@ -28,17 +35,21 @@ function press(label:string,go:(()=>void)|undefined){
   return go?{role:'button',tabIndex:0,'aria-label':label,className:'dt2-dc-hot',onClick:go,
     onKeyDown:(e:KeyboardEvent<SVGGElement>)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();go()}}}:{}
 }
-function Caption({note,paint,id}:{note:Note;paint:string;id:string}){
-  const {x,y,size,lines,fit}=note
+/** 编号统一写成一个字母带下标：R₁、Q₁、R_G1、V_CC。 */
+const subscript=(name:string)=>name.length>1?`${name[0]}_(${name.slice(1)})`:name
+const DRAWN:ReadonlySet<string>=new Set(DRAWN_KINDS)
+function Caption({note,paint,id,low=false}:{note:Note;paint:string;id:string;low?:boolean}){
+  const {x,y,size,sub,gap,lines,fit}=note,tall=size+gap+(lines.length-1)*sub
   return <g data-dc-label={id} aria-hidden="true" fill={paint} textAnchor="middle" stroke="none">
-    {lines.map((txt,i)=><text key={i} fontSize={size} fontWeight={i?520:650}
-      x={x} y={y+(i-(lines.length-1)/2)*size+size*.34} {...(fit&&i===lines.length-1?{textLength:fit,lengthAdjust:'spacingAndGlyphs'}:{})}>{txt}</text>)}
+    {lines.map((txt,i)=><text key={i} fontSize={i?sub:size} fontWeight={i?520:650}
+      x={x} y={y-tall/2+(i?size+gap+(i-1)*sub+sub*.84:size*.84)} {...(fit&&i===lines.length-1?{textLength:fit,lengthAdjust:'spacingAndGlyphs'}:{})}>{low?<Label text={i===0&&txt===txt.trim()&&/^[A-Za-z]{1,5}\d{0,2}$|^r[πβ]$/.test(txt)?subscript(txt):namesOnFigure(txt,true)}/>:txt}</text>)}
   </g>
 }
 
 function Symbol({item,pattern,lit}:{item:Glyph;pattern:string;lit:boolean}){
   const {part:p,angle}=item
   const circle=<circle r={19} fill="var(--dc-paper)"/>
+  if(DRAWN.has(p.kind))return <TwoPin kind={p.kind as DrawnKind} angle={angle}/>
   const plus=<g strokeWidth="2" strokeLinecap="round"><path d="M-28 -15h10m-5 -5v10"/><path d="M18 -15h10" transform={`rotate(${-angle} 23 -15)`}/></g>
   switch(p.kind){
     case 'source': return <><path d="M-23 0H-5M5 0H23M-5 -20V20M5 -10V10" strokeWidth={3}/>{plus}</>
@@ -63,11 +74,11 @@ function Symbol({item,pattern,lit}:{item:Glyph;pattern:string;lit:boolean}){
   }
 }
 
-function details(p:Part,zh:boolean,s?:Solved){
-  const value=label(p)
+function details(p:Part,zh:boolean,s?:Solved,low=false){
+  const value=p.note??(p.kind==='resistor'&&p.value===undefined&&low?'':label(p))
   const state=p.kind!=='switch'?'':p.closed===undefined?(zh?'状态未知':'state hidden'):p.closed?(zh?'闭合':'closed'):(zh?'断开':'open')
   const reading=s?.part[p.id]
-  const poles=(p.kind==='source'||meter(p))?'+ '+p.a+' − '+p.b:p.a+'–'+p.b
+  const poles=(p.kind==='source'||meter(p))?'+ '+p.a+' − '+p.b:pinsOf(p).join('–')
   const q=[p.id,partName(p,zh),value,state,poles]
   if(reading){
     if(p.kind!=='voltmeter')q.push(num(p.kind==='source'?-reading.amps:reading.amps)+' A')
@@ -83,14 +94,16 @@ function terminal(e:PointerEvent<SVGGElement>,fallback:string){
   return Math.hypot(v.x-p.x,v.y-p.y)>60?undefined:end
 }
 
-export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,inspect,watch,wire,connect,anchor}:DrawingProps):ReactNode{
+export function Drawing({circuit:d,result:s,emphasis,along=false,pins,paths,running,select,inspect,watch,wire,connect,anchor}:DrawingProps):ReactNode{
   const zh=useLocale()==='zh'
   const guide=useRef<SVGPathElement>(null)
   const tag=useId().replace(/[^a-zA-Z0-9-]/g,'')
   const g=useMemo(()=>s?.graph??layout(d),[s,d])
   const paper=useMemo(()=>g.ok?page(d,g,!!connect):null,[d,g,!!connect])
+  const lit=useMemo(()=>along&&g.ok&&emphasis?litLeads(d,g.leads,emphasis):new Set<number>(),[along,d,g,emphasis?.join()])
   if(!g.ok||!paper)return <span role="alert">{zh?'这张图的接线无法显示。':'Cannot draw this wiring.'}</span>
-  const {items,names,captions,box,W,H}=paper
+  const {items,names,captions,tips,heads,box,W,H}=paper,low=drawnOnly(d)
+  const onWay=new Set(g.leads.flatMap((l,i)=>lit.has(i)?[l.a,l.b]:[]))
   const net=pins?.length&&s?pins.map(q=>s.group[q]):[]
   const color=(q:string)=>s&&net.includes(s.group[q])?net.indexOf(s.group[q])===0?warm:sea:undefined
   const lively=(amps:number)=>!!paths&&!!s&&Math.abs(amps)>Math.abs(s.total)*1e-10
@@ -101,8 +114,8 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,i
       style={{animationDuration:seconds+'s',animationDirection:current<0?'reverse':'normal'}}/>
   }
   const interactive=!!(select||inspect||wire||connect)
-  const title=zh?'直流电路图':'DC circuit diagram'
-  const desc=[...d.parts.map(p=>details(p,zh,s)),...(d.wires??[]).map(w=>(zh?'导线 ':'wire ')+w),
+  const title=low?(zh?'电路图':'Circuit diagram'):zh?'直流电路图':'DC circuit diagram'
+  const desc=[...d.parts.map(p=>details(p,zh,s,low)),...(d.wires??[]).map(w=>(zh?'导线 ':'wire ')+w),
     ...(d.nodes??[]).map(n=>n.name+' = '+n.at)].join(zh?'。':'. ')
   return <svg className="dt2-dc-paper" data-dc-drawing="" data-running={!!running} viewBox={box} width={W} height={H} role={interactive?'group':'img'}
     aria-label={interactive?title:title+' · '+desc} style={{maxWidth:Math.max(382,W)+'px'}}>
@@ -119,11 +132,11 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,i
         const name=(zh?'导线 ':'wire ')+l.a+'–'+l.b+(s?' · '+num(I)+' A':'')
         const tint=color(l.a)
         const cross=g.bridges.some(j=>j.wire===l.wire)
-        const style=tint??(lively(I)?accent:ink)
+        const style=tint??(lit.has(i)?warm:lively(I)?accent:ink)
         return <g key={'l'+i} data-lead={l.wire} stroke={style} {...spot('lead'+i,name,'line')} {...press(name,wire?()=>wire(l.wire):undefined)}>
           {cross&&<path d={path} stroke="var(--dc-paper)" strokeWidth="10"/>}
           {tint&&<path d={path} strokeWidth="10" opacity=".15"/>}
-          <path d={path} strokeWidth={tint?3.8:2.65}/>
+          <path d={path} strokeWidth={tint?3.8:lit.has(i)?3.2:2.65}/>
           {flow(path,I)}
           {wire&&<path d={path} stroke="transparent" strokeWidth="29"/>}
         </g>
@@ -133,9 +146,16 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,i
         const current=s?.part[p.id]?.amps??0
         const bright=emphasis?.includes(p.id)
         const stroke=bright?warm:lively(current)?accent:ink
-        const l=length/2,gap=p.kind==='resistor'?24:p.kind==='source'?23:p.kind==='switch'?22:19
+        if(item.tri)return <g key={p.id} data-part={p.id} {...spot('part'+p.id,details(p,zh,s,low))}>
+          <g stroke={stroke} color={stroke}>
+            {bright&&<circle cx={x} cy={y} r={p.kind==='opamp'?68:46} fill={warm} opacity=".105" stroke="none"/>}
+            <ThreePin part={p} tri={item.tri}/>
+          </g>
+          <Caption note={captions.get(p.id)!} paint={bright?warm:ink} id={p.id} low={low}/>
+        </g>
+        const l=length/2,gap=GAP[p.kind]??19
         const path=`M${-l} 0H${-gap}M${gap} 0H${l}`
-        const name=details(p,zh,s)
+        const name=details(p,zh,s,low)
         const direct=!!select&&p.kind==='switch'
         const arrow=Math.sign(current)
         const t=-(gap+l)/2*arrow
@@ -149,7 +169,7 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,i
             {lively(current)&&l>gap+19&&<path d="M-5 -5L5 0L-5 5Z" transform={`translate(${t} 0) scale(${arrow} 1)`} fill={stroke} stroke="none"/>}
             {select&&<rect className="dt2-dc-handle" x={-Math.min(41,l-2)} y={-28} width={2*Math.min(41,l-2)} height={56} rx="9" stroke="transparent" fill="transparent"/>}
           </g>
-          <Caption note={captions.get(p.id)!} paint={bright?warm:ink} id={p.id}/>
+          <Caption note={captions.get(p.id)!} paint={bright?warm:ink} id={p.id} low={low}/>
         </g>
       })}
     </g>
@@ -164,8 +184,15 @@ export function Drawing({circuit:d,result:s,emphasis,pins,paths,running,select,i
         {(explore||q===watch)&&<circle cx={x} cy={y} r={q===watch?13:10} fill="none" stroke={q===watch?warm:accent}
           strokeWidth={q===watch?2.8:1.7} opacity={q===watch?1:.65}/>}
         {paint&&<circle cx={x} cy={y} r="10" fill={paint} opacity=".2"/>}
-        {paint===sea?<rect x={x-5} y={y-5} width={10} height={10} fill={sea}/>:<circle cx={x} cy={y} r={g.dots.includes(q)?5.8:4} fill={paint??ink}/>}
-        {node&&<Caption note={node} paint={paint??ink} id={'node'+q}/>}
+        {paint===sea?<rect x={x-5} y={y-5} width={10} height={10} fill={sea}/>:<circle cx={x} cy={y} r={g.dots.includes(q)?5.8:4} fill={paint??(onWay.has(q)?warm:ink)}/>}
+        {node&&<Caption note={node} paint={emphasis?.includes(d.nodes!.find(n=>n.at===q)!.name)?warm:paint??ink} id={'node'+q} low={low}/>}
+      </g>
+    })}
+    {d.ends?.map(end=>{
+      const tip=tips.get(end.at),bright=!!end.name&&emphasis?.includes(end.name),paint=bright?warm:ink
+      return <g key={'end'+end.at} data-end={end.is} stroke={paint} strokeWidth="2.65" fill="none" strokeLinecap="round" {...spot('end'+end.at,end.name??(zh?'接地':'ground'))}>
+        <EndMark end={end} at={point(end.at)} way={heads.get(end.at)!}/>
+        {tip&&<Caption note={tip} paint={paint} id={'end'+end.at} low/>}
       </g>
     })}
     {connect&&<g className="dt2-dc-pins">

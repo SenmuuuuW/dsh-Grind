@@ -1,8 +1,72 @@
 // Chrome 的 CDP pipe 使用 NUL 分隔 JSON。管道和浏览器配置目录由单次运行独占。
 import { spawn } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+
+export function resolveChrome(opts = {}) {
+  const env = opts.env ?? process.env
+  const platform = opts.platform ?? process.platform
+  const home = opts.home ?? homedir()
+  const exists = opts.exists ?? existsSync
+  const readDir = opts.readDir ?? readdirSync
+
+  if (env.CHROME_PATH) return env.CHROME_PATH
+  if (platform === 'darwin') {
+    return '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+  }
+  if (platform === 'win32') {
+    const localAppData = env.LOCALAPPDATA || join(home, 'AppData', 'Local')
+    const programFiles = env.PROGRAMFILES || 'C:\\Program Files'
+    const programFilesX86 = env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)'
+    const winCandidates = [
+      join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      join(programFilesX86, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      join(localAppData, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      join(programFiles, 'Chromium', 'Application', 'chrome.exe'),
+      join(localAppData, 'Chromium', 'Application', 'chrome.exe'),
+    ]
+    for (const bin of winCandidates) {
+      if (exists(bin)) return bin
+    }
+    const pwCache = join(localAppData, 'ms-playwright')
+    if (exists(pwCache)) {
+      const dirs = readDir(pwCache).filter(d => d.startsWith('chromium-')).sort().reverse()
+      for (const dir of dirs) {
+        for (const rel of ['chrome-win64/chrome.exe', 'chrome-win/chrome.exe']) {
+          const bin = join(pwCache, dir, rel)
+          if (exists(bin)) return bin
+        }
+      }
+    }
+    throw new Error('找不到可用的 Chrome/Chromium，请安装或通过 CHROME_PATH 指定路径')
+  }
+  const candidates = [
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/usr/local/bin/google-chrome',
+    '/usr/local/bin/chromium',
+    '/snap/bin/chromium',
+  ]
+  for (const bin of candidates) {
+    if (exists(bin)) return bin
+  }
+  const pwCache = join(home, '.cache', 'ms-playwright')
+  if (exists(pwCache)) {
+    const dirs = readDir(pwCache).filter(d => d.startsWith('chromium-')).sort().reverse()
+    for (const dir of dirs) {
+      for (const rel of ['chrome-linux64/chrome', 'chrome-linux/chrome']) {
+        const bin = join(pwCache, dir, rel)
+        if (exists(bin)) return bin
+      }
+    }
+  }
+  throw new Error('找不到可用的 Chrome/Chromium，请安装或通过 CHROME_PATH 指定路径')
+}
 
 export async function until(test, label, signal, limit = Infinity) {
   const end = Date.now() + limit
@@ -21,8 +85,9 @@ export async function openBrowser(root, url, signal) {
   const acceptLanguage = english ? 'en-US,en' : 'zh-CN,zh'
   const systemLocale = english ? 'en_US.UTF-8' : 'zh_CN.UTF-8'
   const profile = await mkdtemp(join(root, 'tmp', 'chrome-'))
-  const chrome = spawn(process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+  const chrome = spawn(resolveChrome(), [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    ...(process.platform === 'linux' && process.env.DTUTOR_E2E_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
     '--use-mock-keychain', '--password-store=basic',
     '--disable-background-networking', '--disable-sync', '--remote-debugging-pipe',
     // 假麦克风：放一段录好的声音，不碰真的麦克风。Chrome 的声音进程平时读不到这个文件，关掉它的沙箱才行

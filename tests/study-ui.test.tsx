@@ -14,7 +14,7 @@ import { createStudyHost, openableSessions } from '../src/client/study/host.js'
 import { bindStudyHost, closeSample, continueAs, editDraft, getStudy, goHome, loadTopic, NoWorkspaceError, openSample, openTopic, resetStudyForTests, showBoard, showChat, shownMode, startTopic, switchMode, type StudyHost } from '../src/client/study/state.js'
 import { studyText, whenText } from '../src/client/study/text.js'
 import { RELEASES } from '../src/client/study/releases.js'
-import { levelOf } from '../src/client/study/today.js'
+import { levelOf, Today } from '../src/client/study/today.js'
 import { setLocale } from '../src/client/text.js'
 import { localDay } from '../src/model/course/types.js'
 import type { StudyTopic } from '../src/model/study.js'
@@ -169,10 +169,22 @@ describe('home page', () => {
   })
 
   it('does not say "0 days" before the record is read', async () => {
-    const waiting = $(await render(<Home />), '.dt2-today-log')
-    expect(waiting.dataset.waiting).toBeUndefined()
+    const alone = $(await render(<Today />), '.dt2-today-log')
+    const home = await render(<Home />)
+    expect($(home, '.dt2-today-log').dataset.waiting).toBeUndefined()
+    // 还不知道是不是第一次来：日历和输入框都先不画，免得画好又被挤下去
     await act(async () => { resetStudyForTests() })
-    expect(waiting.dataset.waiting).toBe('')
+    expect(home.querySelector('.dt2-today-log')).toBeNull()
+    expect(home.querySelector('[data-dt2-form="new-topic"]')).toBeNull()
+    expect(alone.dataset.waiting).toBe('')
+  })
+
+  it('第一次来的先看到「想学什么」，日历在下面；学过的还是先看日历', async () => {
+    const before = (home: HTMLElement): boolean => ($(home, '[data-dt2-form="new-topic"]').compareDocumentPosition($(home, '.dt2-today-log')) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    expect(before(await render(<Home />))).toBe(true)
+    server = { a: topic('a', 'CPU 取数') }
+    await act(async () => { resetStudyForTests() })
+    expect(before(await render(<Home />))).toBe(false)
   })
 
   it('puts the latest topic first, keeps every topic on the shelf, and leaves out conversations that are gone', async () => {
@@ -194,6 +206,28 @@ describe('home page', () => {
     expect(home.querySelectorAll('.dt2-shelf [data-dt2-topic]')).toHaveLength(11)
   })
 
+  async function searchShelf(home: HTMLElement, words: string): Promise<void> {
+    const input = $(home, '.dt2-search input')
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, words)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+
+  it('keeps an active search clearable after deleting the seventh topic', async () => {
+    server = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`s${i}`, topic(`s${i}`, i === 6 ? '光合作用' : `导数 ${i}`)]))
+    const home = await render(<Home />)
+    await searchShelf(home, '光合')
+    await press($(home, '.dt2-shelf [aria-haspopup="menu"]'))
+    await press($(home, '[data-dt2-do="trash"]'))
+    await press($(home, '[data-dt2-action="remove-yes"]'))
+    expect(home.querySelector('[data-dt2-topic]')).toBeNull()
+    await searchShelf(home, '')
+    expect(home.querySelector('.dt2-search')).toBeNull()
+    await press($(home, '.dt2-binder-all'))
+    expect(home.querySelectorAll('[data-dt2-topic]')).toHaveLength(6)
+  })
+
   it('finds a topic by typing, and by whether it is finished', async () => {
     const done = { teach: { ready: true, finished: true } }
     server = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`s${i}`, topic(`s${i}`, i === 5 ? '光合作用' : `导数 ${i}`, i === 2 ? done : {})]))
@@ -202,41 +236,63 @@ describe('home page', () => {
     await press($(home, '[data-dt2-kind="done"]'))
     expect(listed()).toEqual(['s2'])
     await press($(home, '[data-dt2-kind="all"]'))
-    const search = $(home, '.dt2-search input') as HTMLInputElement
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, '光合'); search.dispatchEvent(new Event('input', { bubbles: true })) })
+    await searchShelf(home, '光合')
     expect(listed()).toEqual(['s5'])
   })
+
+  async function manage(row: HTMLElement, action: string): Promise<void> {
+    await press($(row, '[aria-haspopup="menu"]'))
+    await press($(row, `[data-dt2-do="${action}"]`))
+  }
+
+  async function rename(row: HTMLElement, title: string): Promise<void> {
+    await manage(row, 'edit')
+    const input = $(row, 'input') as HTMLInputElement
+    input.value = title
+    await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+  }
 
   it('pins, renames and puts away a topic, and never offers a put-away one to continue', async () => {
     server = { a: topic('a', '导数'), b: topic('b', '光合作用'), c: topic('c', '罗马共和国') }
     const home = await render(<Home />)
-    const menu = async (id: string, what: string): Promise<void> => {
-      const row = $(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!
-      await press($(row, '[aria-haspopup="menu"]'))
-      await press($(row, `[data-dt2-do="${what}"]`))
-    }
     const second = $(home, '.dt2-shelf [data-dt2-topic]').dataset.dt2Topic!
-    await menu(second, 'pin')
+    const row = () => $(home, `.dt2-shelf [data-dt2-topic="${second}"]`).parentElement!
+    await manage(row(), 'pin')
     expect($(home, '[data-dt2-subject]').dataset.dt2Subject).toBe('pinned')
-    await menu(second, 'edit')
-    const name = $(home, '.dt2-topic input') as HTMLInputElement
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, '期末要考的'); name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    await rename(row(), '期末要考的')
     expect($(home, `.dt2-shelf [data-dt2-topic="${second}"]`).textContent).toContain('期末要考的')
-    await menu(second, 'box')
+    await manage(row(), 'box')
     expect(home.querySelector(`.dt2-shelf [data-dt2-topic="${second}"]`)).toBeNull()
     await press($(home, '[data-dt2-kind="away"]'))
     expect(home.querySelector(`.dt2-shelf [data-dt2-topic="${second}"]`)).not.toBeNull()
     expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ pinned: true }, { title: '期末要考的' }, { away: true }])
   })
 
+  it('lets the only course be renamed, put away and brought back from the resume card', async () => {
+    server = { a: topic('a', '数学入门', { mode: 'course', teach: null, course: { kind: 'short', phase: 'learning', total: 10, done: 0 } }) }
+    const home = await render(<Home />)
+    expect(home.querySelector('.dt2-shelf')).toBeNull()
+    const card = $(home, '.dt2-resume')
+    await rename(card, '离散数学')
+    expect($(card, '.dt2-resume-name').textContent).toContain('离散数学')
+    await manage(card, 'box')
+    expect(home.querySelector('.dt2-resume')).toBeNull()
+    // 外面没有别的课，直接看到收起来的那门，方便放回来
+    expect($(home, '[data-dt2-kind="away"]').getAttribute('aria-pressed')).toBe('true')
+    expect($(home, '.dt2-shelf [data-dt2-topic="a"]').textContent).toContain('离散数学')
+    await press($(home, '[data-dt2-kind="all"]'))
+    expect(home.querySelector('[data-dt2-topic="a"]')).toBeNull()
+    await press($(home, '[data-dt2-kind="away"]'))
+    await manage($(home, '.dt2-shelf .dt2-topic'), 'box')
+    expect($(home, '.dt2-resume-name').textContent).toContain('离散数学')
+    expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ title: '离散数学' }, { away: true }, { away: false }])
+  })
+
   it('asks before deleting, can undo it, and erases for good only from the recently deleted ones', async () => {
     server = { a: topic('a', '导数'), b: topic('b', '光合作用') }
     const home = await render(<Home />)
     const rows = (): string[] => [...home.querySelectorAll<HTMLElement>('.dt2-shelf [data-dt2-topic]')].map((row) => row.dataset.dt2Topic!).sort()
-    const askFor = async (id: string): Promise<void> => {
-      await press($($(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!, '[aria-haspopup="menu"]'))
-      await press($(home, '[data-dt2-do="trash"]'))
-    }
+    const askFor = (id: string) => manage($(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!, 'trash')
     await askFor('a')
     expect($(home, '[role="alertdialog"]').textContent).toContain('删除「导数」？')
     await press($(home, '[data-dt2-action="remove-no"]'))
@@ -366,7 +422,13 @@ describe('starting a topic', () => {
     answers['course/start'] = () => ({ status: 500, body: { ok: false, error: { code: 'internal' } } })
     const home = await render(<Home />)
     await act(async () => { editDraft({ topic: 'HTTP 缓存' }); await startTopic() })
-    expect($(home, '[role="alert"]').textContent).toBe('没有开始成功，写好的内容还在，请再试一次。')
+    expect($(home, '[role="alert"]').textContent).toBe('没有开始成功，写好的内容还在，请再试一次。还是不行的话，把这一行截图发给我们：internal')
+    answers['course/start'] = () => ({ status: 404, body: { ok: false, error: { code: 'not-found', message: 'a material is no longer on this computer' } } })
+    await act(startTopic)
+    expect($(home, '[role="alert"]').textContent).toContain('已经不在这台电脑上了')
+    host({ newSession: vi.fn(async () => { throw new DOMException('aborted', 'AbortError') }) })
+    await act(startTopic)
+    expect($(home, '[role="alert"]').textContent).toContain('等了很久没有回应')
     expect(($(home, 'textarea[name="topic"]') as HTMLTextAreaElement).value).toBe('HTTP 缓存')
     host({ newSession: vi.fn(async () => { throw new NoWorkspaceError() }) })
     await act(startTopic)
@@ -537,10 +599,15 @@ describe('main panel', () => {
     await press($(at, 'button'))
     expect(back).toHaveBeenCalledTimes(1)
   })
-  it('shows the home page in an ordinary conversation', async () => {
+  it('shows the home page in an ordinary conversation and keeps a drag area while loading and after', async () => {
     host()
     resetStudyForTests({ place: 'study' })
-    expect($(await render(panel('plain')), '[data-dt2-root]').dataset.dt2Root).toBe('home')
+    let release!: () => void
+    hold = new Promise((resolve) => { release = resolve })
+    const at = await render(panel('plain'))
+    expect($(at, '[data-dt2-root="loading"] > [data-window-drag]').childElementCount).toBe(0)
+    await act(async () => { release() })
+    expect($(at, '[data-dt2-root="home"] > [data-window-drag]').childElementCount).toBe(0)
   })
 })
 

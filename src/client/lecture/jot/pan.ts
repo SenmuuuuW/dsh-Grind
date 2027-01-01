@@ -9,9 +9,13 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 export const EDGE = 520
 /** 挪过这么多才算拖，手抖一下不算。 */
 const SLACK = 4
+/** 手指停下多久，才轮到白板自己滚。松了手还会滑一段，每滑一下重新算；一直按着不动，最多等这么久。 */
+const [GLIDE_MS, RESTING_MS] = [400, 4000]
 /** 按在这些上面是选字、点按钮、玩图，不是拖白板。 */
 const CONTENT = '.dt2-wb-item, .dt2-wb-group-head, .dt2-wb-answer-head, .dt2-wb-instant, .dt2-wb-end, .dt2-wb-desk'
 export const CONTROLS = 'button, a, input, textarea, select, label, summary, video, [data-jot-edit]'
+/** 图上能画线、能拖着走的地方：手按在这上面是在动图。 */
+const HELD = '.dt2-wb-draw rect, .dt2-wb-grab, .dt2-wb-aim, .dt2-wb-bar-room, .dt2-lab-drag'
 
 /** 板书正好摆在中间时，横着滚了多少。没有留白的地方（主页小窗、还没排版）是 0。 */
 export const homeOf = (el: HTMLElement): number => (el.querySelector('.dt2-wb-canvas') && el.scrollWidth > el.clientWidth ? EDGE : 0)
@@ -28,8 +32,9 @@ function scrolls(from: EventTarget | null, to: HTMLElement): boolean {
   return false
 }
 
-/** `hand`：拿着「拖动」，按在哪都能拖。`onMove`：学习者自己挪了白板。 */
-export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, onMove: () => void): void {
+/** `hand`：拿着「拖动」，按在哪都能拖。`onMove`：学习者自己挪了白板。给回来的是「手指还在划吗」，在划就先别替他滚。 */
+export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, onMove: () => void): () => boolean {
+  const finger = useRef({ down: false, at: -Infinity })
   const moved = useRef(onMove)
   moved.current = onMove
   useLayoutEffect(() => {
@@ -52,7 +57,9 @@ export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, o
     const down = (event: PointerEvent): void => {
       const target = event.target as Element
       const wheel = event.button === 1
-      if ((event.button !== 0 && !wheel) || homeOf(el) === 0 || target.closest(CONTROLS) || (!hand && !wheel && target.closest(CONTENT))) return
+      if ((event.button !== 0 && !wheel) || homeOf(el) === 0 || target.closest(`${CONTROLS}, ${HELD}`) || (!hand && !wheel && target.closest(CONTENT))) return
+      // 手指划就是上下翻，划斜了也不带着横着跑，不然板书就跑出屏幕了。已经翻到边上看备注的，还能划回来
+      if (event.pointerType === 'touch' && !hand && Math.abs(el.scrollLeft - EDGE) < 2) return
       // 按的是滚动条
       if (event.clientX - el.getBoundingClientRect().left > el.clientWidth) return
       if (wheel) event.preventDefault()
@@ -83,6 +90,14 @@ export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, o
       moved.current()
       el.scrollLeft += event.deltaMode === 1 ? across * 16 : across
     }
+    // 「别滚」（`touch-action`）写在 SVG 里面的图形上，浏览器不认：手指往上划，线没画成，页面先滚走了。按下时自己拦住
+    const holding = (event: TouchEvent): void => { if (event.cancelable && event.touches.length === 1 && (event.target as Element).closest?.(HELD)) event.preventDefault() }
+    const touch = (event: TouchEvent): void => { finger.current = { down: event.touches.length > 0, at: performance.now() } }
+    const glide = (): void => { if (performance.now() - finger.current.at < GLIDE_MS) finger.current.at = performance.now() }
+    const touches = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const
+    for (const type of touches) el.addEventListener(type, touch, { passive: true })
+    el.addEventListener('scroll', glide, { passive: true })
+    el.addEventListener('touchstart', holding, { passive: false })
     el.addEventListener('pointerdown', down)
     el.addEventListener('selectstart', still)
     el.addEventListener('wheel', wheel, { passive: true })
@@ -91,6 +106,9 @@ export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, o
     window.addEventListener('pointercancel', up)
     return () => {
       el.removeAttribute('data-panning')
+      for (const type of touches) el.removeEventListener(type, touch)
+      el.removeEventListener('scroll', glide)
+      el.removeEventListener('touchstart', holding)
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('selectstart', still)
       el.removeEventListener('wheel', wheel)
@@ -99,4 +117,5 @@ export function usePan(scroller: RefObject<HTMLElement | null>, hand: boolean, o
       window.removeEventListener('pointercancel', up)
     }
   }, [scroller, hand])
+  return () => performance.now() - finger.current.at < (finger.current.down ? RESTING_MS : GLIDE_MS)
 }

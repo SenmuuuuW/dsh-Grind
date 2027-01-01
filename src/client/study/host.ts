@@ -33,6 +33,9 @@ const workspaceList = (ctx: Context): HostWorkspaces['list'] | undefined => (ctx
 
 /** 全新安装时，宿主要先建好默认工作区，比页面出现晚一点。 */
 const READY_LIMIT_MS = 4000
+/** 新建一个对话，宿主忙的时候要好一会儿。等得太短，会当成没建成。 */
+const ROOM_MS = 30_000
+const LISTED_MS = 15_000
 
 /** 「学习」自己开着的那段对话，跟宿主的当前对话是两回事。 */
 export interface StudyWindow extends Snapshot<{ readonly key: string | undefined }> {
@@ -64,7 +67,7 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
     const here = (): boolean => list?.getSnapshot().byId[sessionId] !== undefined
     if (!list || here()) return resolve()
     const stop = list.subscribe(() => { if (here()) { clearTimeout(timer); stop(); resolve() } })
-    const timer = setTimeout(() => { stop(); reject(new Error('the new conversation never showed up')) }, READY_LIMIT_MS)
+    const timer = setTimeout(() => { stop(); reject(new Error('the new conversation never showed up')) }, LISTED_MS)
   })
   const hostSession = (): string | undefined =>
     (ctx.get('uiSession') as HostUiSessionService | undefined)?.adapter?.current.getSnapshot().key || undefined
@@ -92,7 +95,7 @@ export function createStudyHost(ctx: Context, showPanel: () => void): StudyHost 
       const workspace = items.find(({ sessionIds }) => current !== undefined && sessionIds.includes(current)) ?? items[0]
       if (!workspace) throw new NoWorkspaceError('open a workspace first')
       // 课有自己的对话，左栏里不出现。这一版宿主给不了，才退回到新建一个普通对话。选的模型用不了时不退，那样会悄悄换成 DSH 的
-      const own = await post<{ sessionId?: string }>('/room', { workspaceId: workspace.workspaceId }, 'study').catch((error: unknown) => {
+      const own = await post<{ sessionId?: string }>('/room', { workspaceId: workspace.workspaceId }, 'study', ROOM_MS).catch((error: unknown) => {
         if (error instanceof ApiError && error.code === 'model-gone') throw error
         return undefined
       })

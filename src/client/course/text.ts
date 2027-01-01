@@ -137,7 +137,8 @@ const zh = {
 
   quizWriting: '导师正在出题…', quizWritingHint: { hint: '按这一节讲过的内容出，不会考没讲的。一般一分钟以内。', over: 80 }, quizEarlyWritingHint: { hint: '按整节课的内容出，你还没听到的也可能考到。一般一分钟以内。', over: 80 }, testWritingHint: { hint: '按你学过的和要考的来出。一般一两分钟。', over: 140 },
   quizEarly: '这一节还没讲完', quizEarlyHint: '讲完以后导师会自己把题出好。想现在就做也行，只是会考到你还没听的。', quizNow: '现在就出题', quizNone: '这一节的题还没出', backToBoard: '接着听课', hearRest: '把这一节听完',
-  right: '对了', wrong: '不对', answerIs: '正确答案', youChose: '你选的', seeOptions: '看选项', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果',
+  pickSeveral: '可以选多个，全选对才算对', pickSure: '确定', partly: '没选全', leftOut: '漏选了',
+  right: '对了', wrong: '不对', answerIs: '正确答案', youChose: '你选的', seeOptions: '看选项', unsure: '说不准', unsureLine: '没关系，看看答案。', nextQuestion: '下一题', seeResult: '看结果', lastQuestion: '上一题', putOff: '先跳过', putOffHint: '这题排到最后再做',
   astray: '解析里的 A、B、C 是出题时的选项顺序，和现在看到的可能不一样。',
   resultTitle: (right: number, total: number) => `答对 ${right} 题，共 ${total} 题`, resultAll: '全对！', resultMore: '挑一道没答对的，看看自己从哪一步开始和解析不同。', resultUnsure: '拿不准的题已标出，可以先试着说出第一步。',
   oneStep: (topic: string) => `可以先练「${topic}」。请导师带你走第一步，再换一道题自己试。也可以直接继续。`,
@@ -147,7 +148,7 @@ const zh = {
   retake: '再来一份新题', nextLesson: (title: string) => `上下一节：${title}`, toRoute: '回课程路线', yours: '你选的',
 
   cardAsk: (count: number) => `出了 ${count} 道选择题，想先了解你的情况`, cardPlan: (count: number) => `排好了 ${count} 节课`, cardQuiz: (title: string, count: number) => `「${title}」的小测出好了，${count} 题`,
-  cardBusy: { course_ask: '正在想问你什么…', course_plan: '正在排课…', course_quiz: '正在出小测…' } as Record<string, string>, cardFailed: '这次写得不对，导师正在重写', cardOpen: '去看看',
+  cardBusy: { course_ask: '正在想问你什么…', course_plan: '正在排课…', course_quiz: '正在出小测…', course_work: '正在看你写的课后题…' } as Record<string, string>, cardWork: (title: string) => `「${title}」的课后题看完了`, cardFailed: '这次写得不对，导师正在重写', cardOpen: '去看看',
   failed: '没有成功，请再试一次。', conflict: '路线刚刚变过，已经换成最新的，请再看一眼。', loadFailed: '这门课没打开', loadFailedHint: '学过的内容都还在，再试一次就好。', retry: '重试',
   separator: '、',
 
@@ -240,7 +241,8 @@ const en: CourseCopy = {
 
   quizWriting: 'Your tutor is writing the quiz…', quizWritingHint: { hint: 'Only about what this lesson covered. Usually under a minute.', over: 80 }, quizEarlyWritingHint: { hint: 'It covers the whole lesson, including parts you have not heard yet. Usually under a minute.', over: 80 }, testWritingHint: { hint: 'Based on what you have learned and what the exam asks. Usually a minute or two.', over: 140 },
   quizEarly: 'This lesson is not finished yet', quizEarlyHint: 'The quiz is prepared when the lesson ends. You can take it now, but it may ask about parts you have not heard.', quizNow: 'Write it now', quizNone: 'No quiz for this lesson yet', backToBoard: 'Back to the lesson', hearRest: 'Hear the rest of this lesson',
-  right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', youChose: 'You chose', seeOptions: 'Options', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result',
+  pickSeveral: 'Choose every answer that is right', pickSure: 'Confirm', partly: 'Not all of them', leftOut: 'You left this out',
+  right: 'Correct', wrong: 'Not quite', answerIs: 'Correct answer', youChose: 'You chose', seeOptions: 'Options', unsure: 'Not sure', unsureLine: 'That’s fine. Here is the answer.', nextQuestion: 'Next question', seeResult: 'See the result', lastQuestion: 'Previous', putOff: 'Skip for now', putOffHint: 'It comes back at the end',
   astray: 'A, B, C in the explanation follow the order the question was written in. That can differ from what you see here.',
   resultTitle: (right, total) => `${right} of ${total} correct`, resultAll: 'All correct!', resultMore: 'Pick one you missed and compare your steps with the explanation.', resultUnsure: 'The questions you were unsure about are marked. Try naming the first step.',
   oneStep: topic => `Try “${topic}”. Work through the first step with the tutor, then try a new question yourself. You can also continue now.`,
@@ -250,7 +252,7 @@ const en: CourseCopy = {
   retake: 'New questions', nextLesson: (title) => `Next lesson: ${title}`, toRoute: 'Back to the route', yours: 'your choice',
 
   cardAsk: (count) => `Wrote ${plural(count, 'question')} about where you are`, cardPlan: (count) => `Planned ${plural(count, 'lesson')}`, cardQuiz: (title, count) => `Quiz for “${title}” is ready, ${plural(count, 'question')}`,
-  cardBusy: { course_ask: 'Thinking of what to ask…', course_plan: 'Planning the lessons…', course_quiz: 'Writing the quiz…' }, cardFailed: 'This had mistakes; the tutor is rewriting it', cardOpen: 'Open',
+  cardBusy: { course_ask: 'Thinking of what to ask…', course_plan: 'Planning the lessons…', course_quiz: 'Writing the quiz…', course_work: 'Reading your homework…' }, cardWork: (title) => `The homework of “${title}” has been read`, cardFailed: 'This had mistakes; the tutor is rewriting it', cardOpen: 'Open',
   failed: 'That did not work. Please try again.', conflict: 'The route just changed. This is the latest version, please check it again.', loadFailed: 'This course did not open', loadFailedHint: 'Everything you covered is still there. Try once more.', retry: 'Retry',
   separator: ', ',
 

@@ -59,15 +59,20 @@ export function Waiting({ topic, say, hint, over, onChat, children }: Usual & { 
   )
 }
 
-/** 按 A、B、C 或 1、2、3 选。正在打字时不算。 */
-export function useChoiceKeys(count: number, enabled: boolean, onPick: (index: number) => void): void {
+/** 按 A、B、C 或 1、2、3 选。正在打字时不算。`onEnter`：多选题勾好了，回车就是「确定」；停在按钮上的回车还归那个按钮。 */
+export function useChoiceKeys(count: number, enabled: boolean, onPick: (index: number) => void, onEnter?: () => void): void {
   const pick = useRef(onPick)
-  useEffect(() => { pick.current = onPick })
+  const enter = useRef(onEnter)
+  useEffect(() => { pick.current = onPick; enter.current = onEnter })
   useEffect(() => {
     if (!enabled) return undefined
     const onKey = (event: globalThis.KeyboardEvent): void => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return
       if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (event.key === 'Enter' && enter.current && !event.repeat && !(event.target instanceof HTMLElement && event.target.closest('button, a, summary'))) {
+        event.preventDefault()
+        return enter.current()
+      }
       const index = /^[a-e]$/i.test(event.key) ? event.key.toLowerCase().charCodeAt(0) - 97 : /^[1-5]$/.test(event.key) ? Number(event.key) - 1 : -1
       if (index < 0 || index >= count) return
       event.preventDefault()

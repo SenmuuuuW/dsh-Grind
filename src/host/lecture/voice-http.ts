@@ -12,13 +12,14 @@ import type { GptSovitsRuntime } from './gptsovits.js'
 import { checkComputer } from './gptsovits-check.js'
 import { GptSovitsInstaller } from './gptsovits-install.js'
 import { modelsIn } from './gptsovits-models.js'
+import { listSapiVoices } from './sapi-voice.js'
+import type { SapiVoice } from './sapi-voice.js'
 import { SpeechError, VOICE_PREFIX } from './speech.js'
 import type { Speech } from './speech.js'
 import { TtsCommunity } from './tts-community.js'
 import { MAX_REF_AUDIO_BYTES, buildGptSovitsPrompt } from './tts-config.js'
 import type { TtsStore } from './tts-config.js'
 import {
-  SpeakLegacy,
   SpeakAny,
   GptSovitsPatchSchema,
   GptSovitsVoiceBodySchema,
@@ -31,6 +32,7 @@ import {
   SessionBodySchema,
   CommunityImportSchema,
   OpenAiTestSchema,
+  VoiceListSchema,
 } from './voice-bodies.js'
 import { PackError, checkWeights } from './voice-pack.js'
 
@@ -59,6 +61,7 @@ export interface VoiceHandlerExtras {
   readonly installer?: GptSovitsInstaller | undefined
   readonly community?: TtsCommunity | undefined
   readonly prompt?: ((sessionId: string, text: string) => { readonly prompted: boolean; readonly reason?: string }) | undefined
+  readonly sapiVoices?: (() => Promise<readonly SapiVoice[]>) | undefined
 }
 
 function sendAudio(res: ServerResponse, bytes: Buffer, contentType: string): void {
@@ -106,25 +109,27 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
 
     if (route === 'GET /state') return json(res, 200, { ok: true, ...(await stateView()) })
 
+    if (route === 'GET /sapi/voices') {
+      try {
+        const voices = await (extras.sapiVoices ?? listSapiVoices)()
+        return json(res, 200, { ok: true, voices })
+      } catch {
+        return json(res, 200, { ok: true, voices: [] })
+      }
+    }
+
     if (route === 'POST /speak') {
       const body = await readJson(req)
-      if (!store) {
-        const parsed = SpeakLegacy.safeParse(body)
-        if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
-        try { return sendAudio(res, await speech.speak(parsed.data.text, parsed.data.voice), 'audio/wav') } catch (error) {
-          return json(res, 502, { ok: false, error: { code: error instanceof SpeechError ? error.code : 'failed' } })
-        }
-      }
       const parsed = SpeakAny.safeParse(body)
       if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
-      const choice = parsed.data.voice
+      const { text, voice: choice, locale, priority } = parsed.data
       if (!(CLOUD_VOICES as readonly string[]).includes(choice) && parseVoiceChoice(choice).provider === 'system') {
         return json(res, 400, { ok: false, error: { code: 'invalid-input' } })
       }
       try {
-        const clip = await speech.speakChoice(parsed.data.text, choice, {
-          ...(parsed.data.locale ? { locale: parsed.data.locale } : {}),
-          ...(parsed.data.priority ? { priority: parsed.data.priority } : {}),
+        const clip = await speech.speakChoice(text, choice, {
+          ...(locale ? { locale } : {}),
+          ...(priority ? { priority } : {}),
         })
         return sendAudio(res, clip.audio, clip.contentType)
       } catch (error) {
@@ -319,6 +324,20 @@ export function createVoiceHandler(speech: Speech, extras: VoiceHandlerExtras = 
       if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input', message: parsed.error.issues[0]?.message } })
       const { apiKey: secret, ...safe } = await store.upsertOpenAiEndpoint(parsed.data)
       return json(res, 200, { ok: true, endpoint: { ...safe, hasKey: Boolean(secret) }, ...(await stateView()) })
+    }
+
+    if (route === 'POST /openai/voices') {
+      const parsed = VoiceListSchema.safeParse(await readJson(req))
+      if (!parsed.success) return json(res, 400, { ok: false, error: { code: 'invalid-input', message: parsed.error.issues[0]?.message } })
+      await store.reload()
+      const { id, locale, ...service } = parsed.data
+      const kept = store.config.openai.find((one) => one.id === id)?.apiKey
+      try {
+        return json(res, 200, { ok: true, voices: await speech.voicesOf({ ...service, apiKey: service.apiKey || kept }, locale) })
+      } catch (error) {
+        const { code, detail } = error instanceof SpeechError ? error : new SpeechError('failed')
+        return json(res, 502, { ok: false, error: { code, ...(detail ? { message: detail } : {}) } })
+      }
     }
 
     if (route === 'POST /openai/endpoint/delete') {

@@ -260,7 +260,7 @@ export function PaperPicker({ want = false, textbook = false, topic = '', web = 
       {web && <WebPut topic={topic} start />}
       <div className="dt2-papers-put">
         <input ref={file} type="file" hidden multiple accept={ACCEPT} data-dt2-file="" onChange={(event) => { addFiles([...event.target.files ?? []], copy.photos); event.target.value = '' }} />
-        <button type="button" className={want && papers.length === 0 ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-quiet'} data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name={want ? 'file' : 'book'} size={18} />{textbook ? copy.putBook : want ? copy.putPaper : copy.put}</button>
+        <button type="button" className={papers.length > 0 ? 'dt2-btn dt2-btn-quiet' : want ? 'dt2-btn dt2-btn-accent' : 'dt2-btn dt2-btn-tint'} data-dt2-action="put-papers" onClick={() => file.current?.click()}><Icon name={want ? 'file' : 'book'} size={18} />{textbook ? copy.putBook : want ? copy.putPaper : copy.put}</button>
         <input ref={whole} type="file" hidden multiple {...{ webkitdirectory: '' }} data-dt2-folder="" onChange={(event) => { const found = chosenFolder([...event.target.files ?? []]); event.target.value = ''; if (found.length > 0) addFolder(found) }} />
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="put-folder" onClick={() => whole.current?.click()}><Icon name="folder" size={18} />{copy.putFolder}</button>
         <small>{want && papers.length > 0 ? copy.article.which : papers.length > 0 ? (textbook ? null : copy.stay) : copy.putHint}</small>

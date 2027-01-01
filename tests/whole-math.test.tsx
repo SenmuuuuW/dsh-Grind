@@ -27,6 +27,12 @@ describe('没写 $ 的一整条式子', () => {
     expect(failed(out)).toEqual([])
     expect(outside(out)).not.toMatch(/[_^]/)
   })
+  it.each([
+    ['以 softmax(QK^T/√d_k)V 计算输出', '以 $\\operatorname{softmax}(QK^{T}/\\sqrt{d_{k}})V$ 计算输出'], ['FFN(x)=max(0, xW_1+b_1)W_2+b_2', '$\\operatorname{FFN}(x)=\\max (0, xW_{1}+b_{1})W_{2}+b_{2}$'],
+    ['PE(pos,2i)=sin(pos/10000^(2i/d_model))', '$\\operatorname{PE}(\\mathrm{pos},2i)=\\sin (\\mathrm{pos}/10000^{2i/d_{\\mathrm{model}}})$'], ['除以 √d_k 再算', '除以 $\\sqrt{d_{k}}$ 再算'],
+    ['head_i=Attention(QW_i^Q, KW_i^K, VW_i^V)', '$\\mathrm{head}_{i}=\\operatorname{Attention}(QW_{i}^{Q}, KW_{i}^{K}, VW_{i}^{V})$'],
+  ])('论文里的 %s', (written, shown) => { expect(dollared(written)).toBe(shown); expect(failed(shown)).toEqual([]) })
+  it.each(['my_func(QK^T)', 'softmax(scores_list)', 'head_i 是第 i 个头'])('%s 照旧不动', (text) => { expect(dollared(text)).toBe(text) })
   it.each(['a[i]^b[j]', '[^abc]', 'git@x_y.com', 'https://a.com/x_y^2', 'learning_rate_1', 'max_len = 3', 'log_file', '`(a)^x`', 'f_x(1)', 'x_train_set'])('%s 不是式子，不动', (text) => { expect(dollared(text)).toBe(text) })
   it('单位和化学式写成正体', () => {
     expect(['9.8 m/s^2', '5 cm^3', 'H_2O 和 CO_2', 'SO_4^2-', 'Fe^3+ 和 Na^+', 'Ca(OH)_2'].map(dollared)).toEqual(['9.8 m/s²', '5 cm³', 'H₂O 和 CO₂', 'SO₄²⁻', 'Fe³⁺ 和 Na⁺', 'Ca(OH)₂'])

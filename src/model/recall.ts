@@ -6,7 +6,9 @@
  */
 import { z } from 'zod'
 
-import type { Circuit, LabFigure } from './circuit/plan.js'
+import type { Pictured } from './course/figure.js'
+import { isRight } from './course/picks.js'
+import type { Picked } from './course/picks.js'
 import { DaySchema } from './course/schema.js'
 import { dayDate, localDay } from './course/types.js'
 import type { Quiz } from './course/types.js'
@@ -37,9 +39,7 @@ export function turnAfter(step: number, right: boolean, today: string): Turn {
 }
 
 /** 给界面的一题：不带答案。 */
-export interface RecallCard {
-  readonly circuit?: Circuit | undefined
-  readonly lab?: LabFigure | undefined
+export interface RecallCard extends Pictured {
   readonly id: string
   readonly sessionId: string
   readonly lessonId: string
@@ -47,6 +47,8 @@ export interface RecallCard {
   readonly lesson: string
   readonly question: string
   readonly options: readonly string[]
+  /** 能选好几个。有几个对的不说。 */
+  readonly multi?: boolean
   /** 解析里点着位置说选项，不能再换顺序。 */
   readonly fixed?: boolean
 }
@@ -57,7 +59,7 @@ export interface RecallView {
   /** 从明天起七天，哪门课哪天有几题。对话还在不在只有界面知道，所以分开列。 */
   readonly coming: readonly { readonly sessionId: string; readonly date: string; readonly count: number }[]
 }
-export interface RecallReply { readonly lab?: LabFigure | undefined; readonly circuit?: Circuit | undefined; readonly right: number; readonly why: string; readonly correct: boolean; readonly due: string | null; readonly astray?: boolean }
+export interface RecallReply extends Pictured { readonly right: Picked; readonly why: string; readonly correct: boolean; readonly due: string | null; readonly astray?: boolean }
 
 export interface Planned extends Turn { readonly id: string; readonly quiz: Quiz; readonly index: number }
 export const recallId = ({ sessionId, lessonId, no }: Pick<Quiz, 'sessionId' | 'lessonId' | 'no'>, index: number): string => `${sessionId}--${lessonId}--${no}-${index}`
@@ -69,7 +71,7 @@ export function planRecall(quizzes: readonly Quiz[], recordOf: (id: string) => R
     const on = localDay(new Date(quiz.answeredAt))
     return quiz.questions.map((question, index): Planned => {
       const id = recallId(quiz, index)
-      const { step, due, right } = recordOf(id) ?? turnAfter(0, quiz.answers[index] === question.right, on)
+      const { step, due, right } = recordOf(id) ?? turnAfter(0, isRight(quiz.answers[index], question.right), on)
       return { id, quiz, index, step, due, right }
     })
   })

@@ -20,7 +20,7 @@ function Amplifier({a,hide,trying}:{a:Point;hide:boolean;trying:boolean}){
     <Tag x={162} y={102} color={teal} size={17} strong>VCE</Tag>
     <Ground x={127} y={140}/>
     <g transform="translate(127 52) rotate(90)">
-      <Resistor x={0} y={0} w={38} name="rc" label={word} min={.5} max={3} setting={a.rc} hide={!trying}/>
+      <Resistor x={0} y={0} w={38} name="rc" label={word} min={.5} max={10} setting={a.rc} hide={!trying}/>
     </g>
     <Label x={56} y={57} width={100} text={word} size={17} tone={navy}/>
     <Tag x={51} y={149} size={17} color={navy} id="beta" word={`β = ${a.beta}`}>β = {num(a.beta)}</Tag>

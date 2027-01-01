@@ -33,6 +33,18 @@ describe('认得出哪句是在布置任务', () => {
   })
 })
 
+describe('题卡就在这一段后面', () => {
+  const card: Step = { say: '写下来。', do: { type: 'ask', question: '像在哪一侧？' } }
+  const at = (...between: Step[]): boolean => leavesToYou({ steps: [{ say: '蜡烛挪到 5 cm。轮到你：从第一行算到最后。' }, ...between, card] }, 0)
+  it('中间还在交代条件，先不停，到题卡那里一起答', () => {
+    expect(at({ say: '已知和要求的列清楚，把每一步的结果填进表里。', do: { type: 'write', id: 'w', text: '……' } }, { say: '每一步都写上单位。' })).toBe(false)
+  })
+  it('中间就说答案了，照旧停', () => {
+    expect(at({ say: '答案是 10 cm。' })).toBe(true)
+    expect(at({ say: '一行一行来。', do: { type: 'derive', id: 'd', lines: [{ tex: 'v=-10' }] } })).toBe(true)
+  })
+})
+
 describe('播放器', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })

@@ -31,7 +31,7 @@ it('猜题只见法线和预测，揭晓时同号指向同一坐标，预测与�
       expect(pair[1]!.textContent).toBe(String(i))
       expect(pair[0]!.getAttribute('aria-label')).toBe(pair[1]!.getAttribute('aria-label'))
     }
-    expect(shown.textContent).toContain('面积 ≈ 1.29904')
+    expect(shown.textContent).toContain('面积 ≈ 1.299')
   }
 })
 
@@ -67,7 +67,7 @@ it('正视保留真实边长，棱长加倍面积变四倍，退化到点和棱�
       expect(Math.hypot(v.x-u.x,v.y-u.y)).toBeCloseTo(Math.hypot(r[0]-p[0],r[1]-p[1],r[2]-p[2]),11)
     })
   }
-  expect(draw(3,{...unit,side:2}).textContent).toContain('面积 ≈ 5.19615')
+  expect(draw(3,{...unit,side:2}).textContent).toContain('面积 ≈ 5.196')
   for(const [a,b,n,area] of [[1,1,1,0],[1,0,2,0],[0,0,4,1]] as const){
     const view=draw(0,{a,b,side:1})
     expect(view.querySelectorAll('[data-m82]')).toHaveLength(2*n)

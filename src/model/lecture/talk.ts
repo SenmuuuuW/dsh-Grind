@@ -6,6 +6,7 @@
  */
 import { MISSES, missesQuestion } from '../options.js'
 import { affirmed, NO_RIGHT } from './ask.js'
+import { binding } from './chalk/state.js'
 import type { Issue } from './check.js'
 import type { LessonCard, LessonSheet, Segment, SegmentKind, Step } from './types.js'
 import { wrongWork } from './worked.js'
@@ -17,6 +18,8 @@ export interface TalkInput {
   readonly wonder?: readonly string[] | undefined
   readonly last?: boolean | undefined
   readonly card?: LessonCard | undefined
+  /** 首次独立提问被标成了插话，原图与全部内容照常核验，只允许延后交备课卡。 */
+  readonly deferCard?: boolean
   readonly notes?: LessonSheet | undefined
   /** 讲法（`TeachWay`，或者学习者自己写的话）。没说就当简单上手。 */
   readonly way?: string | undefined
@@ -38,7 +41,15 @@ export interface TalkInput {
 const NOT_WORDS = new Set(['type', 'id', 'model', 'key', 'target', 'name', 'of', 'from', 'to', 'pick', 'tone', 'look', 'is', 'thing', 'node', 'fn', 'style', 'by', 'about', 'on', 'side', 'book', 'q', 'snippet', 'focus', 'formula', 'wiring'])
 const wordsIn = (value: unknown): string[] => (typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(wordsIn)
   : typeof value === 'object' && value !== null ? Object.entries(value).flatMap(([key, inner]) => (NOT_WORDS.has(key) ? [] : wordsIn(inner))) : [])
-const textOf = ({ say, do: action }: Step): string => [say, ...wordsIn(action)].join('\n').replace(/\*\*/g, '')
+function boardWords(a: Step['do']): string[] {
+  if (a?.type !== 'chalk' && a?.type !== 'revise') return wordsIn(a)
+  // 现场图里还存着种类、对象引用和算法选项。只取写给学生看的字，改图也一样。
+  const parts = a.type === 'chalk' ? a.parts : [...(a.add ?? []), ...(a.set ?? [])]
+  const labels = parts.flatMap(p => [p.title, p.label, p.xLabel, p.yLabel, p.text, p.unit, p.measure, p.symbol, p.value,
+    p.kind === 'sweep' ? undefined : p.name]).filter(v => typeof v === 'string' && !binding(v))
+  return wordsIn([a.title, a.type === 'chalk' ? a.guess : undefined, a.vars, labels])
+}
+const textOf = ({ say, do: action }: Step): string => [say, ...boardWords(action)].join('\n').replace(/\*\*/g, '')
 
 /** 这段字里有没有说到这个词。英文按整个词认；单个汉字太容易撞上别的词，不认。 */
 export function mentions(text: string, word: string): boolean {
@@ -66,13 +77,17 @@ const OPENERS = /^(?:(?:大家好|同学们|欢迎来)|(?:今天|今天起|从�
 
 /** 第一段里，从第几步起可以说出新词的名字。 */
 const NAME_FROM = 5
+const PICTURES: ReadonlySet<string> = new Set(['physics', 'chalk', 'circuit', 'schematic', 'diagram', 'scene', 'plane', 'plot', 'molecule', 'ray', 'picture'])
+/** 图上已经有了的东西，名字可以早点说：先看见，再叫名字。 */
+const located = (steps: readonly Step[], at: number): boolean =>
+  steps.slice(0, at - 1).some((step) => [step.beside, step.do].some((action) => action !== undefined && PICTURES.has(action.type)))
 type Part = Pick<Segment, 'steps'>
 const active = ({ steps }: Part): boolean => steps.some(({ do: action }) => action?.type === 'ask' || (action !== undefined && 'guess' in action && action.guess !== undefined))
 /** 这一段结尾请他用自己的话讲。 */
 const retells = ({ steps }: Part): boolean => { const end = steps.at(-1)?.do; return end?.type === 'ask' && !end.options }
 
 /** `step: 0` 说的是整段。 */
-export function checkTalk({ kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
+export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
   const issues: Issue[] = []
   const tell = (step: number, message: string): void => { issues.push({ step, message }) }
   const shown = steps.map(textOf)
@@ -89,9 +104,10 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   // 直接上手、按书上的来，名字可以一开口就说
   const walks = way !== 'direct' && way !== 'book'
   // 背单词的课，词本身就是要学的；讲历史的课，人名国名一开口就得说。这两种不用先用过再说名字
-  const later = walks && card?.kind !== 'keep' && card?.kind !== 'past'
+  const pronunciation = /读第?几声|读音|怎么念|读.{1,15}还是|(?:单词|字母|名字|这个词|英语|术语).{0,8}发音|怎么发音|\bpronounce|pronunciation/i.test(topic)
+  const later = !pronunciation && walks && card?.kind !== 'keep' && card?.kind !== 'past'
 
-  if (first && !card) tell(0, 'the first part of a lesson needs "card": what the learner wants to get done, where the old way gets stuck, why the new thing works, the new words, and the last question. Work it out first, then write the part from it')
+  if (first && !card && !deferCard) tell(0, 'the first part of a lesson needs "card": what the learner wants to get done, where the old way gets stuck, why the new thing works, the new words, and the last question. Work it out first, then write the part from it')
   // 说中文的术语都带着英文，少一个也不行；本来就说英文的（token）不用配翻译。一次说完，免得一个一个退
   const named = (list: readonly { word: string; en?: string | undefined }[] | undefined, where: string): void => {
     const lost = zh ? (list ?? []).filter(({ word, en }) => !en && /[\u3400-\u9fff]/.test(word)).map(({ word }) => `"${word}"`) : []
@@ -112,18 +128,21 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
 
   if (card) {
     const fresh = unsaid(card, before)
+    // Only one reply will ever be heard. A word in unseen branches is
+    // neither an early introduction nor another word the learner just saw.
+    const exposed=steps.map((s,i)=>s.do?.type==='ask'?[s.say,s.do.question,...(s.do.options??[])].join('\n'):shown[i]!)
     if (first && later) {
       // 一段走得完几步的短课，名字可以在这一段的后半说
       // 课名里就有的词，学习者已经看见了
       for (const word of fresh.filter((one) => !mentions(topic, one))) {
         const why = `"${word}" is a new word, and the learner has not used the thing it names yet`
         if ([title, ...wonder].some((text) => mentions(text, word))) tell(0, `${why}. Keep it out of the title and "wonder" of the first part`)
-        const at = shown.findIndex((text) => mentions(text, word)) + 1
-        if (at > 0 && at < NAME_FROM) tell(at, `${why}. Say it in plain words here, and give the name later, after they have used it`)
+        const at = exposed.findIndex((text) => mentions(text, word)) + 1
+        if (at > 0 && at < NAME_FROM && !located(steps, at)) tell(at, `${why}. Say it in plain words here, and give the name later, after they have used it`)
       }
     }
     const most = walks ? 3 : 5
-    const now = fresh.filter((word) => [title, ...shown].some((text) => mentions(text, word)))
+    const now = fresh.filter((word) => [title, ...exposed].some((text) => mentions(text, word)))
     if (now.length > most) tell(0, `${now.length} new words in one part (${now.map((word) => `"${word}"`).join(', ')}); at most ${most}. Move some to a later part or say them in plain words`)
   }
 
@@ -140,7 +159,7 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
   // 定义摆在头一个，后面的例子还没来，没学过的人只能硬背。背单词和讲历史的课，词和人名本来就先说
   if (first && card?.kind !== 'keep' && card?.kind !== 'past') {
     const at = steps.findIndex(({ do: action }) => action !== undefined)
-    if (steps[at]?.do?.type === 'term') tell(at + 1, 'a definition is the first thing on the board, before anything it could be the definition of. Do one short real case first, then name it')
+    if (!pronunciation && steps[at]?.do?.type === 'term') tell(at + 1, 'a definition is the first thing on the board, before anything it could be the definition of. Do one short real case first, then name it')
   }
   // 数表被原地改掉，算式又没写出来，回头就看不出是怎么变的
   const tables = new Map([...lessons.flatMap(({ steps: own }) => own), ...steps].flatMap(({ do: action }) => (action?.type === 'table' ? [[action.id, action] as const] : [])))
@@ -155,7 +174,10 @@ export function checkTalk({ kind, title, steps, wonder = [], last = false, card:
 
   const keys = steps.flatMap(({ do: action }, i) => (action?.type === 'write' && action.style === 'key' ? [i + 1] : []))
   if (keys.length > 1) tell(keys[1]!, 'one "key" card in a part is enough; write this one as a plain note')
-  if (first && walks && !last && keys.length > 0) tell(keys[0]!, 'a "key" card closes a line of thought, and nothing has been worked out yet. Write a plain note, and keep the card for a later part')
+  const beforeKey=steps.slice(0,(keys[0]??1)-1)
+  const shownWork=beforeKey.some(s=>s.do?.type==='chalk')&&
+    beforeKey.some(s=>s.do?.type==='derive'&&s.do.lines.length>0&&s.beside?.type==='revise')
+  if (first && walks && !last && keys.length > 0 && !shownWork) tell(keys[0]!, 'a "key" card closes a line of thought, and nothing has been worked out yet. Write a plain note, and keep the card for a later part')
 
   const ask = steps.at(-1)?.do
   if (ask?.type === 'ask' && ask.options && !ask.replies) tell(steps.length, 'an "ask" with options needs "replies": for each option, in the same order, what you say to somebody who chose it, plus one for a learner who skips. The program says it at once, so nobody has to wait')

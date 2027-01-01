@@ -2,7 +2,8 @@
  * 导师说「轮到你自己算，算完再往下看」，就真的停下来等他算，不接着念答案。规则让导师在下一步就填上答案，
  * 播放器以前只在提问时停，学习者还没动笔就听到了。只听话里怎么说；以前写好的课也管用。
  */
-import type { Segment } from './types.js'
+import { stepActions } from './types.js'
+import type { Segment, Step } from './types.js'
 
 const DO = '(?:算|写|念|想|做|试|画|说|推|填|猜|答|读|背|译|列|证)'
 const GO = '(?:往下(?![推算写化乘除代约])|继续(?![推算写化乘除代约])|接着(?:听|看|往下)|听|看(?:答案|后面|下面|我)|对(?:答案|一下|一对|照))'
@@ -20,8 +21,15 @@ const TURN = new RegExp([
   '\\bpause (?:here|now|for a moment|the lesson)\\b',
 ].join('|'), 'iu')
 
-/** 这一步把事情交给了学习者，说完该停。后面紧跟着提问的不算：提问自己会停。 */
+/** 已经开始说答案了。 */
+const TELLS = /答案|对一下|核对|结果(?:是|为|等于)|得到|得出|算出来是|\b(?:the answer|you should get|we get|check it)\b/i
+const tells = (step: Step): boolean => TELLS.test(step.say) || stepActions(step).some(({ type }) => type === 'derive' || type === 'fill')
+
+/** 这一步把事情交给了学习者，说完该停。这一段后面就有题卡等着他答的不算：还在交代条件，停两次就成了同一道题做两遍。 */
 export function leavesToYou({ steps }: Pick<Segment, 'steps'>, at: number): boolean {
   const step = steps[at]
-  return step !== undefined && step.do?.type !== 'ask' && steps[at + 1]?.do?.type !== 'ask' && TURN.test(step.say.replace(/\$[^$]*\$/g, '式'))
+  const rest = steps.slice(at + 1)
+  const card = rest.findIndex((one) => one.do?.type === 'ask')
+  if (card === 0 || (card > 0 && !rest.slice(0, card).some(tells))) return false
+  return step !== undefined && step.do?.type !== 'ask' && TURN.test(step.say.replace(/\$[^$]*\$/g, '式'))
 }

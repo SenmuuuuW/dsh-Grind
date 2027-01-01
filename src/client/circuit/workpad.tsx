@@ -141,7 +141,7 @@ export function Workpad({original,close,back,focus,first,junction}:{original:Cir
     <div className="dt2-dc-row">
       <button type="button" className={button} onClick={()=>hand(tool?undefined:'wire')} aria-pressed={!!tool}>{tool?choose('看读数','Read'):choose('改接线','Edit wiring')}</button>
       <button className={button} type="button" disabled={history.length===1&&!anchor} onClick={()=>{if(anchor)pin(undefined);else reset()}}>{choose('撤销','Undo')}</button>
-      <button type="button" className={button} style={{marginInlineStart:'auto'}} onClick={close}>{back}</button>
+      <button type="button" className={button} style={{marginInlineStart:'auto'}} data-dt2-restore="" onClick={close}>{back}</button>
     </div>
     {moving&&<div className="dt2-dc-builder">
       <span>{choose(`点要用 ${part!.id} 测量的电阻或灯泡。`,`Tap the lamp or resistor to measure with ${part!.id}.`)}</span>

@@ -9,7 +9,7 @@ export declare const catalog: {
     edition: string | null;
     year: number | null;
     language: "zh" | "en";
-    subject: "earth" | "physics" | "math" | "chem" | "bio" | "cs" | "stats";
+    subject: "math" | "earth" | "physics" | "chem" | "bio" | "cs" | "stats";
     level: "middle" | "high" | "unspecified" | "college" | "advanced";
     audience: [string, string];
     needs: [string, string];

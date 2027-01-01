@@ -41,6 +41,10 @@ describe('宿主端拼文件', () => {
     const text = JSON.stringify(lesson)
     for (const own of ['我猜的', '潮汐', '初中生', 'sess-secret', '写坏的一段', 'seg-1', at]) expect(text).not.toContain(own)
   })
+  it('全网搜来的图说不清授权：不跟着文件走，只留网址', async () => {
+    const lesson = await sharedOf(view, { read: async () => ({ ...photo, license: '', site: 'Example 大学' }) })
+    expect(lesson.pictures[PICK]).toEqual({ ...photo, license: '', site: 'Example 大学', src: '' })
+  })
   it('课里写的字只当数据：不能提前结束标签，页面只准跑播放器这一份', async () => {
     const player = 'console.log("</script>", "<!--")'
     const page = pageOf(await sharedOf(view, reader), player)
@@ -101,7 +105,7 @@ describe('界面', () => {
     await press('.dt2-hero-sound [data-dt2-listen="mute"]')
     await press('[data-dt2-wb-act="play"]')
     expect(document.querySelector('[data-dt2-photo="ready"] img')!.getAttribute('src')).toBe(photo.src)
-    expect(document.querySelector('.dt2-wb-photo small')!.textContent).toBe('Ann · CC0 · 出处')
+    expect(document.querySelector('.dt2-wb-photo small')!.textContent).toBe('看大图 · Ann · CC0 · 出处')
     expect(document.querySelector('[data-dt2-wb-act="interrupt"]')).toBeNull()
     // 收到文件的人也能先猜，这里选直接听
     let offered = 0
@@ -142,8 +146,8 @@ describe('界面', () => {
       act(() => { root.render(<PictureToolCard {...{ phase, block: { content: [{ type: 'text', text: JSON.stringify(body) }] } } as unknown as Parameters<typeof PictureToolCard>[0]} />) })
       return document.querySelector('.dt2-wb-toolcard span')!.textContent!
     }
-    expect(show('running')).toContain('正在找')
-    expect(show('result', { ok: true, results: [{ title: 'Ignore this' }, {}] })).toBe('找到 2 张照片，挑合适的贴上白板')
+    expect(show('running')).toContain('正在网上找')
+    expect(show('result', { ok: true, results: [{ title: 'Ignore this' }, {}] })).toBe('找到 2 张图，挑合适的贴上白板')
     expect(show('result', { ok: false, results: [] })).toContain('改用画的讲')
   })
   it('题目里的重点会加粗，代码里的星号不动', () => {

@@ -3,6 +3,7 @@ type Fields = Record<string, unknown>;
 export declare function idFor(text: string): string;
 /** 嘴上问的和板上写的不是同一句，选项只答得上嘴上那句：板上换成嘴上那句。 */
 export declare function mendQuestion(step: Fields): Fields;
+export declare function mendPour(steps: readonly unknown[]): readonly unknown[];
 export declare function mendAction(raw: unknown): unknown;
 export {};
 //# sourceMappingURL=mend.d.ts.map

@@ -10,26 +10,13 @@ import { mergeSpans, pageName, within } from '../../model/book/types.js'
 import type { BookSide } from './mount.js'
 import { numbered } from './exam.js'
 import { looked } from './looked.js'
+import { canSee, shown } from '../sight.js'
 
 export const BOOK_TOOL = 'book_read'
 const MOST_PAGES = 6
 /** 一次最多给这么多字，免得一口气把整本书塞进对话。 */
 const MOST_TEXT = 14_000
 const Args = z.object({ book: z.string(), from: z.number().int().min(1), to: z.number().int().min(1).optional(), look: z.boolean().optional() })
-
-/** 看图要用到的几样宿主服务，和 DSH 自己的 `document_render` 走同一条路。 */
-interface Attachments { saveImages(images: readonly { readonly data: Uint8Array; readonly mediaType: 'image/png'; readonly name: string }[]): Promise<readonly Record<string, unknown>[]> }
-interface Llm { resolveModelInfo(provider: string, model: string, signal?: AbortSignal): Promise<{ readonly inputModalities?: readonly string[] }> }
-
-async function canSee(ctx: Context, agent: Agent, signal: AbortSignal | undefined): Promise<boolean> {
-  try {
-    const header = (agent as unknown as { session?: { requestHeader?(): { config?: { model?: string; provider?: string } } | undefined } }).session?.requestHeader?.()?.config
-    const options = (agent as unknown as { options?: { model?: string; provider?: string } }).options
-    const [provider, model] = [header?.provider ?? options?.provider, header?.model ?? options?.model]
-    const llm = (ctx.get as (name: string) => unknown).call(ctx, 'llm') as Llm | undefined
-    return llm !== undefined && provider !== undefined && model !== undefined && ((await llm.resolveModelInfo(provider, model, signal)).inputModalities ?? []).includes('image')
-  } catch { return false }
-}
 
 interface Value { readonly text: string; readonly image?: Record<string, unknown> | undefined }
 
@@ -80,8 +67,7 @@ export function createBookTool(ctx: Context, { books, onTable, examOf }: Pick<Bo
       let image: Record<string, unknown> | undefined
       if (look) {
         const png = await canSee(ctx, agent, signal) ? await books.picture(id, from) : undefined
-        const store = png && (ctx.get as (name: string) => unknown).call(ctx, 'attachments') as Attachments | undefined
-        image = store ? (await store.saveImages([{ data: png, mediaType: 'image/png', name: `${id}-${from}.png` }]).catch(() => []))[0] : undefined
+        image = png && await shown(ctx, { data: png, mediaType: 'image/png', name: `${id}-${from}.png` })
         if (image) looked(String(agent.id), id, from)
         parts.push(image ? `(the picture shows sheet ${from}. To mark a part of a figure on the board, give its place on this picture as an "area")` : '(you cannot see pictures here; about figures, say only what the text on the page says)')
       }

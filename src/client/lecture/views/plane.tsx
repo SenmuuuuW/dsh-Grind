@@ -18,6 +18,7 @@ import type { Item } from '../fold.js'
 import type { LecturePlayer } from '../player.js'
 import { useText } from '../text.js'
 import { areaOf, dotArea, hits } from './plot-names.js'
+import { FigureName } from './twins.js'
 import { follow } from './drag.js'
 import { clamp01, ease, useProgress } from './progress.js'
 
@@ -52,7 +53,11 @@ function captions(arrows: readonly Arrow[], layout: PlaneLayout): Caption[] {
     const same = point ? arrows.filter(({ as, x, y }) => as === 'point' && Math.abs(x - arrow.x) + Math.abs(y - arrow.y) < 1e-6) : [arrow]
     const hidden = same.at(-1) !== arrow
     const others = hidden ? '' : same.slice(0, -1).map(one => `${plainMath(one.label ?? one.name)}：`).join('')
-    const text = others + (piecesOf(label).some((piece) => piece.shift === 0 && piece.text.includes('(')) ? label : `${label} (${num(arrow.x)}, ${num(arrow.y)})`)
+    const coords = `(${num(arrow.x)}, ${num(arrow.y)})`
+    // 题面给的是力的大小。拖动后用现有分量重算，不能把原来的大小写死在名字里。
+    const force = !point && /^\w+ \/ N$/.test(label)
+    const text = force ? `${label.slice(0,-4)} = ${num(Math.hypot(arrow.x,arrow.y))} N` :
+      others + (piecesOf(label).some((piece) => piece.shift === 0 && piece.text.includes('(')) ? label : `${label} ${coords}`)
     if (!point || hidden) return { label, text, hidden }
     const { x, y } = points[i]!
     const half = areaOf(0, 0, 'start', text).right / 2
@@ -118,7 +123,8 @@ function retuned(arrows: readonly Arrow[], arrow: Arrow, by: readonly number[]):
 /** 学习者自己拖出来的位置，和自己调的系数。导师再动这张图时作废。 */
 interface Play { readonly key: number; readonly at: Readonly<Record<string, Vec>>; readonly by: readonly number[] | undefined }
 
-export function PlaneCard({ item, player, width }: { readonly item: Extract<Item, { kind: 'plane' }>; readonly player: LecturePlayer; readonly width: number }): ReactNode {
+/** `still`：题目上的图，还没答。箭头是题设，不能拖着改。 */
+export function PlaneCard({ item, player, width, still }: { readonly item: Extract<Item, { kind: 'plane' }>; readonly player: LecturePlayer; readonly width: number; readonly still?: boolean }): ReactNode {
   const copy = useText()
   const { action, moves, planned } = item
   const drawn = useProgress(player, item.beat)
@@ -134,7 +140,7 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
   const svg = useRef<SVGSVGElement | null>(null)
   const [play, setPlay] = useState<Play | null>(null)
   const mine = play?.key === moves.length ? play : null
-  const settled = drawn === 1 && moving === 1
+  const settled = drawn === 1 && moving === 1 && !still
   const mixed = state.arrows.findLast(({ combo }) => combo !== undefined)
   const arrows = mine ? resolve(state.arrows.map((arrow) => ({ ...arrow, ...mine.at[arrow.name], ...(arrow === mixed && mine.by ? retuned(state.arrows, arrow, mine.by) : {}) }))) : state.arrows
 
@@ -182,6 +188,7 @@ export function PlaneCard({ item, player, width }: { readonly item: Extract<Item
 
   return (
     <div className="dt2-wb-figure dt2-wb-plane" data-live={settled ? '' : undefined}>
+      <FigureName label={action.label} />
       <div className="dt2-wb-plane-box" style={{ width: layout.width }}>
         <svg ref={svg} width={layout.width} height={layout.height} role="group" aria-label={plainMath(action.label ?? copy.plane)}>
           <defs><clipPath id={`dt2-wb-clip-${domId(item.at)}`}><rect width={layout.width} height={layout.height} rx={16} /></clipPath></defs>

@@ -135,7 +135,7 @@ describe('重讲这一节', () => {
     expect(text).toContain('They asked you to teach l1 again from the start; this is time number 2. How they want it this time: "慢一点". Nothing from last time is on the board.')
     expect(text).toMatch(/What it was last time: l1 "极限"/)
     // 「慢一点」说的是这一节怎么讲，不能当成要加课
-    expect(text).toMatch(/Otherwise: Call whiteboard_teach now with the first lesson part/)
+    expect(text).toMatch(/Next: Call whiteboard_teach now with the first lesson part/)
     expect(text).not.toContain('Earlier lessons that l1')
     expect(text).toMatch(/Still wrong in quizzes[^]*- l1 "1 \+ 1 = \?"/)
 
@@ -304,7 +304,7 @@ describe('上到一半，讲课的规则改了', () => {
     expect(Date.parse(refreshed.requestedAt!)).toBeGreaterThanOrEqual(justNow)
     expect(it.asked().at(-1)).toMatch(/第 1 节「极限」的第一段请重新备一份/)
     expect(await titles(it)).toEqual([])
-    expect((await it.sees(it.a)).text).toMatch(/Open lesson: l1[^]*Otherwise: Call whiteboard_teach now with the first lesson part/)
+    expect((await it.sees(it.a)).text).toMatch(/Open lesson: l1[^]*(?:Next|Otherwise): Call whiteboard_teach now with the first lesson part/)
 
     // 课程页没来得及换就点开：点开时换
     const old2 = await planned()

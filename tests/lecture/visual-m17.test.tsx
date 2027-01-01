@@ -84,7 +84,7 @@ it('零样本、空拒绝域、极小正数和确实为零分开处理',()=>{
 it('自己试可以在开头选次数并改门槛。等于 α 也拒绝，换了上界不再数等可能排法',()=>{
   const options={trying:true,t:0,compact:true}
   const at=draw({hits:8,misses:2,alpha:56/1024},options)
-  expect(at.name('decision')).toBe('α = 5.46875% · 拒绝 H₀')
+  expect(at.name('decision')).toBe('α = 5.469% · 拒绝 H₀')
   expect(at.name('region')).toContain('8 次')
   expect(at.box.textContent).toContain('45种')
   const changed=draw({nullRate:.7},options)

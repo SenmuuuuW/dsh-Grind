@@ -82,7 +82,7 @@ const some = (value: string): string => (/^\d{3}/.test(value) ? numberWords(valu
 
 const RATIO = /(?<![\d.:：∶[a-zA-Z])\d+(?:\.\d+)?(?:\s*[:：∶]\s*\d+(?:\.\d+)?)+(?![\d\]:：∶a-zA-Z]|\.\d)/g
 /** 「步骤 1：2 加 3」「图 2：3 条线」，冒号后面是要说的话。 */
-const LABELLED = /(?:步骤|第|(?<!比)例|图|表|公式|选项|情况|方法|方案|条件|性质|定理|引理|step|case|figure|table|example)\s*$/i
+const LABELLED = /(?:步骤|第|(?<!比)例|图|表|公式|选项|情况|方法|方案|条件|性质|定理|引理|step|case|row|figure|table|example)\s*$/i
 const CLOCKED = /上午|下午|早上|早晨|晚上|傍晚|凌晨|中午|几点|点钟|时刻|上课|下课|开会|出发|发车|到达|开始|结束|视频|录像|\b[ap]\.?m\b|o'clock|\bnoon\b|\bmorning\b|\bevening\b/i
 const COMPARED = /比(?!如|较|方|赛)|稀释|兑|配|缩|放大|混合|分离|∶|ratio|dilut|mix|scale|proportion|odds/i
 /** 「1:1」「9:3:3:1」：有的声音不念中间的冒号，念成「一一」。「8:30」是几点，照原样交出去。 */

@@ -1,5 +1,6 @@
 /**
- * 听课时的快捷键：空格播放和暂停，左右方向键上一步、下一步；按住右键，或者按住板上空的地方，就快进，松开恢复。
+ * 听课时的快捷键：空格播放和暂停，左右方向键上一步、下一步；按住右键，或者用鼠标按住板上空的地方，就快进，松开恢复。
+ * 手指不算：手机上按着停一下多半是要往下翻，或者在选字，一快进字幕就跟着跳。要快，在设置里换倍速。
  * 点过「开始听」焦点会落回页面，所以听的是整个页面；正在打字、拖滑块、在别的地方操作时一律不管。
  *
  * 鼠标点完一个按钮，焦点会留在它上面，浏览器就把空格当成再按一次。所以最后动的是鼠标时，空格一律是播放和暂停；
@@ -132,7 +133,7 @@ export function useKeys({ root, player, blocked, play, usual }: {
 
   const onPointerDown = (event: PointerEvent): void => {
     const target = event.target as HTMLElement
-    if (event.button !== 0 || !event.isPrimary || now.current.blocked || player.getView().phase !== 'playing' || target.closest(TOUCHY)) return
+    if (event.button !== 0 || !event.isPrimary || event.pointerType === 'touch' || now.current.blocked || player.getView().phase !== 'playing' || target.closest(TOUCHY)) return
     // 按的是滚动条
     if (target.clientWidth > 0 && event.clientX > target.getBoundingClientRect().left + target.clientWidth) return
     drop.current()

@@ -154,10 +154,10 @@ export type ProbeKind = z.infer<typeof ProbeKindSchema>;
 /** 导师能给的判断。`claimed` 不在里面：它只由程序从 self-rate 题的 solid 改记出来。 */
 export declare const JUDGE_VERDICTS: readonly ["solid", "partial", "gap", "misconception", "skipped"];
 export declare const VerdictSchema: z.ZodEnum<{
-    gap: "gap";
-    skipped: "skipped";
-    partial: "partial";
     solid: "solid";
+    gap: "gap";
+    partial: "partial";
+    skipped: "skipped";
     misconception: "misconception";
     claimed: "claimed";
 }>;
@@ -177,10 +177,10 @@ export declare const AnswerSchema: z.ZodObject<{
 export type Answer = z.infer<typeof AnswerSchema>;
 export declare const JudgmentSchema: z.ZodObject<{
     verdict: z.ZodEnum<{
-        gap: "gap";
-        skipped: "skipped";
-        partial: "partial";
         solid: "solid";
+        gap: "gap";
+        partial: "partial";
+        skipped: "skipped";
         misconception: "misconception";
         claimed: "claimed";
     }>;
@@ -224,10 +224,10 @@ export declare const ProbeSchema: z.ZodObject<{
     }, z.core.$strip>>;
     judgment: z.ZodOptional<z.ZodObject<{
         verdict: z.ZodEnum<{
-            gap: "gap";
-            skipped: "skipped";
-            partial: "partial";
             solid: "solid";
+            gap: "gap";
+            partial: "partial";
+            skipped: "skipped";
             misconception: "misconception";
             claimed: "claimed";
         }>;

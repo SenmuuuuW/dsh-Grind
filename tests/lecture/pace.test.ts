@@ -1,7 +1,7 @@
 /** 按还能听多久来备课，不按段数。 */
 import { describe, expect, it } from 'vitest'
 
-import { AHEAD_MS, listeningMs, MOST_AHEAD, nextHint, prepAfter } from '../../src/model/lecture/guide.js'
+import { AHEAD_MS, listeningMs, MOST_AHEAD, nextHint, prepAfter, stateSummary } from '../../src/model/lecture/guide.js'
 import type { Cursor, Lecture, LectureView, Segment } from '../../src/model/lecture/types.js'
 
 /** 每步念 10 秒：一秒 4.8 个字。 */
@@ -19,6 +19,10 @@ describe('手里的课够听多久', () => {
     expect(nextHint(view([part(1, 120), part(2, 120)]))).toMatch(stop)
     expect(nextHint(view([part(1, 120)]))).toMatch(goOn)
     expect(nextHint(view([]))).toMatch(/first lesson part/)
+    const cold=stateSummary(view([],undefined,{topic:'为什么雨后常有彩虹？'}))
+    expect(cold).toContain('Set kind to "lesson"')
+    expect(cold).not.toContain('answer it now with kind "answer"')
+    expect(stateSummary(view([part(1,30)],undefined,{raised:true,question:'为什么是两层？'}))).toContain('kind "answer"')
   })
   it('段子都很短，也不会一口气备太多', () => {
     const short = Array.from({ length: MOST_AHEAD }, (_, i) => part(i + 1, 10))

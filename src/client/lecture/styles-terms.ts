@@ -49,8 +49,8 @@ export const TERM_STYLES = `
 .dt2-wb-sheetnote > section { margin-top: 14px; } .dt2-wb-sheetnote h5 { display: flex; align-items: center; gap: 6px; margin: 0 0 3px; font-size: 13px; font-weight: 600; line-height: 1.6; } .dt2-wb-sheetnote [data-kind="learned"] > h5 { color: var(--dt2-green-ink); } .dt2-wb-sheetnote [data-kind="careful"] > h5 { color: var(--dt2-coral-ink); }
 .dt2-wb-sheetnote ul { margin: 0; padding: 0 0 0 1.3em; } .dt2-wb-sheetnote li { padding: 1px 0; }
 /* 一个词不从中间拆开，两三个字的格子不折行；实在放不下就左右滑 */
-.dt2-wb-table :is(th, td, .dt2-rich-text) { overflow-wrap: break-word; }
-@container dt2-wb (min-width: 561px) { .dt2-wb-table [data-brief], .dt2-wb-table [data-brief] .dt2-rich-text { white-space: nowrap; } .dt2-wb-two .dt2-wb-table[data-style="table"]:has(th:nth-child(5)) :is(th, td) { padding-inline: 10px; } }
+.dt2-wb-table :is(th, td, .dt2-rich-text) { overflow-wrap: break-word; } .dt2-wb-table th small { display: block; color: var(--dt2-muted); font-size: 0.86em; font-weight: 400; white-space: nowrap; }
+@container dt2-wb (min-width: 561px) { .dt2-wb-table [data-brief], .dt2-wb-table [data-brief] .dt2-rich-text { white-space: nowrap; } .dt2-wb-table[data-style="table"]:has(th:nth-child(5)) :is(th, td) { padding-inline: 10px; } .dt2-wb-table[data-style="table"]:has(th:nth-child(7)) :is(th, td) { padding-inline: 6px; } }
 /* 自己读的时候，导师说的话。和写在板上的用不同的字，分得出哪句是讲、哪句是板书 */ .dt2-wb-said { margin: 0; font-family: var(--dsw-font-family, system-ui); font-size: 0.97em; line-height: 1.85; overflow-wrap: break-word; }
 @container (max-width: 560px) {
   .dt2-wb-brace { grid-template-columns: minmax(0, 1fr); gap: 6px; } .dt2-wb-brace > figcaption { max-width: none; text-align: left; } .dt2-wb-brace > svg:not(.dt2-wb-marks) { display: none; } .dt2-wb-brace > ol { padding-left: 14px; border-left: 2.5px solid var(--dt2-accent); }

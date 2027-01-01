@@ -1,5 +1,16 @@
 /** 提问里明确给出的对象或假设与这个实验不符。换普通板书，不改学生题目。 */
 export const otherExample: Readonly<Record<string, RegExp>> = {
+  iicwrite:/十位地址|10\s*位地址|读写时序|读(?:取|操作|时序|字节)|组合传输|重复起始|时钟延展|多主仲裁|multi.master|read (?:operation|data|transaction)|repeated start|10.bit address/i,
+  iqdecision:/偏移QPSK|差分QPSK|DQPSK|OQPSK|π\s*\/\s*4|偏移四相|differential QPSK/i,
+  pidclamp:/反[算演]法|回算式|back.calculation/i,
+  atprotor:/逆向旋转|逆转水解|水解方向|反向水解|running in reverse|ATPase direction/i,
+  respchain:/光合(?:磷酸化|电子传递)|叶绿体|类囊体|chloroplast|thylakoid/i,
+  foldsum:/互相关|循环卷积|圆周卷积|图像卷积|卷积神经网络|二维卷积|卷积层|circular convolution|correlation|convnet|CNN|image convolution/i,
+  slidercrank:/偏置曲柄|偏心滑块|offset slider/i,
+  jointtruss:/超静定|多跨|空间桁架|四杆桁架|indeterminate truss|space truss/i,
+  bufferpair:/缓冲[区池队]|缓存|缓冲容量.{0,12}(?:网络|流量|路由|字节|[KM]B)|网络缓冲|buffer (?:size|pool|overflow)|bytes? of buffer/i,
+  aminocharge:/密码子|遗传密码|转运核糖核酸|tRNA|codon|蛋白质的?等电点|多肽的?等电点|[三二四]肽|等电聚焦|isoelectric focusing|protein (?:charge|pI)|peptide charge/i,
+  glycolysis:/糖原分解|糖异生|磷酸戊糖|glycogenolysis|gluconeogenesis|pentose phosphate/i,
   firstangle: /第三角|第3角|右视图|仰视图|后视图|人设|动漫|人物|角色|摄影|CSS|third.angle|character design|right side view/i,
   explodedfit: /人物|游戏|图像生成|穿搭|服装配图|轴承公差|尺寸公差|形位公差|容差分析|概率公差|tolerance stack/i,
   ripplecount: /(?:[二两四五六七八九十2456789]|1\d)\s*位.{0,12}计数器|十进制|模(?:[2-79]|1\d)|环形计数器|约翰逊计数器|减法计数器|可逆计数器|倒计时|BCD|decade counter|down counter|ring counter/i,

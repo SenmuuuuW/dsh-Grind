@@ -1,7 +1,10 @@
 /** 一张直流电路图。字母 A–E 从左到右，行号 1–6 从上到下。引脚 a 是电源或电表的正端。
  * 只有题设，绝不存颜色、读数、说明文字或 SVG。图中的命名节点与接线坐标分开。
  */
-export type Kind = 'source' | 'resistor' | 'lamp' | 'switch' | 'ammeter' | 'voltmeter'
+import { drawnOnly, legs, wideRE } from './drawn.js'
+import type { DrawnKind, End } from './drawn.js'
+
+export type Kind = 'source' | 'resistor' | 'lamp' | 'switch' | 'ammeter' | 'voltmeter' | DrawnKind
 export interface Part {
   id: string
   kind: Kind
@@ -10,6 +13,9 @@ export interface Part {
   /** 电源用 V；电阻、定阻灯泡用 Ω。 */
   value?: number | undefined
   closed?: boolean | undefined
+  /** 只画不算的电路才有：三只脚的第三只，和写在旁边的数（「10 μF」「β=100」）。 */
+  c?: string | undefined
+  note?: string | undefined
 }
 export type Measure = 'current' | 'voltage' | 'power'
 export interface Circuit {
@@ -20,6 +26,8 @@ export interface Circuit {
   find?: { id: string; quantity: Measure } | undefined
   /** 反求电阻、电源电压或判断开关状态时，作答前连数值或状态也不传。 */
   hide?: string | undefined
+  /** 地、电源端、输入和输出端。有它就只画不算。 */
+  ends?: End[] | undefined
 }
 export interface Schematic {
   type: 'schematic'
@@ -46,6 +54,9 @@ export const units = {current:'A',voltage:'V',power:'W'} as const
 export const partName = (p:Part, zh:boolean) => ({
   source:['直流电源','DC source'],resistor:['电阻','resistor'],lamp:['定阻灯泡','lamp (fixed resistance)'],
   switch:['开关','switch'],ammeter:['电流表','ammeter'],voltmeter:['电压表','voltmeter'],
+  capacitor:['电容','capacitor'],inductor:['电感','inductor'],diode:['二极管','diode'],zener:['稳压管','Zener diode'],led:['发光二极管','LED'],
+  ac:['交流信号源','AC source'],current:['电流源','current source'],controlled:['受控电流源','controlled current source'],opamp:['运放','op amp'],
+  npn:['NPN 三极管','NPN transistor'],pnp:['PNP 三极管','PNP transistor'],nmos:['NMOS 管','NMOS transistor'],pmos:['PMOS 管','PMOS transistor'],
 })[p.kind][zh?0:1]!
 
 /** 小测、回顾和讲课各拿自己的图。即使改某个端点，原题也不会跟着变。 */
@@ -56,7 +67,7 @@ export function copyCircuit(d:Circuit,unanswered=false):Circuit {
     return line
   })
   return {parts,...(d.wires?{wires:[...d.wires]}:{}),...(d.nodes?{nodes:d.nodes.map(n=>({...n}))}:{}),
-    ...(d.find?{find:{...d.find}}:{}),...(d.hide?{hide:d.hide}:{})}
+    ...(d.find?{find:{...d.find}}:{}),...(d.hide?{hide:d.hide}:{}),...(d.ends?{ends:d.ends.map(e=>({...e}))}:{})}
 }
 
 export type Pair = [string,string]
@@ -80,15 +91,17 @@ export function between(q:string,a:string,b:string){
 
 /** 不让绘图和求解器各自猜交点。物件的两端都是接线柱；若仅两条线的内部相交，横线跳过竖线。 */
 export function layout(d:Circuit): Layout|Fault {
-  const rows=[...d.parts.map(p=>({a:p.a,b:p.b,id:p.id,wire:-1})),
+  const rows=[...d.parts.map(p=>{const {pair:[a,b]}=legs(p);return {a,b,id:p.id,wire:-1}}),
     ...(d.wires??[]).map((s,wire)=>({a:s.slice(0,2),b:s.slice(3),id:s,wire}))]
-  const points=[...new Set(rows.flatMap(r=>[r.a,r.b]))]
+  const lone=d.parts.flatMap(p=>legs(p).lone??[]),spot=drawnOnly(d)?wideRE:pointRE
+  const points=[...new Set([...rows.flatMap(r=>[r.a,r.b]),...lone])]
   const leads:Lead[]=[],bridges:Layout['bridges']=[]
   const count=new Map<string,number>()
   const end=(c:string)=>count.set(c,(count.get(c)??0)+1)
+  for(const at of [...lone,...(d.ends??[]).map(e=>e.at)])end(at)
   for(const [i,row] of rows.entries()){
     const {a,b,wire,id}=row
-    if(!pointRE.test(a)||!pointRE.test(b)||a===b||(a[0]!==b[0]&&a[1]!==b[1]))
+    if(!spot.test(a)||!spot.test(b)||a===b||(a[0]!==b[0]&&a[1]!==b[1]))
       return fault(`${id} 要接在同一行或同一列的两个不同端点。`,`${id}: connect two distinct grid points on one row or column`)
     const inner=points.filter(p=>between(p,a,b)).sort()
     if(wire<0&&inner.length)return fault(`${inner[0]} 落在 ${id} 中间，先留出接线端。`,`${inner[0]} lies inside ${id}; move the junction to a terminal`)
@@ -118,14 +131,15 @@ export function layout(d:Circuit): Layout|Fault {
 /** 给导师和导出的纯文字笔记保留原图所需的条件。只含输入，不含电流、节点电位或求解步骤。 */
 /** 存成文件的笔记里画不了图，用话写清题图里有什么。接线回课里看原图。 */
 export function inWords(d:Circuit,zh:boolean):string{
-  const parts=d.parts.map(p=>[partName(p,zh),p.id,...(p.value!==undefined?[num(p.value)+' '+(resistive(p)?'Ω':'V')]:
+  const parts=d.parts.map(p=>[partName(p,zh),p.id,...(p.note!==undefined?[p.note]:p.value!==undefined?[num(p.value)+' '+(resistive(p)?'Ω':'V')]:
     p.closed===undefined?[]:[p.closed?(zh?'闭合':'closed'):(zh?'断开':'open')])].join(' '))
   return zh?`题图里有：${parts.join('、')}。怎么接的，看课里小测的原图。`:`In the diagram: ${parts.join(', ')}. Open the quiz in the course to see the wiring.`
 }
 export function netlist(d:Circuit):string{
   return [
-    ...d.parts.map(p=>`${p.id} ${p.kind} ${p.a}-${p.b}${p.value!==undefined?' '+p.value+(resistive(p)?'Ω':'V'):p.closed===undefined?'':p.closed?' closed':' open'}`),
+    ...d.parts.map(p=>`${p.id} ${p.kind} ${p.a}-${p.b}${p.c?'-'+p.c:''}${p.note?` "${p.note}"`:''}${p.value!==undefined?' '+p.value+(resistive(p)?'Ω':'V'):p.closed===undefined?'':p.closed?' closed':' open'}`),
     ...(d.wires?.length?['wires '+d.wires.join(',')]:[]),...(d.nodes??[]).map(n=>n.name+'='+n.at),
+    ...(d.ends??[]).map(e=>`${e.is}${e.name?' '+e.name:''}=${e.at}`),
   ].join(' / ')
 }
 

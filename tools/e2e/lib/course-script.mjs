@@ -7,7 +7,9 @@ import { decideHand } from './hand-script.mjs'
 import { decideMath } from './math-script.mjs'
 import { decideOften } from './often-script.mjs'
 import { decidePaper } from './paper-script.mjs'
+import { decidePicture } from './picture-script.mjs'
 import { decideReview } from './review-script.mjs'
+import { decideWork } from './work-script.mjs'
 
 const lesson = (title, en, ask, day, goal, points, minutes = 20, kind = 'lesson', unit = '微分入门（Differentiation）') => ({ kind, title, ...(en ? { en, ask } : {}), goal, points, minutes, day, unit })
 const ASK = { questions: [
@@ -88,7 +90,8 @@ export function decideCourse(messages, seq) {
     if (message.role === 'user' && !picture && text.trim() && !text.trim().startsWith('<system-reminder>')) { said = text.trim(); results = [] }
     if (message.role === 'tool') results.push(text)
   }
-  const done = results.filter((text) => text.includes('"ok":true'))
+  // 找图的结果后面还跟着每张图的编号，不是一整段 JSON，也不带 next
+  const done = results.filter((text) => text.includes('"ok":true') && !text.includes('"pick":"p'))
   // 工具结果里的 next 比状态摘要新
   const next = done.length ? JSON.parse(done.at(-1)).next : /Next: ([^\n]*)/g.exec(state.slice(state.lastIndexOf('Next: ')))?.[1] ?? ''
   const open = /Open lesson: (l\d+)/.exec(state)?.[1]
@@ -100,8 +103,12 @@ export function decideCourse(messages, seq) {
   if (byMath) return byMath
   const byOften = decideOften({ said, state, results, next, open, seq })
   if (byOften) return byOften
+  const byPicture = decidePicture({ state, results, next, open })
+  if (byPicture) return byPicture
   const byHand = decideHand({ state, results, next, open })
   if (byHand) return byHand
+  const byWork = decideWork({ state, results, next, open })
+  if (byWork) return byWork
   const byExam = decideExam({ said, state, results, next, open, seq })
   if (byExam) return byExam
   const byReview = decideReview({ said, state, results, next, open, seq })

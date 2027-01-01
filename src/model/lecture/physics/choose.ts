@@ -1,13 +1,14 @@
 /** 给正在写讲稿的导师一次具体提醒。按本段的话、单元和课程挑选，保留学科边界。 */
+import { analogOffers, compatibleAnalog } from './analog.js'
 import { subjects } from '../labs/catalog.js'
-import { contextualTopic } from '../labs/topic-context.js'
+import { classroomCue, contextualTopic } from '../labs/topic-context.js'
 import { otherExample } from '../labs/topic-limits.js'
 import { route } from '../labs/topic-groups.js'
 import type { Step } from '../types.js'
 import { imagingTask } from './waves.js'
 
 const cues: readonly [string, RegExp][] = [
-  ...Object.entries(subjects).map(([name, lab]): [string, RegExp] => [name,lab.cue]),
+  ...Object.entries(subjects).map(([name, lab]): [string, RegExp] => [name,classroomCue(name,lab.cue)]),
   ['buoyancy', /浮力|浮沉|沉浮条件|阿基米德原理|浮在水|漂在水|排开.{0,3}水|\bbuoyan(?:t|cy)\b|archimedes['’]s? principle/i],
   ['pressure', /压强|静水压|hydrostatic pressure|fluid pressure|water pressure/i],
   ['phase', /熔化(?:热|曲线|过程)|沸腾(?:时|曲线|过程)|冰.{0,6}(?:熔化|融化|加热)|水(?:的)?沸腾|熔点(?:和|与)沸点|加热.{0,6}冰|汽化热|物态变化|heating curve|latent heat|melting ice|melting and boiling/i],
@@ -38,7 +39,7 @@ const candidates = route(cues)
 type Topic = string | undefined
 // 问读法、查就业方向时，课题只是这句话里的一个词。
 const aboutWords = /(?:这个词|单词|英文|英语|拼音|名字)(?:的)?(?:读音|拼写|怎么(?:念|读|拼|说))|(?:怎么念|怎么拼写|怎么发音|[a-z][.a-z+-]*\s*怎么读)$|翻译成(?:中文|英语|英文)|就业(?:前景|方向)|职业前景|求职路线|的历史人物|\b(?:as a surname|career prospects|job prospects|how (?:do I|to) pronounce|pronunciation of)\b/i
-export const aboutTerms = (s: string) => aboutWords.test(s) || /(?:背|听写|拼写|翻译).{0,6}(?:单词|词汇)|怎么拼写|这个词怎么读|造(?:一|两|几)?句|\b(?:spelling|vocabulary) (?:quiz|test)\b/i.test(s)
+export const aboutTerms = (s: string) => aboutWords.test(s) || /(?:背|听写|拼写|翻译).{0,6}(?:单词|词汇)|怎么拼写|这个词怎么读|(?:字|词|人名|名字|[」'’”】》])\s*(?:应该|到底)?读(?:第?几声|哪个音)|读第几声|造(?:一|两|几)?句|\b(?:spelling|vocabulary) (?:quiz|test)\b/i.test(s)
 
 // 短标题是入口，不是承诺能演同名领域里的每道题。先排除同名词和明确不合模型的题型。
 const different: Readonly<Record<string,RegExp>> = {
@@ -303,7 +304,7 @@ function trigTask(text: string): boolean {
 /** 一节课先讲磁场怎么转、再讲转差：单说磁场的那一点照样用得上旋转磁场，别因为后面那点讲转差就整节都不给。 */
 const fieldAlone = (text: string): boolean => text.split('、').some((one) => /旋转磁场|合成磁场|rotating (?:magnetic )?field/i.test(one) && !/转子|转差|负载|追|比.{0,6}(?:快|慢)|rotor|slip|load/i.test(one))
 export function applicable(name: string, text: string, context: string, named = false): boolean {
-  if ((different[name]?.test(text) && !(name === 'rotatingfield' && fieldAlone(text))) || otherExample[name]?.test(context)) return false
+  if (!compatibleAnalog(name, text, context) || (different[name]?.test(text) && !(name === 'rotatingfield' && fieldAlone(text))) || otherExample[name]?.test(context)) return false
   switch (name) {
     case 'aberration': return !imagingTask(context).imaging && !imagingTask(context).aperture
     case 'lens': return !imagingTask(context).pair || imagingTask(context).imaging
@@ -358,6 +359,7 @@ export function selectModels(inputs: readonly Topic[], context: readonly Topic[]
       else excluded.add(name)
     }
     // 上下文只替一个意思明确的短标题消歧，不能再把另一个学科的同名实验带回来。
+    for (const name of analogOffers(text, scope)) if (subjects[name]) add(name, 0)
     const preferred = contextualTopic(text, scope)
     if (preferred) add(preferred, 0)
     else for (const [name, pattern] of candidates(text)) add(name, text.search(pattern))
@@ -383,7 +385,7 @@ export const matches = (...topics: Topic[]): string[] => selectModels(topics)
 export const modelFor = (text: string): string | undefined => matches(text)[0]
 
 export function omittedModel(title: string, steps: readonly Step[], opening: string, context: readonly Topic[] = []): string | undefined {
-  if (steps.some(({ do: a }) => a && ['physics', 'tune', 'plane', 'plot', 'table', 'bars', 'derive', 'circuit', 'schematic', 'rewire', 'ray', 'molecule', 'exam', 'clip', 'page', 'picture'].includes(a.type))) return
+  if (steps.some(({ beside, do: a }) => beside || a && ['physics', 'tune', 'plane', 'plot', 'table', 'bars', 'derive', 'circuit', 'schematic', 'rewire', 'ray', 'molecule', 'exam', 'clip', 'page', 'picture'].includes(a.type))) return
   const speech = steps.map(({ say }) => say).join(' ')
   if (/模型.{0,10}(?:不适用|不支持|范围外)|超出.{0,8}模型|outside (?:this|the) model/i.test(speech)) return
   // 一句澄清可以直接说。中途的流程图，只在说的内容确实涉及该现象时提醒。

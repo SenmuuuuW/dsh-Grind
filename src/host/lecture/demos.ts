@@ -5,15 +5,17 @@
 import type { PlanLesson } from '../../model/course/types.js'
 import { modelOf, studies } from '../../model/lecture/physics/registry.js'
 import { allowedOffer, offersFor, type ShelfLesson } from '../../model/lecture/shelf.js'
+import { listenHint } from '../../model/lecture/guide.js'
 import { cardOf } from '../../model/lecture/talk.js'
 import type { LectureView } from '../../model/lecture/types.js'
+import { boardHint } from './live-board.js'
 import { boardGuidance } from './demo-guidance.js'
 import { demoInstructions, demoSettings, directDemos } from './physics.js'
 
-const HOW = 'physics {id, model, params?:[{key,value}], at?, focus?, guess?} puts one on the board. Use tune {target, params?, at?, focus?} to change a condition or time. Keep the given units and conditions. If assumptions differ, draw it yourself. For a listed guess, state conditions first and withhold the answer.'
+const HOW = 'physics {id, model, params?:[{key,value}], at?, focus?} puts one on the board. Use tune {target, params?, at?, focus?} to change a condition or time. Keep the given units and conditions. If assumptions differ, draw it yourself. Only add guess if the model says “guess:”. Withhold the answer.'
 
 export function demosFor(view: LectureView | undefined, lesson: PlanLesson | undefined, course: string | undefined): string {
-  if (lesson?.kind === 'test') return ''
+  if (lesson?.kind === 'test'||view&&listenHint(view)) return ''
   const { title, segment, names, active } = directDemos(view, lesson, course)
   if (title === undefined) return ''
   const card = view && cardOf(view.segments)
@@ -72,6 +74,7 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
     }
     return lines.join('\n') + guidance
   }
+  const hint = boardHint(view, scope)
   const text = list(false)
-  return text.length < 3600 ? text : list(true)
+  return (text.length + hint.length < 3600 ? text : list(true)) + hint
 }

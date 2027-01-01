@@ -14,7 +14,7 @@
  */
 import { inviteOf } from '../../model/lecture/guess.js'
 import { aloudOf, linesOf } from '../../model/lecture/said.js'
-import { actionMs, speechMs } from '../../model/lecture/timing.js'
+import { drawingMs, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import { orderBeats } from './order.js'
 import type { Beat } from './order.js'
@@ -248,7 +248,7 @@ export class LecturePlayer {
     if (this.#phase !== 'playing') return
     this.#sentenceMs += dt
     if (!this.#live) { this.#waited += dt; if (this.#waited > GATE_MS) this.#live = true }
-    if (this.#live && !this.#drawing) this.#drawing = this.#speechDone || spokenOf(this.#sentences, this.#sentence, this.#heard, this.#sentenceMs, this.#rate) >= cueOf(this.#order[this.#active]?.step.do, this.#sentences)
+    if (this.#live && !this.#drawing) this.#drawing = this.#speechDone || spokenOf(this.#sentences, this.#sentence, this.#heard, this.#sentenceMs, this.#rate) >= (this.#order[this.#active]?.step.beside ? 0 : cueOf(this.#order[this.#active]?.step.do, this.#sentences))
     if (this.#drawing) this.#elapsed += dt
     if (this.#sentence === -1 && this.#elapsed >= this.#duration) { this.#say(0); this.#emit(); return }
     if (this.#speechDone && this.#elapsed >= this.#duration) {
@@ -275,7 +275,7 @@ export class LecturePlayer {
     else if (this.#held === beat.key) this.#held = undefined
     const guess = this.guessAt(index)
     this.#sentences = invite === undefined ? beatLines(beat, guess, this.#hooks.verdict) : linesOf(invite, saidIn(beat))
-    this.#duration = this.#instant || invite !== undefined ? 0 : actionMs(beat.step.do, speechMs(aloudOf(beat.step.say), this.#rate))
+    this.#duration = this.#instant || invite !== undefined ? 0 : drawingMs(beat.step, speechMs(aloudOf(beat.step.say), this.#rate))
     this.#elapsed = 0
     this.#drawing = false
     this.#finished = false
