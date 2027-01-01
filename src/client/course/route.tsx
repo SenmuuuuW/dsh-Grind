@@ -70,7 +70,7 @@ function useDayName(startOn: string | undefined): (day: number) => string {
   }
 }
 
-export function Route({ view, onHome, foot }: { readonly view: CourseView; readonly onHome: () => void; readonly foot?: ReactNode }): ReactNode {
+export function Route({ title, view, onHome, foot }: { readonly title: string; readonly view: CourseView; readonly onHome: () => void; readonly foot?: ReactNode }): ReactNode {
   const copy = useCourseText()
   const locale = useLocale()
   const { reply, busy, error, picked: open, listed: list, more, rerouting, changed } = useCourse()
@@ -121,7 +121,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
         <Cover title={course.topic} draw />
         <div>
           <p className="dt2-route-kind">{course.fromOther ? `${sharedText(locale).from} · ` : ''}{isSprint(course) ? gauge.sprint : copy.routeName[course.kind]}</p>
-          <h1>{phase === 'finished' ? (walks ? gauge.finished : copy.finishedTitle) : draft && !course.fromOther ? copy.draftTitle : <Line text={course.topic} />}</h1>
+          <h1>{phase === 'finished' ? (walks ? gauge.finished : copy.finishedTitle) : draft && !course.fromOther ? copy.draftTitle : <Line text={title} />}</h1>
           <p className="dt2-muted">{phase === 'finished' && walks
             ? gauge.finishedFacts(blocks.length - later, lessons.length, tested.reduce((sum, { items }) => sum + items.length, 0), tested.reduce((sum, { correct }) => sum + correct, 0)) + (later > 0 ? ` ${gauge.leftOut(later)}` : '')
             : phase === 'finished'

@@ -32,6 +32,7 @@ import { WorkPage, WorkSwitch } from './work.js'
 import { WORK_STYLES } from './work-styles.js'
 
 export interface CourseBoardProps {
+  readonly title?: string | undefined
   readonly sessionId: string
   /** 宿主推来的数字，变了就说明对话有动静，重新读一次。 */
   readonly signal?: number | undefined
@@ -144,7 +145,7 @@ export function CourseBoard(props: CourseBoardProps): ReactNode {
     if (view.phase === 'textbooks' || view.phase === 'asking' || view.phase === 'planning') return <Setup view={view} onChat={onChat} />
     if (lesson && view.phase !== 'draft') return <SymbolTopic.Provider value={view.course.topic}><Lesson {...props} view={view} lesson={lesson} /></SymbolTopic.Provider>
     if (state.piles && view.course.exam?.topics) return <Piles view={view} />
-    return state.notes ? <Notes view={view} /> : <Route view={view} onHome={onHome} foot={foot} />
+    return state.notes ? <Notes view={view} /> : <Route title={props.title ?? view.course.topic} view={view} onHome={onHome} foot={foot} />
   }
   return (
     <div className="dt2-course" data-dt2-root="course" data-dt2-session={sessionId}>

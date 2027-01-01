@@ -97,6 +97,20 @@ describe('主页 › 课程页 › 某一节', () => {
     expect(posts.map(({ path }) => path)).toEqual(['study/open'])
   })
 
+  it('书架改名后课程页和顶栏同名，清空后恢复课程原名', async () => {
+    TOPICS = SHELF.map((topic) => topic.sessionId === 'a' ? { ...topic, original: topic.title, title: '考研线代' } : topic)
+    const it = await panel()
+    await press(it, '.dt2-shelf [data-dt2-topic="a"]')
+    expect(where(it)).toBe('主页 › 考研线代')
+    expect(find(it, '.dt2-route-head h1').textContent).toBe('考研线代')
+    expect(getCourse().reply?.view?.course.topic).toBe('线性代数')
+
+    TOPICS = SHELF
+    await press(it, '[data-dt2-action="home"]')
+    await press(it, '.dt2-shelf [data-dt2-topic="a"]')
+    expect(find(it, '.dt2-route-head h1').textContent).toBe('线性代数')
+  })
+
   it('写着「接着上」的按钮直接进那一节；箭头一层一层回，点「主页」一下回到主页', async () => {
     const it = await panel()
     expect(find(it, '.dt2-resume').textContent).toContain('正在上第 1 节「向量」')

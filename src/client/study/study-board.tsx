@@ -49,7 +49,7 @@ function Board({ lectureSignal, ...props }: StudyBoardProps): ReactNode {
   const mode = sessionId ? shownMode(study, sessionId) : undefined
   // 右侧栏的旁边就是对话，也没有地方放试听课
   const beside = props.variant === 'embedded' ? { onChat: showChat, ...(study.sampled ? {} : { onSample: openSample }) } : {}
-  if (sessionId && mode === 'course') return <CourseBoard key={sessionId} sessionId={sessionId} signal={lectureSignal} onHome={goHome} foot={topic && props.variant === 'embedded' && <RemoveHere topic={topic} />} {...beside} />
+  if (sessionId && mode === 'course') return <CourseBoard key={sessionId} title={topic?.title} sessionId={sessionId} signal={lectureSignal} onHome={goHome} foot={topic && props.variant === 'embedded' && <RemoveHere topic={topic} />} {...beside} />
   if (!sessionId || !api || mode !== 'teach') return <BoardView {...props} />
   return (
     <div className="dt2-wb-root" data-dt2-wb-root="" data-dt2-wb-session={sessionId}>
