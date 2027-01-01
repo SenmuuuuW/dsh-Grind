@@ -11,6 +11,7 @@ import { noMarks } from '../../src/host/voices/cn.js'
 import { say, voicesFrom } from '../../src/host/voices/index.js'
 import { rowsIn } from '../../src/host/voices/lists.js'
 import { VoiceFault } from '../../src/host/voices/run.js'
+import { edgeToken } from '../../src/host/voices/edge.js'
 import type { Net } from '../../src/host/voices/run.js'
 import { tongueOf } from '../../src/host/voices/tongue.js'
 import { withHeader } from '../../src/host/voices/sound.js'
@@ -18,6 +19,7 @@ import type { VoiceKind } from '../../src/model/voices/kind.js'
 import { VOICE_KINDS, kindOf } from '../../src/model/voices/kinds.js'
 import { OpenAiTtsEndpointSchema } from '../../src/model/tts.js'
 
+// 内置的 Edge 直接连微软，测试里把那条 WebSocket 换成假的，不连外网。
 const MP3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(200, 7)])
 const PCM = Buffer.alloc(400, 3)
 const WAV = withHeader(PCM, 24000)
@@ -88,7 +90,7 @@ function service(kind: VoiceKind, more: Partial<Parameters<typeof say>[0]> = {})
 const TEXT = '你好，今天讲导数。'
 
 describe('每一家都念得出来', () => {
-  const plain = VOICE_KINDS.filter(({ id }) => !['own', 'openai-like', 'xunfei', 'spark'].includes(id))
+  const plain = VOICE_KINDS.filter(({ id }) => !['own', 'openai-like', 'xunfei', 'spark', 'edge'].includes(id))
 
   it.each(plain.map((kind) => [kind.id, kind] as const))('%s', async (id, kind) => {
     const [url, answer = () => sound()] = EXPECT[id] ?? [kind.base]
@@ -128,6 +130,83 @@ describe('每一家都念得出来', () => {
     expect(said[0]).toContain(b64(Buffer.from(TEXT)))
   })
 
+  it('edge 直接连微软：带浏览器身份、算好令牌，文本先转义，声音名单只带浏览器身份', async () => {
+    const kind = kindOf('edge')!
+    const fakeNet = fake(() => sound())
+    const said: string[] = []
+    const addresses: string[] = []
+    let closed = 0
+    const dial = (url: string): WebSocket => {
+      addresses.push(url)
+      const line = { close: () => { closed += 1 }, send: (text: string) => {
+        said.push(text)
+        if (text.includes('Path:speech.config')) {
+          const head = Buffer.alloc(2); head.writeUInt16BE(4)
+          line.onmessage?.({ data: Buffer.concat([head, Buffer.from('Path'), MP3.subarray(0, 50)]) })
+          line.onmessage?.({ data: Buffer.concat([head, Buffer.from('Path'), MP3.subarray(50)]) })
+        } else line.onmessage?.({ data: 'X-RequestId:x\r\nPath:turn.end\r\n\r\n{}' })
+      } } as unknown as { onopen?: () => void; onmessage?: (event: { data: unknown }) => void }
+      setTimeout(() => line.onopen?.(), 0)
+      return line as unknown as WebSocket
+    }
+    const clip = await say(service(kind), { voice: 'zh-CN-XiaoxiaoNeural' }, '你好 <b>', { ...fakeNet.net, dial })
+    expect(clip.audio.equals(MP3)).toBe(true)
+    expect(fakeNet.sent).toEqual([])
+    expect(closed).toBeGreaterThan(0)
+    expect(addresses[0]).toMatch(/^wss:\/\/speech\.platform\.bing\.com\/.+Sec-MS-GEC=[0-9A-F]{16}-[0-9A-F]{64}&Sec-MS-GEC-Version=2-/)
+    expect(addresses[0]).not.toContain('Authorization')
+    expect(said[0]).toContain('Path:speech.config')
+    expect(said[0]).toContain('audio-24khz-48kbitrate-mono-mp3')
+    expect(said.join('\n')).toContain("voice name='zh-CN-XiaoxiaoNeural'")
+    expect(said.join('\n')).toContain("xml:lang='zh-CN'")
+    expect(said[1]).toContain('你好 &#60;b&#62;')
+    const voiceList = fake(() => json([{ ShortName: 'zh-CN-XiaoxiaoNeural', FriendlyName: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)', Locale: 'zh-CN', Gender: 'Female' }]))
+    const rows = await voicesFrom(service(kind), '你好', voiceList.net)
+    expect(rows).toEqual([{ voice: 'zh-CN-XiaoxiaoNeural', name: 'Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)', about: 'zh-CN · Female' }])
+    expect(voiceList.sent[0]!.url).toContain('voices/list?trustedclienttoken=')
+    expect(voiceList.sent[0]!.headers.get('user-agent')).toContain('Edg/')
+    expect(voiceList.sent[0]!.headers.get('authorization')).toBeNull()
+  })
+  it('edge 偶尔握手超时或半路断开：再连一次就成了，不会一句没念成', async () => {
+    const kind = kindOf('edge')!
+    const fakeNet = fake(() => sound())
+    let dialed = 0
+    const echo = (line: { onmessage?: (event: { data: unknown }) => void }, text: string): void => {
+      if (text.includes('Path:speech.config')) {
+        const head = Buffer.alloc(2); head.writeUInt16BE(4)
+        line.onmessage?.({ data: Buffer.concat([head, Buffer.from('Path'), MP3]) })
+      } else line.onmessage?.({ data: 'X-RequestId:x\r\nPath:turn.end\r\n\r\n{}' })
+    }
+    const dial = (): WebSocket => {
+      dialed += 1
+      const mine = dialed
+      const line = { close: () => {}, send: (text: string) => { if (mine > 1) echo(line, text) } } as unknown as { onmessage?: (event: { data: unknown }) => void; onerror?: (error: unknown) => void; onopen?: () => void; close: () => void; send: (text: string) => void }
+      if (mine === 1) setTimeout(() => line.onerror?.(Object.assign(new Error('socket hang up'), { code: 'ETIMEDOUT' })), 0)
+      else setTimeout(() => line.onopen?.(), 0)
+      return line as unknown as WebSocket
+    }
+    const clip = await say(service(kind), { voice: 'zh-CN-XiaoxiaoNeural' }, '你好。', { ...fakeNet.net, dial })
+    expect(dialed).toBe(2)
+    expect(clip.audio.equals(MP3)).toBe(true)
+  })
+  it('edge 一直连不上：试几次就报错，不会一直重连', async () => {
+    const kind = kindOf('edge')!
+    const fakeNet = fake(() => sound())
+    let dialed = 0
+    const dial = (): WebSocket => {
+      dialed += 1
+      const line = { close: () => {} } as unknown as { onerror?: (error: unknown) => void; onclose?: () => void; close: () => void }
+      setTimeout(() => line.onerror?.(new Error('ETIMEDOUT')), 0)
+      return line as unknown as WebSocket
+    }
+    await expect(say(service(kind), { voice: 'zh-CN-XiaoxiaoNeural' }, '你好。', { ...fakeNet.net, dial })).rejects.toBeInstanceOf(VoiceFault)
+    expect(dialed).toBe(3)
+  })
+  it('edge 的令牌按微软的算法算，时间窗内不变、跨窗就换', () => {
+    expect(edgeToken(1798768_800_000)).toBe('39C8AF5016FC9143-138F04C3D2DBC0CA6D0CF7ADB294B800862B4B32748BB226C830080DC7BCEC85')
+    expect(edgeToken(1798768_800_000 + 299_000)).toBe(edgeToken(1798768_800_000))
+    expect(edgeToken(1798768_800_000 + 300_000)).not.toBe(edgeToken(1798768_800_000))
+  })
   it('资料表里没有重名的，要填的也都有说法', () => {
     const ids = VOICE_KINDS.map(({ id }) => id)
     expect(new Set(ids).size).toBe(ids.length)

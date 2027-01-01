@@ -17,6 +17,11 @@ export const MINIMAX_VOICES = '新闻女声=Chinese (Mandarin)_News_Anchor|沉�
 
 export const ABROAD_KINDS: readonly VoiceKind[] = [
   {
+    id: 'edge', name: { zh: 'Edge 语音（内置，免安装）', en: 'Edge voices (built in)' }, where: 'abroad', base: 'https://speech.platform.bing.com', key: 'none', lists: true,
+    models: [], formats: mp3, most: 1000, voices: some(EDGE_VOICES),
+    note: { zh: '插件里直接带的，不用装软件，也不用填地址和 Key。声音和 Edge 浏览器、Azure 是同一批，点「取回全部声音」可以挑别的。走的是 Edge 浏览器的朗读接口，不是官方开放的接口，微软可能改或挡；想稳就用「微软 Azure 语音」，有免费额度。', en: 'Built into the plugin: nothing to install, no address or key to fill in. The voices are the same as Edge and Azure; fetch the voices to pick more. This uses Edge’s Read Aloud endpoint rather than an official API, so Microsoft may change or block it; Azure has the same voices with a free tier.' },
+  },
+  {
     id: 'azure', name: { zh: '微软 Azure 语音', en: 'Microsoft Azure Speech' }, where: 'abroad', base: 'https://region.tts.speech.microsoft.com', key: 'need', lists: true,
     keyUrl: 'https://portal.azure.com/#create/Microsoft.CognitiveServicesSpeechServices', docs: 'https://learn.microsoft.com/azure/ai-services/speech-service/rest-text-to-speech', voicesUrl: 'https://speech.microsoft.com/portal/voicegallery',
     models: [], formats: mp3, most: 1000,
