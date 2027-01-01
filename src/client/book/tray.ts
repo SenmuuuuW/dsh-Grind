@@ -239,6 +239,11 @@ const send = (path: string, body: Blob): Promise<{ book: Book }> => {
 }
 /** 只收一份文件，不摆上桌：别人发来的课缺这本书。 */
 export const putBook = async (file: File): Promise<Book> => (await send(`/add?name=${encodeURIComponent(file.name)}`, file)).book
+/** 粘贴文本也先成为原书库里的 Markdown 资料，这样正式课程才能用 book_read 读到它。 */
+export const putTextBook = async (name: string, text: string): Promise<Book> => {
+  const clean = name.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 180) || '粘贴资料'
+  return await putBook(new File([text], /\.(?:md|markdown|txt)$/i.test(clean) ? clean : `${clean}.md`, { type: 'text/markdown' }))
+}
 const isPhoto = ({ name, type }: File): boolean => isPicture(name) || type.startsWith('image/')
 /** 照片按名字里的数排：手机拍的是接着编的。 */
 const inOrder = (photos: readonly File[]): File[] => [...photos].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
@@ -248,6 +253,7 @@ const sendPhotos = (photos: readonly File[], name: string) => async (): Promise<
   if ((await loadWays()).mac) list.push(...photos); else for (const photo of photos) list.push(await asJpeg(photo))
   return send(`/photos?name=${encodeURIComponent(name)}&sizes=${list.map(({ size }) => size).join()}`, new Blob(list))
 }
+export const putPhotos = async (photos: readonly File[], name: string): Promise<Book> => (await sendPhotos(photos, name)()).book
 /** 一起放进来的几张照片算一份：一张卷子常常要拍好几张。`photoName`：几张照片的一份叫什么。 */
 export function addFiles(files: readonly File[], photoName: (count: number) => string): void {
   put({ folder: undefined })

@@ -18,6 +18,7 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 
 import { ACTIVITY_DOMAIN, openActivity } from './activity.js'
+import { mountAdvanced } from './advanced/mount.js'
 import { mountBoardSignal } from './board-signal.js'
 import { bookSide } from './book/mount.js'
 import { attachAnswerCapture } from './capture.js'
@@ -45,9 +46,7 @@ import { watchStalls, watchTurns } from './turns.js'
 import { createTutorRegistry } from './tutor/tools.js'
 import { hostUpdates } from './update.js'
 
-export const name = 'diagnostic-tutor'
-export const inject = ['tools', 'storageDomain']
-
+export const name = 'diagnostic-tutor'; export const inject = ['tools', 'storageDomain']
 function withService(ctx: Context, service: 'webServer' | 'systemPrompt', mount: (target: Context, value: unknown) => void): void {
   // 始终走依赖注入：宿主替换服务实例（如 0.4 启动后重新挂载 webServer）时，
   // Cordis 会卸载子 fiber 并重新执行挂载，路由/提示词不会留在旧实例上。
@@ -118,6 +117,7 @@ export async function apply(ctx: Context): Promise<void> {
     if (side) target.effect(() => registerCourseHttp(ctx, server, side))
     ctx.logger.debug(`[diagnostic-tutor] HTTP API mounted at ${API_PREFIX}`)
   })
+  await mountAdvanced(ctx, models, side?.shelf, course)
 
   withService(ctx, 'systemPrompt', (target, value) => {
     const systemPrompt = value as SystemPromptLike

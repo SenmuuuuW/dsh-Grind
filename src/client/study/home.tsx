@@ -13,6 +13,7 @@ import { useCourseText } from '../course/text.js'
 import { BOARD_STYLES } from '../lecture/styles.js'
 import { STYLES } from '../styles.js'
 import { useLocale } from '../text.js'
+import { AdvancedPanel } from '../advanced/panel.js'
 import { Cover } from '../ui/cover.js'
 import { Backdrop } from '../ui/glass.js'
 import { Icon } from '../ui/icons.js'
@@ -195,6 +196,8 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
         {/* 只有一门课时上面已经有了，整理入口在「接着上次」卡片右边；更早的主题没有课程页，要整理只能在这里 */}
         {(known.length > 1 || known.some(({ course, away }) => away || !course) || all.length > known.length) && <Shelf topics={all} />}
         {latest && <button type="button" className="dt2-btn dt2-btn-quiet dt2-home-sample" data-dt2-action="sample" onClick={openSample}><Icon name="play" size={16} />{copy.sampleAgain}</button>}
+        {/* 可选增强：默认收起，不点不请求、不调用模型、不额外花钱；原主页的输入框和课程流程不变 */}
+        <AdvancedPanel seedTopic={draft.topic} seedKind={draft.kind} />
         {/* 画是二次创作，授权要求写上原作者 */}
         <p className="dt2-home-credit">{copy.artCredit}</p>
       </div>

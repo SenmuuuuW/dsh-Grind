@@ -66,7 +66,8 @@ export function registerCoursePrompt(
       const course = store.view(id)?.course
       const { books = [], exam, kind: goal, locale } = course ?? {}
       const homework = course && (wantsWork(course) || store.works(id).length > 0)
-      return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(homework ? [WORK_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, LIVE_BOARD, voiceFor(locale)].filter(Boolean).join('\n\n')
+      const advanced = course?.advanced === true
+      return [COURSE_PROTOCOL, ...(goal === 'review' && !advanced ? [REVIEW_PROTOCOL] : []), ...(homework ? [WORK_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam && !advanced ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, LIVE_BOARD, voiceFor(locale)].filter(Boolean).join('\n\n')
     },
   })
   const disposeContext = systemPrompt.context({

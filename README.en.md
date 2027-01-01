@@ -100,6 +100,10 @@ There are three teaching styles. All of them lead up to things first and teach t
 
 You can write your own request instead, and switch partway through. The change applies to whatever hasn't been prepared yet.
 
+### Advanced study design (optional)
+
+An optional, collapsed panel at the bottom of the home page lets you organize materials and goals, then review a knowledge-point-level blueprint before a course is scheduled. Uploaded files, photos and pasted text are stored in the existing book shelf first; the tutor of the published course can also read those books page by page. When more than 10 materials are uploaded, you choose whether to read all of them or only the first 10. Each point has a priority, suggested time share, prerequisite relationships, evidence and confidence; chapters can be reordered as whole blocks. After you confirm, the route is published as a regular course in the original course engine. Changing weights or chapter order reschedules only lessons that have not started and keeps started or completed lessons and their records. See [implementation and usage notes](docs/advanced-design.md) and [patch notes](docs/advanced-release-notes.md).
+
 ### Other things it does
 
 - Puts a real photo or an explanatory picture from the web on the board when that helps (a snowflake, double-slit fringes), circles what to look at, and names the author and source. You choose where it looks: nowhere, Wikipedia, or the whole web.

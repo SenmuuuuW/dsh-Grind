@@ -208,6 +208,15 @@ export function openTopic(sessionId: string, to: Stop = 'route'): void {
   host?.showPanel()
 }
 
+/** 增强设计生成正式课程时：新建一个空白会话并返回编号，不切换页面；随后由调用方打开它。 */
+export async function newCourseSession(): Promise<string | undefined> {
+  if (!host) return undefined
+  await host.ready()
+  const sessionId = spare !== undefined && host.canOpen(spare) && host.isBlank(spare) ? spare : await host.newSession()
+  spare = sessionId
+  return sessionId
+}
+
 /** 切换模式。那一边还没开过，就只显示它的开始表单。 */
 export function switchMode(sessionId: string, mode: StudyMode): void {
   const topic = state.topics[sessionId]
