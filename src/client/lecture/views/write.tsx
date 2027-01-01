@@ -11,6 +11,7 @@ import type { CrossAction, MarkAction, NoteStyle } from '../../../model/lecture/
 import { closing, Held, opening } from '../../ui/hold.js'
 import { Icon } from '../../ui/icons.js'
 import type { IconName } from '../../ui/icons.js'
+import { IpaButton } from '../../ui/ipa.js'
 import { tex } from '../../ui/tex.js'
 import type { At, Item } from '../fold.js'
 import type { Beat } from '../../../model/lecture/order.js'
@@ -25,6 +26,7 @@ import { ease, progressAt, useProgress } from './progress.js'
 /** `shown`：不用等着写出来，一开始就在。 */
 export function UnitView({ unit, index, shown }: { readonly unit: Unit; readonly index: number; readonly shown?: boolean }): ReactNode {
   if (unit.kind === 'math') return <span data-u={index} className={shown ? 'dt2-wb-math dt2-wb-on' : 'dt2-wb-math'} dangerouslySetInnerHTML={{ __html: tex(unit.tex, unit.display) }} />
+  if (unit.phoneme) return <span data-u={index} className={shown ? (unit.bold ? 'dt2-wb-bold dt2-wb-on' : 'dt2-wb-on') : unit.bold ? 'dt2-wb-bold' : undefined}><IpaButton raw={unit.ch} phoneme={unit.phoneme} /></span>
   if (unit.ch === '\n') return <span data-u={index}><br /></span>
   return <span data-u={index} className={shown ? (unit.code ? 'dt2-wb-on dt2-wb-code' : 'dt2-wb-on') : unit.code ? 'dt2-wb-code' : unit.bold ? 'dt2-wb-bold' : undefined}>{unit.ch}</span>
 }
@@ -33,7 +35,7 @@ export function UnitView({ unit, index, shown }: { readonly unit: Unit; readonly
 export function heldUnits(units: readonly Unit[], first: number, shown?: boolean): ReactNode[] {
   const views = units.map((unit, i) => <UnitView key={first + i} unit={unit} index={first + i} {...(shown ? { shown } : {})} />)
   const out: ReactNode[] = []
-  const sign = (at: number, test: (text: string) => string): boolean => { const unit = units[at]; return unit !== undefined && unit.kind !== 'math' && !unit.code && test(unit.ch) !== '' }
+  const sign = (at: number, test: (text: string) => string): boolean => { const unit = units[at]; return unit !== undefined && unit.kind === 'char' && !unit.code && test(unit.ch) !== '' }
   for (let i = 0; i < units.length;) {
     let at = i
     while (sign(at, opening)) at++

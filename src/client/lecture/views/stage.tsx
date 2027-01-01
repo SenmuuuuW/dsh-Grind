@@ -325,7 +325,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     )
   }
   return (
-    <SymbolTopic.Provider value={`${subject} ${lecture.lecture.topic}`}><div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
+    <SymbolTopic.Provider value={`${subject} ${lecture.lecture.topic}`}><div ref={root} className="dt2-wb-stage" tabIndex={-1} onKeyDown={onKeyDown} onClickCapture={event => { if (view.phase === 'playing' && event.target instanceof Element && event.target.closest('[data-dt2-ipa]')) player.pause() }} onPointerDownCapture={stay} onWheelCapture={stay} data-fast={fast ?? undefined} {...press}>
       {fast !== null && <p className="dt2-wb-fast" role="status">{copy.fast(fast)}</p>}
       <Board segments={lecture.segments} questionTopic={points||puzzle||lecture.lecture.background?undefined:lecture.lecture.topic} player={player} view={view} notice={noticeNode} onReview={onReview} onHome={onHome} onReplay={replay} look={look} onHear={reading ? undefined : (id) => { void applyVoice(sound).then(() => player.replayFrom(id)) }} end={end} sample={sample?.from} shared={shared} share={shareKey === undefined ? undefined : { lessonKey: shareKey, title: lecture.lecture.topic }} onReply={async (id, text) => { await act(() => api.reply(id, text)) }} onAsk={still || sample ? undefined : (text) => askFor(text)}
         pauses={pauses} check={check} retell={retell} tell={learn === 'tell'} points={points} talk={talking && { covered: talking.covered, goto: talking.goto, desk: talking.covered ? desk : null, at: talking.draft.spot?.circled.at }}
