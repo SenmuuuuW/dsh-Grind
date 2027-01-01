@@ -24,6 +24,7 @@ import { AskedBefore } from './from-exam.js'
 import { gaugeText, useGaugeText } from './gauge-text.js'
 import { MoreButton, MoreHere } from './more.js'
 import { MendButton } from './often.js'
+import { ImportanceTag } from './importance.js'
 import { makeUp, openLesson, useCourse } from './state.js'
 import { lengthText, useCourseText } from './text.js'
 import type { CourseCopy } from './text.js'
@@ -138,7 +139,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
   const detail = (lesson: LessonView, named = false): ReactNode => (
     <article key={lesson.id} className="dt2-lesson" data-dt2-detail={lesson.id} data-state={stateOf(lesson)}>
       <header>
-        {!named && <h3>{lesson.kind === 'test' ? <em>{copy.test}</em> : <span>{copy.fromLesson(lessonNo(lesson))}</span>}<LessonName lesson={lesson} /><DepthTag depth={lesson.depth} /></h3>}
+        {!named && <h3>{lesson.kind === 'test' ? <em>{copy.test}</em> : <span>{copy.fromLesson(lessonNo(lesson))}</span>}<LessonName lesson={lesson} /><ImportanceTag importance={lesson.importance} /><DepthTag depth={lesson.depth} /></h3>}
         <p className="dt2-muted">{dayName(lesson.day)} · {lengthText(copy, lesson.minutes)}{!draft && <> · <Line text={lessonState(copy, lesson, locale)} /></>}</p>
         {!named && lesson.ask && <p className="dt2-lesson-ask"><Line text={lesson.ask} /></p>}
       </header>
@@ -159,7 +160,7 @@ export function Units({ exam, books = [], lessons, next, draft, list, open, toda
       <li key={lesson.id} className="dt2-line" data-state={state} data-open={on ? '' : undefined}>
         <button type="button" className="dt2-line-open" data-dt2-lesson={lesson.id} data-kind={lesson.kind} aria-expanded={on} onClick={() => onOpen(on ? '' : lesson.id)}>
           <span className="dt2-line-no">{state === 'done' ? <Icon name="check" size={15} /> : lesson.kind === 'test' ? <Icon name="quiz" size={15} /> : lessonNo(lesson)}</span>
-          <span className="dt2-line-name"><span><LessonName lesson={lesson} /><DepthTag depth={lesson.depth} /></span>{added.has(lesson.id) && <em className="dt2-new">{copy.more.added}</em>}{lesson.ask && <small><Line text={lesson.ask} /></small>}</span>
+          <span className="dt2-line-name"><span><LessonName lesson={lesson} /><ImportanceTag importance={lesson.importance} /><DepthTag depth={lesson.depth} /></span>{added.has(lesson.id) && <em className="dt2-new">{copy.more.added}</em>}{lesson.ask && <small><Line text={lesson.ask} /></small>}</span>
           {!draft && lesson.kind === 'lesson' && <Pips marks={lesson.marks} />}
           <span className="dt2-line-when">{isToday ? <em>{copy.today}</em> : copy.day(lesson.day)}</span>
           <span className="dt2-line-long">{lengthText(copy, lesson.minutes)}</span>

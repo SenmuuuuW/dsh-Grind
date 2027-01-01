@@ -96,6 +96,7 @@ const lessonFields = {
   minutes: Minutes,
   day: Day,
   unit: z.string().trim().min(1).max(80).optional(),
+  importance: z.enum(['core', 'important', 'normal']).optional(),
 }
 /** 学习者自己加的课只写了标题，目标和要点等上课时由导师补。 */
 const loose = { ...lessonFields, goal: z.string().trim().max(300), points: z.array(z.string().trim().min(1).max(POINT_MAX)).max(8) }
@@ -109,7 +110,7 @@ const ForeignBook = z.object({
   picks: z.array(Span).min(1).max(300), article: z.literal(true).optional(), url: z.string().url().regex(/^https?:\/\//).max(2000).optional(),
 })
 const ForeignLesson = z.object({
-  kind: lessonFields.kind, minutes: Minutes, day: Day,
+  kind: lessonFields.kind, minutes: Minutes, day: Day, importance: lessonFields.importance,
   title: clean(lessonFields.title), en: clean(lessonFields.en), ask: clean(lessonFields.ask), unit: clean(lessonFields.unit),
   goal: clean(loose.goal), points: z.array(clean(z.string().trim().min(1).max(POINT_MAX))).max(8),
   pages: z.object({ book: z.number().int().nonnegative(), from: Sheet, to: Sheet }).refine(({ from, to }) => from <= to).optional(),

@@ -7,7 +7,7 @@ import { API_PREFIX as LECTURE_PREFIX } from '../src/host/lecture/http.js'
 import { courseView } from '../src/model/course/guide.js'
 import { dayDate, lessonKey, localDay, splitKey, waysOf } from '../src/model/course/types.js'
 import type { CourseView, PlanLesson } from '../src/model/course/types.js'
-import { tidyUnits, unitsOf } from '../src/model/course/units.js'
+import { canMoveUnit, moveUnit, tidyUnits, unitsOf } from '../src/model/course/units.js'
 import { PREPARED } from './lecture/lesson.js'
 import { BASICS, heard, lesson, PLAN, planned, quiz, QUESTIONS, start, TEACH } from './course-flow.js'
 import type { Started } from './course-flow.js'
@@ -57,6 +57,22 @@ describe('摸底和排课', () => {
     expect((await it.post('/plan/confirm', { rev: 9, today: '2026-12-24' })).status).toBe(409)
     const done = await it.post('/plan/confirm', { rev: 1, today: '2026-12-24' })
     expect(done.view).toMatchObject({ phase: 'learning', next: 'l1', course: { startOn: '2026-12-24' } })
+  })
+
+  it('每节课可标重要程度，导师上下文和改路线都会带上', async () => {
+    const it = await start()
+    await it.use(it.a, 'course_ask', QUESTIONS)
+    const { view } = await it.post('/basics', { answers: BASICS })
+    await it.post('/answers', { roundId: view.asking!.id, answers: ['求导', null] })
+    const marked = { ...PLAN, lessons: PLAN.lessons.map((one, i) => ({ ...one, importance: (['core', 'important', 'normal'] as const)[i]! })) }
+    await it.use(it.a, 'course_plan', marked)
+    const confirmed = await it.post('/plan/confirm', { rev: 1, today: '2026-12-24' })
+    expect(confirmed.view.lessons.map(({ importance }) => importance)).toEqual(['core', 'important', 'normal'])
+    expect((await it.sees(it.a)).text).toContain('importance core')
+    const edited = await it.post('/plan/edit', { rev: 1, lessons: PLAN.lessons.map((one, i) => ({ id: `l${i + 1}`, ...one, importance: i === 0 ? 'normal' as const : i === 1 ? 'important' as const : 'normal' as const })) })
+    expect(edited.status).toBe(200)
+    expect(edited.view.lessons[0]!.importance).toBe('normal')
+    expect((await it.sees(it.a)).text).toContain('importance normal')
   })
 
   it('学习者自己改：换顺序、改名、加一节、删一节；上过的删不掉', async () => {
@@ -254,6 +270,26 @@ describe('单元和知识点', () => {
   })
   it('挪了位置以后，一个单元不会断成两截', () => {
     expect(tidyUnits([row('a', '向量'), row('x', '矩阵'), row('b', '向量'), row('y', '矩阵')]).map(({ unit }) => unit)).toEqual(['向量', '矩阵', '矩阵', '矩阵'])
+  })
+  it('整章只在没有已开始课节的单元之间移动，已开始课节原样保留', () => {
+    const rows = [
+      { id: 'l1', title: 'a', kind: 'lesson' as const, unit: '向量', day: 1, started: true },
+      { id: 'l2', title: 'b', kind: 'lesson' as const, unit: '向量', day: 2, started: false },
+      { id: 'l3', title: 'c', kind: 'lesson' as const, unit: '矩阵', day: 3, started: false },
+      { id: 'l4', title: 'd', kind: 'lesson' as const, unit: '矩阵', day: 4, started: false },
+      { id: 'l5', title: 'e', kind: 'lesson' as const, unit: '积分', day: 5, started: false },
+    ]
+    expect(canMoveUnit(rows, 0, 1)).toBe(false)
+    expect(moveUnit(rows, 0, 1)).toEqual(rows)
+    const moved = moveUnit(rows, 1, 1)
+    expect(moved.map(({ id, unit, day, started }) => ({ id, unit, day, started }))).toEqual([
+      { id: 'l1', unit: '向量', day: 1, started: true },
+      { id: 'l2', unit: '向量', day: 2, started: false },
+      { id: 'l5', unit: '积分', day: 3, started: false },
+      { id: 'l3', unit: '矩阵', day: 5, started: false },
+      { id: 'l4', unit: '矩阵', day: 5, started: false },
+    ])
+    expect(moved[0]).toEqual(rows[0])
   })
 
   it('课多了必须分单元，说清楚缺哪一节', async () => {

@@ -203,7 +203,8 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
 .dt2-like { margin-top: 8px; font-size: 13px; } .dt2-like > p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; color: var(--dt2-muted); } .dt2-like > .dt2-snip { max-width: 520px; margin-top: 8px; animation: dt2-unfold 260ms var(--dt2-out); }
 
 /* 自己改路线 */
-.dt2-edit-unit { margin-top: 14px; } .dt2-edit-unit:first-child { margin-top: 0; } .dt2-edit-unit > .dt2-input { min-height: 40px; border-bottom: 1.5px dashed var(--dt2-faint); border-radius: 0; background: none; font-size: 17px; font-weight: 600; }
+.dt2-edit-unit { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .dt2-edit-unit:first-child { margin-top: 0; } .dt2-edit-unit > .dt2-input { flex: 1; min-width: 0; min-height: 40px; border-bottom: 1.5px dashed var(--dt2-faint); border-radius: 0; background: none; font-size: 17px; font-weight: 600; }
+.dt2-edit-unit-tools { flex: none; }
 .dt2-edit-list { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
 .dt2-edit-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 10px 10px 10px 14px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-edit-no { display: grid; place-items: center; color: var(--dt2-muted); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -212,6 +213,11 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
 .dt2-edit-fields .dt2-input { font-weight: 600; }
 .dt2-edit-fields .dt2-edit-goal { background: none; color: var(--dt2-muted); font-size: 13px; font-weight: 400; min-height: 30px; padding-block: 2px; }
 .dt2-edit-row select { width: auto; font-size: 13px; }
+.dt2-edit-importance { align-self: flex-start; width: auto; font-size: 12px; }
+.dt2-importance { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 99px; background: var(--dt2-hover); color: var(--dt2-muted); font-size: 12px; font-style: normal; font-weight: 500; line-height: 1.7; vertical-align: 1px; white-space: nowrap; }
+.dt2-importance[data-importance="core"] { background: var(--dt2-coral-tint); color: var(--dt2-coral-ink); }
+.dt2-importance[data-importance="important"] { background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); }
+.dt2-stop .dt2-importance { margin-left: 0; }
 .dt2-edit-tools { display: flex; }
 
 /* 小抄：和白板同一套便签 */

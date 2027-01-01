@@ -249,7 +249,7 @@ function stillWeak(mark: PointView | undefined, settled: Settled): boolean {
 
 /** 一节课在摘要里占一行。测过的附上答错的题，讲后面的课好照顾到；没上的附上目标和要点，导师改路线时才不会把学习者自己写的弄丢。 */
 function lessonLine(lesson: LessonView, startOn: string | undefined, open: readonly QuizItem[], settled: Settled, far = false, names = '', apart = false): string {
-  const { id, kind, title, en, ask, goal, points, minutes, day, quiz, pauses } = lesson
+  const { id, kind, title, en, ask, goal, points, minutes, day, importance, quiz, pauses } = lesson
   const from = `${lesson.pages ? `; ${sheets(lesson.pages.from, lesson.pages.to)} of ${lesson.pages.book}` : ''}${lesson.exam?.length ? `; topics ${lesson.exam.join(', ')}` : ''}${walkMark(lesson)}`
   const state = (lesson.done ? 'done' : lesson.taught ? 'taught, quiz not taken' : lesson.started ? 'started' : 'not started') + (isAgain(lesson) ? ', being taught again now' : '')
   const since = quiz ? quiz.answered - quiz.correct - open.length : 0
@@ -261,13 +261,13 @@ function lessonLine(lesson: LessonView, startOn: string | undefined, open: reado
   const content = lesson.started ? `${names ? `; taught: ${names}` : ''}${weak.length ? `; weak points: ${weak.map((point) => JSON.stringify(point)).join(', ')}` : ''}${lost.length ? `; no part covers: ${lost.map((point) => JSON.stringify(point)).join(', ')}` : ''}` : far ? (points.length ? `; points: ${points.map((point) => JSON.stringify(pointParts(point).term ?? point)).join(', ')}` : '')
     : `${ask ? `; question: ${JSON.stringify(ask)}` : ''}${goal ? `; goal: ${JSON.stringify(goal)}` : ''}${points.length ? `; points: ${points.map((point) => JSON.stringify(point)).join(', ')}` : ''}`
   const stuck = pauses.filter((pause) => pause.result !== 'right').slice(-4).map(({ what }) => JSON.stringify(what))
-  return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(en ? `${title} (${en})` : title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min, ${state}${from}${content}${result}${workNote(lesson)}${stuck.length ? `; paused at: ${stuck.join(', ')}` : ''}`
+  return `- ${id}${kind === 'test' ? ' [test]' : ''} ${JSON.stringify(en ? `${title} (${en})` : title)}, day ${day}${startOn ? ` (${dayDate(startOn, day)})` : ''}, ${minutes} min${importance ? `, importance ${importance}` : ''}, ${state}${from}${content}${result}${workNote(lesson)}${stuck.length ? `; paused at: ${stuck.join(', ')}` : ''}`
 }
 
 /** 要讲的那一节：目标、要点、材料。 */
 function lessonBrief(course: Course, lessons: readonly LessonView[], lesson: LessonView): string {
-  const { id, title, en, ask, goal, points, minutes, pages, exam } = lesson
-  return `${id} ${JSON.stringify(en ? `${title} (${en})` : title)}.${ask ? ` The question it answers: ${JSON.stringify(ask)}.` : ''} Goal: ${goal || 'not written; choose a sensible one'}. Cover: ${points.map((point, i) => `${i + 1}) ${point}`).join('; ') || 'your choice'}. About ${minutes} minutes.${pages ? ` It is about ${sheets(pages.from, pages.to)} of ${pages.book}; read them with book_read before you teach them.` : ''}${exam?.length ? ` It reviews ${exam.join(', ')}: put real questions of those topics on the board.` : ''}${walkBrief(course, lessons, lesson)}`
+  const { id, title, en, ask, goal, points, minutes, importance, pages, exam } = lesson
+  return `${id} ${JSON.stringify(en ? `${title} (${en})` : title)}.${ask ? ` The question it answers: ${JSON.stringify(ask)}.` : ''} Goal: ${goal || 'not written; choose a sensible one'}. Cover: ${points.map((point, i) => `${i + 1}) ${point}`).join('; ') || 'your choice'}.${importance ? ` Importance: ${importance}.` : ''} About ${minutes} minutes.${pages ? ` It is about ${sheets(pages.from, pages.to)} of ${pages.book}; read them with book_read before you teach them.` : ''}${exam?.length ? ` It reviews ${exam.join(', ')}: put real questions of those topics on the board.` : ''}${walkBrief(course, lessons, lesson)}`
 }
 
 /** 课上选错过、后来还没答对的，只错过一次。小测的错题另有一张单子。 */

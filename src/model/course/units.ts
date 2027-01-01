@@ -2,6 +2,7 @@
 import type { PlanLesson } from './types.js'
 
 type Row = Pick<PlanLesson, 'unit' | 'kind' | 'title'>
+export type UnitLesson = Pick<PlanLesson, 'unit' | 'kind' | 'title' | 'day'> & { readonly started?: boolean | undefined }
 export interface Unit<T> {
   /** 没有名字时只写「第几单元」；整门课只有一个没名字的单元，就不用分。 */
   readonly name: string | undefined
@@ -49,4 +50,28 @@ export function tidyUnits<T extends Row>(lessons: readonly T[]): T[] {
     now = lesson.unit
     return lesson
   })
+}
+
+/** 整章移动只发生在两端都没有开始的单元之间；已经开始的课不跟着挪。 */
+export function canMoveUnit<T extends UnitLesson>(lessons: readonly T[], from: number, by: -1 | 1): boolean {
+  const units = unitsOf(lessons)
+  const to = from + by
+  if (from < 0 || from >= units.length || to < 0 || to >= units.length) return false
+  return !units[from]!.lessons.some(({ started }) => started) && !units[to]!.lessons.some(({ started }) => started)
+}
+
+/** 两个相邻的未开始单元互换时间段，并整块换顺序；原课节内容和已开始记录原样保留。 */
+export function moveUnit<T extends UnitLesson>(lessons: readonly T[], from: number, by: -1 | 1): T[] {
+  if (!canMoveUnit(lessons, from, by)) return [...lessons]
+  const units = unitsOf(lessons)
+  const to = from + by
+  const [a, b] = [units[from]!, units[to]!]
+  const days = (list: readonly T[]): readonly number[] => [...new Set(list.map(({ day }) => day))].sort((x, y) => x - y)
+  const [aDays, bDays] = [days(a.lessons), days(b.lessons)]
+  const onDays = (list: readonly T[], slots: readonly number[]): T[] => list.map((lesson, i) => ({ ...lesson, day: slots[Math.min(i, slots.length - 1)]! }))
+  const blocks = units.map((unit, index) => index === from ? onDays(unit.lessons, bDays) : index === to ? onDays(unit.lessons, aDays) : [...unit.lessons])
+  const [aBlock, bBlock] = [blocks[from]!, blocks[to]!]
+  blocks[from] = bBlock
+  blocks[to] = aBlock
+  return blocks.flat()
 }

@@ -36,8 +36,8 @@ export interface Lack extends SharedBook { lessons: { id: string; from: number; 
 /** 这门课是别人排的。`lacks` 是还缺的资料。 */
 export interface FromOther { at: string; lacks: Lack[] }
 
-const lessonOf = ({ kind, title, en, ask, goal, points, minutes, day, unit }: Omit<SharedLesson, 'pages'>): Omit<SharedLesson, 'pages'> => ({
-  kind, title, ...(en === undefined ? {} : { en }), ...(ask === undefined ? {} : { ask }), goal, points: [...points], minutes, day, ...(unit === undefined ? {} : { unit }),
+const lessonOf = ({ kind, title, en, ask, goal, points, minutes, day, unit, importance }: Omit<SharedLesson, 'pages'>): Omit<SharedLesson, 'pages'> => ({
+  kind, title, ...(en === undefined ? {} : { en }), ...(ask === undefined ? {} : { ask }), goal, points: [...points], minutes, day, ...(unit === undefined ? {} : { unit }), ...(importance === undefined ? {} : { importance }),
 })
 const bookOf = ({ id, name, kind, pages, shift, chapters, picks, article, source }: CourseBook): SharedBook => ({
   id, name: (article?.title || name).slice(0, 200), kind, pages, ...(shift === undefined ? {} : { shift }), chapters: chapters.map(({ title, level, from, to }) => ({ title: title.slice(0, 200), level, from, to })), picks: picks.map(([from, to]) => [from, to]),

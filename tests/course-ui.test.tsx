@@ -314,6 +314,30 @@ describe('路线', () => {
     expect(it.textContent).toContain('导师正在改路线')
   })
 
+  it('每节课标出重要程度，自己改路线时能改它', async () => {
+    course = { ...BASE, ...told, plan: { ...PLAN, lessons: PLAN.lessons.map((one, i) => ({ ...one, importance: (['core', 'important', 'normal'] as const)[i]! })) }, confirmedAt: at, startOn: '2026-12-24' }
+    const it = await board()
+    expect($(it, '.dt2-importance').textContent).toBe('核心')
+    await press($(it, '[data-dt2-action="edit-plan"]'))
+    const select = $(it, 'select[aria-label="重要程度"]') as HTMLSelectElement
+    expect(select.value).toBe('core')
+    await act(async () => { select.value = 'important'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await press($(it, '[data-dt2-action="save-plan"]'))
+    expect((posts.at(-1)!.body.lessons as PlanLesson[])[0]!.importance).toBe('important')
+  })
+
+  it('整章上移/下移把整个单元一起换位置，保存后提交新顺序', async () => {
+    const unitLessons = ['向量', '向量', '矩阵', '矩阵', '矩阵'].map((unit, i) => ({ ...lesson(`l${i + 1}`, `第${i + 1}课`, i + 1), unit }))
+    course = { ...BASE, ...told, plan: { ...PLAN, lessons: unitLessons }, confirmedAt: at, startOn: '2026-12-24' }
+    const it = await board()
+    await press($(it, '[data-dt2-action="edit-plan"]'))
+    const down = [...it.querySelectorAll<HTMLButtonElement>('button[aria-label="整章下移"]')]
+    expect(down).toHaveLength(1)
+    await press(down[0]!)
+    await press($(it, '[data-dt2-action="save-plan"]'))
+    expect((posts.at(-1)!.body.lessons as PlanLesson[]).map(({ id }) => id)).toEqual(['l3', 'l4', 'l5', 'l1', 'l2'])
+  })
+
   const units = ['向量', '向量', '矩阵', '矩阵', '矩阵']
   const long = { ...PLAN, lessons: units.map((unit, i) => ({ ...lesson(`l${i + 1}`, `第${i + 1}课`, i + 1), unit, points: ['怎么算', '坐标（coordinate）：$u = (2, 1)$ 里的两个数'], ...(i === 0 ? { en: 'Vector', ask: '它朝哪边、有多长？' } : {}) })) }
   it('分单元列成目录，一节一行；点开看到它的每个知识点；也能换成地图', async () => {

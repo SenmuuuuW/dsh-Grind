@@ -82,7 +82,7 @@ To ask something in the middle of a lesson, press "Raise hand" and type it, or p
 
 ### Planning and review
 
-Pick one first: a quick understanding, long-term study, exam review, or reading a paper. After a few multiple-choice questions the tutor lays out a route with what to study each day and how long each lesson takes. You can add, remove or move lessons yourself, or tell the tutor what to change. Nothing starts until you confirm it.
+Pick one first: a quick understanding, long-term study, exam review, or reading a paper. After a few multiple-choice questions the tutor lays out a route with what to study each day, how long each lesson takes and its importance (core, important or normal). You can add, remove or move lessons, change importance, move whole units up or down (a unit with a started lesson stays put), or tell the tutor what to change. Nothing starts until you confirm it.
 
 If the exam is only hours away, choose exam review and then Sprint, and say how many hours you have in all. The tutor lists which parts to go over first, roughly what each is worth and how long it takes, and sets aside what does not fit. You can swap parts. It also works if you never took the course.
 

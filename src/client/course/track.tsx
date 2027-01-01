@@ -8,6 +8,7 @@ import { Icon } from '../ui/icons.js'
 import { usePlain } from '../ui/plain.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
+import { ImportanceTag } from './importance.js'
 import { useCourseText } from './text.js'
 
 export type StopState = 'done' | 'now' | 'todo'
@@ -73,6 +74,7 @@ export function Track({ stops, open, onOpen }: { readonly stops: readonly Stop[]
               {(added || today) && <em data-new={added ? '' : undefined}>{added ? copy.more.added : copy.today}</em>}
             </span>
             <span className="dt2-stop-title" title={lesson.en ? `${plainMath(lesson.title)} ${lesson.en}` : undefined}><Line text={lesson.title} /></span>
+            <ImportanceTag importance={lesson.importance} />
             {lesson.kind === 'lesson' ? <Pips marks={lesson.marks} /> : lesson.quiz?.done && <span className="dt2-stop-score">{copy.pointScore(lesson.quiz.correct, lesson.quiz.items.length)}</span>}
           </button>
         ))}

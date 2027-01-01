@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { Fragment, useState } from 'react'
 
 import type { LessonEdit } from '../../model/course/schema.js'
-import type { LessonKind, LessonView, Plan } from '../../model/course/types.js'
-import { tidyUnits, unitsOf } from '../../model/course/units.js'
+import type { LessonImportance, LessonKind, LessonView, Plan } from '../../model/course/types.js'
+import { canMoveUnit, moveUnit, tidyUnits, unitsOf } from '../../model/course/units.js'
 import { Icon } from '../ui/icons.js'
 import { savePlan, useCourse } from './state.js'
 import { useCourseText } from './text.js'
@@ -18,9 +18,14 @@ export function RouteEditor({ plan, lessons, dayName, onClose }: { readonly plan
   const [rows, setRows] = useState<readonly Row[]>(() => {
     const units = unitsOf(lessons)
     // 以前排的课没有单元名，先把看到的名字填上，改完一起存下来
-    return units.flatMap((unit) => unit.lessons.map(({ id, kind, title, en, ask, goal, points, minutes, day, started }) => ({ key: id, id, kind, title, goal, points, minutes, day, started, ...(en ? { en } : {}), ...(ask ? { ask } : {}), ...(units.length > 1 ? { unit: unit.name ?? unit.lessons[0]!.title.slice(0, 30) } : {}) })))
+    return units.flatMap((unit) => unit.lessons.map(({ id, kind, title, en, ask, goal, points, minutes, day, started, importance }) => ({ key: id, id, kind, title, goal, points, minutes, day, started, ...(en ? { en } : {}), ...(ask ? { ask } : {}), ...(importance ? { importance } : {}), ...(units.length > 1 ? { unit: unit.name ?? unit.lessons[0]!.title.slice(0, 30) } : {}) })))
   })
   const [added, setAdded] = useState(0)
+  const unitBlocks = unitsOf(rows)
+  const unitAt = (row: number): number => unitBlocks.findIndex((unit) => unit.from === row)
+  const reorderUnit = (unit: number, by: -1 | 1): void => {
+    if (canMoveUnit(rows, unit, by)) setRows(moveUnit(rows, unit, by))
+  }
   /** 换了日子就马上排到那一天里去。 */
   const change = (key: string, next: Partial<LessonEdit>): void => setRows(tidyUnits(rows.map((row) => (row.key === key ? { ...row, ...next } : row)).sort((a, b) => a.day - b.day)))
   /** 挪到前一节前面，日子也跟着那一节走，不然排回去又是老样子。 */
@@ -50,12 +55,22 @@ export function RouteEditor({ plan, lessons, dayName, onClose }: { readonly plan
       <ol className="dt2-edit-list">
         {rows.map((row, i) => (
           <Fragment key={row.key}>
-          {row.unit !== undefined && row.unit !== rows[i - 1]?.unit && <li className="dt2-edit-unit"><input className="dt2-input" aria-label={copy.fieldUnit} placeholder={copy.fieldUnit} maxLength={80} value={row.unit} onChange={(event) => rename(row.unit, event.target.value)} /></li>}
+          {row.unit !== undefined && row.unit !== rows[i - 1]?.unit && <li className="dt2-edit-unit">
+            <input className="dt2-input" aria-label={copy.fieldUnit} placeholder={copy.fieldUnit} maxLength={80} value={row.unit} onChange={(event) => rename(row.unit, event.target.value)} />
+            <div className="dt2-edit-tools dt2-edit-unit-tools">
+              {unitAt(i) > 0 && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.moveUnitUp} title={canMoveUnit(rows, unitAt(i), -1) ? copy.moveUnitUp : copy.unitMoveLocked} disabled={!canMoveUnit(rows, unitAt(i), -1)} onClick={() => reorderUnit(unitAt(i), -1)}><Icon name="up" size={16} /></button>}
+              {unitAt(i) >= 0 && unitAt(i) < unitBlocks.length - 1 && <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-label={copy.moveUnitDown} title={canMoveUnit(rows, unitAt(i), 1) ? copy.moveUnitDown : copy.unitMoveLocked} disabled={!canMoveUnit(rows, unitAt(i), 1)} onClick={() => reorderUnit(unitAt(i), 1)}><Icon name="down" size={16} /></button>}
+            </div>
+          </li>}
           <li className="dt2-edit-row" data-dt2-edit={row.key}>
             <span className="dt2-edit-no">{row.kind === 'test' ? <Icon name="quiz" size={18} /> : i + 1}</span>
             <div className="dt2-edit-fields">
               <input className="dt2-input" aria-label={copy.fieldTitle} placeholder={copy.fieldTitle} maxLength={80} value={row.title} autoFocus={row.title === ''} onChange={(event) => change(row.key, { title: event.target.value, en: undefined, ask: undefined })} />
               {row.kind === 'lesson' && <input className="dt2-input dt2-edit-goal" aria-label={copy.fieldGoal} placeholder={copy.fieldGoal} maxLength={200} value={row.goal} onChange={(event) => change(row.key, { goal: event.target.value })} />}
+              <select className="dt2-input dt2-edit-importance" aria-label={copy.fieldImportance} value={row.importance ?? ''} onChange={(event) => change(row.key, { importance: (event.target.value || undefined) as LessonImportance | undefined })}>
+                <option value="">{copy.importanceUnset}</option>
+                {(['core', 'important', 'normal'] as const).map((importance) => <option key={importance} value={importance}>{copy.importance[importance]}</option>)}
+              </select>
             </div>
             <select className="dt2-input" aria-label={copy.fieldDay} value={row.day} onChange={(event) => change(row.key, { day: Number(event.target.value) })}>
               {Array.from({ length: lastDay + 1 }, (_, day) => <option key={day} value={day + 1}>{dayName(day + 1)}</option>)}
@@ -77,6 +92,7 @@ export function RouteEditor({ plan, lessons, dayName, onClose }: { readonly plan
         <button type="button" className="dt2-btn" data-dt2-action="add-test" onClick={() => add('test')}><Icon name="plus" size={16} />{copy.addTest}</button>
         {grouped && <button type="button" className="dt2-btn" data-dt2-action="add-unit" disabled={rows.some(({ unit }) => unit === '')} onClick={() => add('lesson', '')}><Icon name="plus" size={16} />{copy.addUnit}</button>}
       </div>
+      {rows.some((row) => row.started) && <p className="dt2-muted">{copy.unitMoveHint}</p>}
       <footer className="dt2-route-foot dt2-route-foot-draft">
         {!named && <p className="dt2-muted">{copy.needTitle}</p>}
         {error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>}

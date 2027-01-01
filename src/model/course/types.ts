@@ -44,6 +44,8 @@ export interface Round {
 
 /** `lesson` 在白板上讲，`test` 不讲课，直接做一套题（摸底、模拟考）。 */
 export type LessonKind = 'lesson' | 'test'
+/** 这一节对学习目标有多重要：只影响默认重点和讲解侧重，不决定是否要学。 */
+export type LessonImportance = 'core' | 'important' | 'normal'
 export interface PlanLesson {
   id: string
   kind: LessonKind
@@ -62,6 +64,8 @@ export interface PlanLesson {
   day: number
   /** 属于哪个单元。连着几节写同一个名字，就是一个单元。 */
   unit?: string | undefined
+  /** 这一节的重要程度；旧路线没有这一项。 */
+  importance?: LessonImportance | undefined
   /** 照着学习者带来的哪一份、哪几张讲。 */
   pages?: LessonPages | undefined
   /** 讲的是往年卷子上的哪几个考点（`ExamTopic.id`）。 */
