@@ -82,7 +82,8 @@ export function changes(before:Chalk,after:Chalk,zh:boolean):string {
       const change:Change={id:p.id}
       for (const [key,value] of Object.entries(p))
         if (JSON.stringify(base[key])!==JSON.stringify(value))change[key]=value
-      if(Object.keys(change).length>1)lines.push(short(change))
+      // 素材的条件说「b=6」就够，学习者不认得它在图里的代号
+      if(Object.keys(change).length>1)lines.push(p.kind==='use'?short(change).slice(p.id.length+1):short(change))
       initial.delete(p.id)
     }
   }

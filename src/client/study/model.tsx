@@ -93,7 +93,7 @@ export function ModelButton(): ReactNode {
     <>
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-model-open" data-dt2-action="model" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <Icon name="spark" size={16} />
-        <span>{own ? model.using(own.name) : model.follow}</span>
+        <span title={own?.name}>{own ? model.using(own.name) : model.follow}</span>
       </button>
       {open && (
         <dialog ref={box} className="dt2-set-dialog" aria-labelledby="dt2-model-title" onClose={() => setOpen(false)} onClick={(event) => { if (event.target === box.current) box.current.close() }}>

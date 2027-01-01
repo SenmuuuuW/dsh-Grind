@@ -158,8 +158,8 @@ export declare const VerdictSchema: z.ZodEnum<{
     gap: "gap";
     partial: "partial";
     skipped: "skipped";
-    misconception: "misconception";
     claimed: "claimed";
+    misconception: "misconception";
 }>;
 export type Verdict = z.infer<typeof VerdictSchema>;
 /** 学习者的回答。只有插件写：从对话事件捕获（chat）或卡片作答（card）。 */
@@ -181,8 +181,8 @@ export declare const JudgmentSchema: z.ZodObject<{
         gap: "gap";
         partial: "partial";
         skipped: "skipped";
-        misconception: "misconception";
         claimed: "claimed";
+        misconception: "misconception";
     }>;
     reason: z.ZodString;
     misconception: z.ZodOptional<z.ZodString>;
@@ -228,8 +228,8 @@ export declare const ProbeSchema: z.ZodObject<{
             gap: "gap";
             partial: "partial";
             skipped: "skipped";
-            misconception: "misconception";
             claimed: "claimed";
+            misconception: "misconception";
         }>;
         reason: z.ZodString;
         misconception: z.ZodOptional<z.ZodString>;

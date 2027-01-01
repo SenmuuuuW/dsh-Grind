@@ -6,6 +6,7 @@
 import type { Element } from './check.js'
 import { endpoints, wantsBfs, wantsDfs } from './chalk/graph-ask.js'
 import { frameOf } from './chalk/graph-run.js'
+import { materialOf } from './chalk/kit-shelf.js'
 import { inspect, revise, type Snapshot } from './chalk/state.js'
 import type { Chalk } from './chalk/types.js'
 import { moments } from './physics/moments.js'
@@ -85,7 +86,7 @@ function evidence(parts: readonly Part[], checkWalks: boolean): Evidence[] {
       if (a.type==='revise') {
         const old=current.get(a.target)
         if (old?.kind === 'chalk') {
-          item = {...old,content:old.content.concat(a.focus??[],a.add?.map(p=>p.id)??[])}
+          item = {...old,content:old.content.concat(a.focus??[],a.add?.flatMap(p=>[p.id,...typeof p.of==='string'?[p.of]:[]])??[])}
           if (old.graph?.ok) item.graph = revise(old.graph.scene, a)
         }
       } else if (a.type === 'cross' && !a.snippet && current.get(a.target)?.graph) {
@@ -98,7 +99,7 @@ function evidence(parts: readonly Part[], checkWalks: boolean): Evidence[] {
         if (old?.kind === 'table') item = { ...old, content: [...old.content, ...a.values] }
       } else if ('id' in a && SIGHTS.has(a.type)) {
         const content = 'label' in a && a.label ? [a.label] : []
-        if (a.type==='chalk')content.push(a.domain,a.title??'',...a.parts.flatMap(p=>[p.id,p.kind]))
+        if (a.type==='chalk')content.push(a.domain,a.title??'',...a.parts.flatMap(p=>[p.id,p.kind,...typeof p.of==='string'?[p.of]:[]]))
         if (a.type === 'table') content.push(...a.rows.flat(), ...a.rows.map(row => row.join('')))
         if (part.title) content.push(part.title)
         item = { kind: a.type, id: a.id, content, ...(a.type === 'physics' ? { model: a } : {}) }
@@ -149,6 +150,8 @@ export function unshown(card: LessonCard | undefined, parts: readonly Part[], is
   const drawings = items.flatMap(item => item.graph?.ok ? [item.graph.resolved] : [])
   return goals.filter(goal => {
     if (walkGoal(goal)) return !walked(goal, drawings)
+    // 卡上写的是素材名：摆了这一样，或者用别的画法画了同一件事，都算
+    if (goal.with === 'kit' || materialOf(goal.with)) return !items.some(item => item.kind === 'chalk' && item.content.includes(goal.with) || !['table', 'versus', 'brace'].includes(item.kind) && related(item, goal.what))
     if (!SIGHTS.has(goal.with) && !isModel(goal.with)) return false
     const same = items.filter(item => (item.kind === goal.with || item.model?.model === goal.with) && (!goal.id || goal.id === item.id))
     if (!same.length) return true

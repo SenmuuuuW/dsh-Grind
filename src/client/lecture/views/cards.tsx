@@ -72,18 +72,21 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
   const fade = Math.min(1, Math.abs(changing - 0.4) * 4)
   /** 矩阵里的每一格都是公式，念给导师时带上记号。 */
   const said = (text: string): string => (style === 'table' || text === '' ? text : `$${bareTex(text)}$`)
+  const table = (
+    <table>
+      {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" data-brief={briefly(text)} {...spot(`h${i}`, spots.head(text))}>{headed(text)}</th>)}</tr></thead>}
+      <tbody>
+        {cells.slice(head).map((row, r) => (
+          <tr key={r} data-dt2-row={r+1} {...spot(`w${r}`, spots.row(r + 1, row.map(said).join(', ')))} style={{ opacity: clamp01(p - r - head) }}>
+            {row.map((text, c) => <td key={c} data-brief={briefly(text)} {...spot(`d${r}-${c}`, spots.cell(r + 1, c + 1, said(text)))} data-lit={lit(r + 1, c + 1) ? '' : undefined} data-fresh={fresh(r + 1, c + 1) ? '' : undefined}><span style={fresh(r + 1, c + 1) ? { opacity: fade } : undefined}>{cell(text)}</span></td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
   return (
     <figure className="dt2-wb-table" data-style={style}>
-      <table>
-        {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" data-brief={briefly(text)} {...spot(`h${i}`, spots.head(text))}>{headed(text)}</th>)}</tr></thead>}
-        <tbody>
-          {cells.slice(head).map((row, r) => (
-            <tr key={r} data-dt2-row={r+1} {...spot(`w${r}`, spots.row(r + 1, row.map(said).join(', ')))} style={{ opacity: clamp01(p - r - head) }}>
-              {row.map((text, c) => <td key={c} data-brief={briefly(text)} {...spot(`d${r}-${c}`, spots.cell(r + 1, c + 1, said(text)))} data-lit={lit(r + 1, c + 1) ? '' : undefined} data-fresh={fresh(r + 1, c + 1) ? '' : undefined}><span style={fresh(r + 1, c + 1) ? { opacity: fade } : undefined}>{cell(text)}</span></td>)}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {style === 'table' ? <div className="dt2-wb-table-scroll">{table}</div> : table}
       {label && <figcaption><Line text={label} /></figcaption>}
     </figure>
   )

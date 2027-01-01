@@ -35,11 +35,18 @@ const call = (path: string, body?: unknown): Promise<StateReply> =>
   body === undefined ? request<StateReply>(path, undefined, 'lecture') : post<StateReply>(path, body, 'lecture')
 
 export function httpApi(sessionId: string): LectureApi {
+  // 同一步的开始和结束可能紧挨着发，按播放顺序写入，前一次失败也继续。
+  let progress: Promise<unknown> = Promise.resolve()
   provideArt({}, async key => (await request<{ data: string }>(`/lab-art?key=${encodeURIComponent(key)}`, undefined, 'lecture')).data)
   return {
     state: () => call(`/state?sessionId=${encodeURIComponent(sessionId)}`),
     start: (input) => call('/start', { sessionId, ...input }),
-    cursor: (cursor, rate) => call('/cursor', { sessionId, cursor, rate }),
+    cursor: (cursor, rate) => {
+      const save = () => call('/cursor', { sessionId, cursor, rate })
+      const result = progress.then(save, save)
+      progress = result
+      return result
+    },
     anchor: (segmentId, anchor) => call('/anchor', { sessionId, segmentId, anchor }),
     guess: (segmentId, target, guess) => call('/guess', { sessionId, segmentId, target, guess }),
     reply: (segmentId, text) => call('/reply', { sessionId, segmentId, text }),

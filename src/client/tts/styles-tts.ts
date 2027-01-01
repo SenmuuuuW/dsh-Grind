@@ -66,8 +66,8 @@ export const TTS_STYLES = `
 .dt2-sel-opt[aria-selected="true"] .dt2-sel-opt-text b { font-weight: 600; }
 .dt2-sel-opt:disabled { opacity: 0.42; cursor: default; }
 .dt2-sel-opt-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 0; }
-.dt2-sel-opt-text b { font-weight: 500; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dt2-sel-opt-text small { font-size: 11.5px; color: var(--dt2-muted); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt2-sel-opt-text b { font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+.dt2-sel-opt-text small { font-size: 11.5px; color: var(--dt2-muted); line-height: 1.35; overflow-wrap: anywhere; }
 .dt2-sel-check { flex: none; color: var(--dt2-accent); display: grid; place-items: center; }
 
 /* 平滑折叠面板（零跳动，替代原生 details） */

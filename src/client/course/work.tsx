@@ -14,7 +14,7 @@ import { placed, Steps } from '../write/steps.js'
 import { useStalled } from './parts.js'
 import { freshen, openLesson, showRoute, showTab, useCourse } from './state.js'
 import { useCourseText } from './text.js'
-import { answerBridge, handIn, hasDraft, readAgain, skipWork, switchWork, useDraft } from './work-state.js'
+import { answerBridge, handIn, hasDraft, inkOf, keepInk, readAgain, skipWork, switchWork, useDraft } from './work-state.js'
 import { useWorkText } from './work-text.js'
 import type { WorkCopy } from './work-text.js'
 
@@ -41,7 +41,7 @@ function Editor({ lesson, work, review, onSent }: { readonly lesson: LessonView;
   const { busy } = useCourse()
   const [lines, setLines] = useDraft(work)
   const at = useRef(Math.max(0, lines.length - 1))
-  const [desk, setDesk] = useState(false)
+  const [desk, setDesk] = useState(() => inkOf(work) !== undefined)
   const [given, setGiven] = useState<File>()
   /** 手写板上还有没认成文字的：先提醒，不让它悄悄丢了。 */
   const [left, setLeft] = useState(false)
@@ -56,7 +56,7 @@ function Editor({ lesson, work, review, onSent }: { readonly lesson: LessonView;
       <Steps lines={lines} at={at} mark={review?.line} disabled={busy} label={copy.step} first={copy.first} onChange={setLines} onImage={(file) => { setGiven(file); setDesk(true) }}>
         {!desk && <button type="button" className="dt2-btn dt2-work-hand" data-dt2-hand="open" disabled={busy} onClick={() => setDesk(true)}><Icon name="write" />{copy.byHand}</button>}
       </Steps>
-      {desk && <HandDesk disabled={busy} given={given} onLeft={setLeft} nudged={nudged} onClose={() => { setDesk(false); setGiven(undefined) }}
+      {desk && <HandDesk disabled={busy} start={inkOf(work)} onKeep={(strokes) => keepInk(work, strokes)} given={given} onLeft={setLeft} nudged={nudged} onClose={() => { setDesk(false); setGiven(undefined) }}
         onText={(added) => { const next = placed(lines.length > 0 ? lines : [''], at.current, added); at.current = next.at; setLines(next.lines) }} />}
       <div className="dt2-work-send">
         <button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="work-send" disabled={busy || (empty && !left)} onClick={() => { void send(false) }}>{copy.send}</button>

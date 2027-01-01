@@ -10,7 +10,7 @@ export type Snapshot = {
     issues: string[];
 };
 export declare const binding: (field: Field | undefined) => string | undefined;
-export declare function inspect(scene: Chalk, zh?: boolean): Snapshot;
+export declare function inspect(given: Chalk, zh?: boolean): Snapshot;
 /** Moving a bound handle — whether via the tutor or the student — updates every dependent object.
  * Supply an explicit vars list with set to detach or rebind an object intentionally. */
 export declare function revise(scene: Chalk, patch: Revision, zh?: boolean): Snapshot;

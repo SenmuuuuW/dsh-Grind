@@ -170,6 +170,11 @@ body[data-ds-dark-theme] .dt2-sym-key { background: color-mix(in srgb, var(--dt2
 .dt2-sym-tip { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 9px; border: 0; border-radius: 10px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font: inherit; font-size: 12.5px; line-height: 1; white-space: nowrap; cursor: pointer; } .dt2-answer-row > .dt2-sym-tip { min-height: 38px; border-radius: 13px; }
 .dt2-sym-tip > b { font-size: 16px; font-weight: 600; } .dt2-sym-tip > kbd { padding: 3px 5px; border-radius: 5px; box-shadow: inset 0 0 0 1px currentColor; font: inherit; font-size: 10.5px; opacity: 0.8; }
 /* 手指点：键大一点；没有 Tab 键，就不写 */
+/* 平板和手机上拿手指点：按钮放大一点，电脑上不变 */
+@media (pointer: coarse) {
+  .dt2-btn:not(.dt2-btn-lg, .dt2-wb-round) { min-height: 42px; } .dt2-btn-icon.dt2-btn:not(.dt2-wb-round) { flex: none; width: 42px; } .dt2-seg-item.dt2-seg-item { min-height: 38px; }
+  :is(.dt2-home, .dt2-shell, .dt2-mirror) :is(.dt2-chip, .dt2-kind-chip, .dt2-way, .dt2-wb-show, .dt2-wb-stuff, .dt2-wb-levels button):not(:disabled) { min-height: 40px; }
+}
 @media (pointer: coarse) { .dt2-sym-keys { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); max-height: min(38vh, 236px); } .dt2-sym-key, .dt2-sym-tab { min-height: 44px; } .dt2-sym-tip > kbd { display: none; } }
 
 /* 从卷子上剪下来的一道题：白纸条，右边撕得不太齐 */

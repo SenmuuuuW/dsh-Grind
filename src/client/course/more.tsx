@@ -24,7 +24,8 @@ function Pick({ unit }: { readonly unit?: string }): ReactNode {
   const { more, reply, busy } = useCourse()
   const stalled = useStalled()
   const at = unit ?? ''
-  const asked = more?.at === at && more.asked !== undefined && more.asked.rev === reply?.view?.course.plan?.rev
+  // 真发出去了才换成「正在加」：没成的话，写好的那句还在
+  const asked = more?.at === at && more.asked?.sent === true && more.asked.rev === reply?.view?.course.plan?.rev
   if (asked && !stalled) return <p className="dt2-more-busy" role="status"><TutorFace size={30} mood="think" />{copy.busy}</p>
   const off = busy || reply?.tutorRunning === true
   const send = async (want: string): Promise<void> => { const text = want.replace(/[。.！!\s]+$/, ''); await askMore(at, unit === undefined ? copy.endAsk(text) : copy.unitAsk(unit, text)) }

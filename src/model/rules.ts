@@ -5,7 +5,7 @@
  * - `LESSON_RULES` 加 1：每门课提前备好、还没点开的那一段会自动重写，要花一点学习者的额度。上过的不动，点「重讲这一节」才重讲。
  * - `ROUTE_RULES` 加 1：每门没上完的课，课程页会问一句要不要重排没上的课。学习者点头才排。
  */
-export const LESSON_RULES = 3
+export const LESSON_RULES = 4
 export const ROUTE_RULES = 1
 
 /** 没记版号的，是有版号以前写的。 */

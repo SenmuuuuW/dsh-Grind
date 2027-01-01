@@ -8,12 +8,16 @@ import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { pointParts } from '../../../model/course/types.js'
 
+/** 从那一刻到现在几秒了，每秒数一下。 */
+export function useSeconds(since: number): number {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
+  return Math.max(0, Math.floor((now - since) / 1000))
+}
 /** 等了多久。头几秒不说；隔了很久再回来看，这个数也没有意义了。 */
 export function Waited({ since }: { readonly since: number }): ReactNode {
   const copy = useText()
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
-  const seconds = Math.max(0, Math.floor((now - since) / 1000))
+  const seconds = useSeconds(since)
   return seconds >= 5 && seconds < 1800 ? <span className="dt2-wb-waited">{copy.waited(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`)}</span> : null
 }
 /** 从这一刻等起。 */
@@ -30,11 +34,14 @@ export interface Brief { readonly ask?: string | undefined; readonly points: rea
 /** 复习课的要点里常带一条「题眼：…」，那是做题的提示，不是这节要讲的词。 */
 const teaser = ({ ask, points }: Brief): readonly string[] => (ask === undefined ? points : points.flatMap((point) => pointParts(point).term ?? []).filter((term) => !/^(?:题眼|看题|易错|注意|提示|cue|tip|watch out)/i.test(term)))
 
+/** 平时一到两分钟。过了这么久还没好，就说一声还在做，免得人以为卡住了。 */
+const USUAL_S = 150
 export function Preparing({ topic, since, brief, onSample }: { readonly topic: string; readonly since: number; readonly brief?: Brief | undefined; readonly onSample: (() => void) | undefined }): ReactNode {
   const copy = useText()
+  const late = useSeconds(since) > USUAL_S
   return (
     <Hero topic={topic} say={copy.preparing} building mood="think" data-dt2-wb-phase="empty">
-      <p className="dt2-wb-wait"><Waited since={since} />{copy.waitHint}</p>
+      <p className="dt2-wb-wait"><Waited since={since} />{late ? copy.waitLonger : copy.waitHint}</p>
       {brief && (brief.ask !== undefined || brief.points.length > 0) && (
         <section className="dt2-wb-brief" data-dt2-wb-brief="">
           {brief.ask !== undefined && <p className="dt2-wb-brief-ask"><small>{copy.thinkFirst}</small><Line text={brief.ask} /></p>}

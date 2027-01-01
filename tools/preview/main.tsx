@@ -92,6 +92,9 @@ window.fetch = async (input, init) => {
   else if (path === 'study/topics') reply = { topics }
   else if (path === 'study/update') reply = { current: '0.3.3', latest: query.has('new') ? '0.3.4' : null, phase: init?.method === 'POST' ? 'running' : query.get('new') || 'idle', able: !query.has('byhand') }
   else if (path === 'study/activity') reply = activity(kind)
+  else if (path.startsWith('study/model')) reply = { own: null, answers: null, gone: false, dsh: { name: 'DeepSeek-V4.1-Flash' }, groups: [{ id: 'deepseek', name: 'DeepSeek', models: ['Flash', 'Pro'].map((name) => ({ id: name.toLowerCase(), name: `DeepSeek-V4.1-${name}`, efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }] })) }] }
+  else if (path === 'web/courses') reply = { courses: [], direct: true, query: url.searchParams.get('words') ?? '' }
+  else if (path === 'web/search') reply = { hits: [{ title: '线性代数 公开课', url: 'https://example.com/linear', about: '从向量讲到特征值，一共 24 讲。', text: '' }] }
   else if (path === 'study/recall') reply = body.id ? recallAnswer(String(body.id), body.choice as number | null) : recall(kind)
   else if (path === 'course/notes') reply = course ? notes(course.view(), lecture('facts')) : {}
   else if (path === 'course/notes/save') reply = { path: '学习笔记/高等数学 极限和导数.md' }

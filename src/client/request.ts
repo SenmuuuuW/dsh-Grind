@@ -1,13 +1,13 @@
 /**
- * 浏览器端唯一的 HTTP 请求函数，四组接口都走这里：诊断（`goal-store.ts`、`data.ts`、`data-blueprint.ts`）、
- * 白板讲课（`lecture/api.ts`）、课程（`course/state.ts`）、主页和模式（`study/state.ts`）。
+ * 浏览器端共用的 HTTP 请求函数。
+ * 语音、听写和导出各自发请求，接口路径共用 `api-base.ts`。
  *
  * - 8 秒没有回应就放弃，`patience` 能放宽（读一整本书要久一点）。`keepalive` 明确传给 `fetch`。
  * - 出错时抛 `ApiError`，带服务端的 `code` 和 `issues`。
  */
 import type { Issue } from '../model/blueprint.js'
+import { API_BASE } from './api-base.js'
 
-const BASE = '/diagnostic-tutor'
 type Group = 'api' | 'lecture' | 'course' | 'study' | 'picture' | 'book' | 'web' | 'obsidian'
 const TIMEOUT_MS = 8000
 
@@ -32,7 +32,7 @@ export async function request<T>(
   const timer = setTimeout(() => controller.abort(), init?.patience ?? TIMEOUT_MS)
   init?.signal?.addEventListener('abort', () => controller.abort(), { once: true })
   try {
-    const response = await fetch(`${BASE}/${group}${path}`, {
+    const response = await fetch(`${API_BASE}/${group}${path}`, {
       ...init,
       ...(init?.keepalive === undefined ? {} : { keepalive: init.keepalive }),
       signal: controller.signal,

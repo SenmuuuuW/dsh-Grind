@@ -20,6 +20,7 @@ import { handFrameIssue } from '../../model/lecture/hand-frame.js'
 import { KEEP_ROUNDS } from '../../model/lecture/retell.js'
 import { bestOf, halfwayOf, startedAgain, tellingsOf } from '../../model/lecture/tellings.js'
 import { LESSON_RULES } from '../../model/rules.js'
+import { heardEnd } from '../../model/lecture/types.js'
 import type { Circled, Cursor, Guess, HeardBack, Lecture, LectureView, Locale, RaisedHand, Retell, Segment, Step, ToldLine } from '../../model/lecture/types.js'
 
 export const DOMAIN_NAME = 'wblecture'
@@ -274,7 +275,7 @@ export class LectureStore {
       const segment = segments.find((s) => s.id === cursor.segmentId)
       if (!segment || cursor.step >= segment.steps.length) throw new LectureError('not-found', 'no such step')
       if (segment.dropped) throw new LectureError('conflict', 'this part has been replaced')
-      const end = cursor.step === segment.steps.length - 1
+      const end = heardEnd(segment, cursor)
       const heardTo = Math.max(lecture.heardTo ?? 0, segment.kind !== 'lesson' ? 0 : end ? segment.seq : segment.seq - 1)
       // 续答可以只带前一段的编号。每段各记自己的播放末步，不能靠当前游标推测以前听到哪儿。
       if (segment.kind === 'answer' && !segment.instant && !segment.heard && end) {

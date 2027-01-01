@@ -27,6 +27,8 @@ export interface TalkInput {
   readonly learn?: string | undefined
   /** 这一节课的名字。写在白板顶上，学习者已经看见了。 */
   readonly topic?: string | undefined
+  /** 开课时学习者自己问的那句话。里面有的词，不算新词。 */
+  readonly asked?: string | undefined
   /** 用中文讲的课，关键词都要带英文。 */
   readonly zh?: boolean | undefined
   /** 排课时说好这一节要讲的几个知识点。不在一门课里就没有。 */
@@ -77,6 +79,8 @@ const OPENERS = /^(?:(?:大家好|同学们|欢迎来)|(?:今天|今天起|从�
 
 /** 第一段里，从第几步起可以说出新词的名字。 */
 const NAME_FROM = 5
+/** 问的是一件具体的事（「lw 取出来的数为什么……」），里面的词他自己在用；只报了个名字（「极限」），多半正是不懂它。 */
+const ASKED = 12
 const PICTURES: ReadonlySet<string> = new Set(['physics', 'chalk', 'circuit', 'schematic', 'diagram', 'scene', 'plane', 'plot', 'molecule', 'ray', 'picture'])
 /** 图上已经有了的东西，名字可以早点说：先看见，再叫名字。 */
 const located = (steps: readonly Step[], at: number): boolean =>
@@ -87,7 +91,7 @@ const active = ({ steps }: Part): boolean => steps.some(({ do: action }) => acti
 const retells = ({ steps }: Part): boolean => { const end = steps.at(-1)?.do; return end?.type === 'ask' && !end.options }
 
 /** `step: 0` 说的是整段。 */
-export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
+export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = false, card: sent, notes, way, learn, topic = '', asked = '', zh = false, points = [], covers = [], before }: TalkInput): Issue[] {
   const issues: Issue[] = []
   const tell = (step: number, message: string): void => { issues.push({ step, message }) }
   const shown = steps.map(textOf)
@@ -133,8 +137,8 @@ export function checkTalk({ deferCard, kind, title, steps, wonder = [], last = f
     const exposed=steps.map((s,i)=>s.do?.type==='ask'?[s.say,s.do.question,...(s.do.options??[])].join('\n'):shown[i]!)
     if (first && later) {
       // 一段走得完几步的短课，名字可以在这一段的后半说
-      // 课名里就有的词，学习者已经看见了
-      for (const word of fresh.filter((one) => !mentions(topic, one))) {
+      // 课名里就有的、他自己问的时候就说了的，不用藏着
+      for (const word of fresh.filter((one) => !mentions(topic, one) && !(asked.length - one.length >= ASKED && mentions(asked, one)))) {
         const why = `"${word}" is a new word, and the learner has not used the thing it names yet`
         if ([title, ...wonder].some((text) => mentions(text, word))) tell(0, `${why}. Keep it out of the title and "wonder" of the first part`)
         const at = exposed.findIndex((text) => mentions(text, word)) + 1

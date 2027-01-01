@@ -76,7 +76,7 @@ describe('读课时不能盖掉交卷回执', () => {
   it('摸底最后一题在路上时换课，不把上一门课的答案填进新课', async () => {
     const gate = held()
     const batch = { id: 'basics', own: false, questions: ['题目', '讲法', '学法'].map(question => ({ question, options: [] })) }
-    resetCourseForTests({ sessionId: 'a', answers: { batch: 'basics', given: ['热传导', '按课本来'] } })
+    resetCourseForTests({ sessionId: 'a', answers: { batch: 'basics', given: ['热传导', '按课本来'], was: ['热传导', '按课本来', '直接听'] } })
     vi.stubGlobal('fetch', async (url: string) => {
       if (url.endsWith('/basics')) await gate.wait
       return reply('已读')
@@ -86,7 +86,7 @@ describe('读课时不能盖掉交卷回执', () => {
     await answer(batch, '操作系统')
     gate.release()
     await last
-    expect(getCourse().answers).toEqual({ batch: 'basics', given: ['操作系统'] })
+    expect(getCourse().answers).toEqual({ batch: 'basics', given: ['操作系统'], was: [] })
   })
 
   it('扩课请求的迟到失败只恢复原选择，不能覆盖后来打开的单元', async () => {

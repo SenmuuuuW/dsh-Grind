@@ -8,7 +8,7 @@ import { allowedOffer, offersFor, type ShelfLesson } from '../../model/lecture/s
 import { listenHint } from '../../model/lecture/guide.js'
 import { cardOf } from '../../model/lecture/talk.js'
 import type { LectureView } from '../../model/lecture/types.js'
-import { boardHint } from './live-board.js'
+import { boardHint, shelfHint } from './live-board.js'
 import { boardGuidance } from './demo-guidance.js'
 import { demoInstructions, demoSettings, directDemos } from './physics.js'
 
@@ -76,5 +76,6 @@ export function demosFor(view: LectureView | undefined, lesson: PlanLesson | und
   }
   const hint = boardHint(view, scope)
   const text = list(false)
-  return (text.length + hint.length < 3600 ? text : list(true)) + hint
+  const shown = (text.length + hint.length < 3600 ? text : list(true)) + hint
+  return shown + shelfHint(scope, card?.see?.map((item) => item.with) ?? [], 3590 - shown.length)
 }

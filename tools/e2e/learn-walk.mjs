@@ -158,7 +158,7 @@ try {
   await size(420); await sleep(300); await shot('07c-ways-slim'); await size(1360)
   await click('.dt2-route-ways [data-dt2-way="story"]')
   await until(async () => (await wayIs()) === 'story', '再换回来', signal, 5000)
-  check('讲法：开课时选的记下来了，课程页上能换、能自己说；学法另外记', first === 'story' && (await state()).course.learn === undefined && await page.eval(() => document.querySelectorAll('.dt2-route-ways [data-dt2-ways]').length) === 2)
+  check('讲法：开课时选的记下来了，课程页上能换、能自己说；学法另外记', first === 'story' && (await state()).course.learn === undefined && await page.eval(() => [...document.querySelectorAll('.dt2-route-ways [data-dt2-ways]')].map((one) => one.dataset.dt2Ways).join()) === 'way,learn,pictures')
   // 路线一点头，第一节的第一段就开始备：点开之前已经好了
   const firstUp = (await state()).next
   const ready = await until(async () => page.eval(async (id) => (await (await fetch(`/diagnostic-tutor/lecture/state?sessionId=${encodeURIComponent(id)}`)).json()).view?.segments?.length, `${course}--${firstUp}`).catch(() => 0), '第一节提前备好', signal, 20_000).catch(() => 0)

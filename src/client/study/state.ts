@@ -57,6 +57,8 @@ export interface StudyState {
   readonly activity: { readonly days: readonly ActivityDay[]; readonly firstAt: string | null } | null
   /** 刚删掉的那个主题，底下留一条能撤销。 */
   readonly removed: string | null
+  /** 改名、置顶、放回来没存上，界面已经退回原样，要说一声。 */
+  readonly unsaved: boolean
   /** 点了还没开过的那种模式：先看它的开始表单，导师不受影响。 */
   readonly peek: { readonly sessionId: string; readonly mode: StudyMode } | null
   readonly draft: Draft
@@ -72,7 +74,7 @@ export interface StudyState {
 
 const EMPTY_DRAFT: Draft = { kind: 'short', topic: '' }
 const INITIAL: StudyState = {
-  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, activity: null, removed: null, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null, startWhy: null,
+  place: 'home', sampleFrom: 'home', topics: {}, order: null, failed: false, activity: null, removed: null, unsaved: false, peek: null, draft: EMPTY_DRAFT, chatOpen: null, side: 'board', starting: false, startError: null, startWhy: null,
 }
 
 let state = INITIAL
@@ -180,23 +182,24 @@ export async function arrangeTopic(sessionId: string, change: Arrange): Promise<
   const topic = state.topics[sessionId]
   if (!topic) return
   writes += 1
+  if (state.unsaved) patch({ unsaved: false })
   const { original = topic.title, ...rest } = topic
   const title = change.title === undefined ? topic.title : change.title ?? original
   putTopic(sessionId, { ...rest, ...(title === original ? {} : { original }), title, pinned: change.pinned ?? topic.pinned ?? false, away: change.away ?? topic.away ?? false })
-  try { putTopic(sessionId, (await post<{ topic: StudyTopic }>('/arrange', { sessionId, ...change }, 'study')).topic) } catch { await loadTopics() }
+  try { putTopic(sessionId, (await post<{ topic: StudyTopic }>('/arrange', { sessionId, ...change }, 'study')).topic) } catch { await loadTopics(); patch({ unsaved: true }) }
 }
 
 /** 删掉、放回来、彻底删掉。这几样要等真的存好了才算数，没存成返回 false。 */
 async function settle(sessionId: string, how: 'remove' | 'restore' | 'erase'): Promise<boolean> {
   writes += 1
-  try { putTopic(sessionId, (await post<{ topic: StudyTopic | null }>(`/${how}`, { sessionId }, 'study')).topic) } catch { await loadTopics(); return false }
-  patch({ removed: how === 'remove' ? sessionId : state.removed === sessionId ? null : state.removed })
+  try { putTopic(sessionId, (await post<{ topic: StudyTopic | null }>(`/${how}`, { sessionId }, 'study')).topic) } catch { await loadTopics(); if (how === 'restore') patch({ unsaved: true }); return false }
+  patch({ unsaved: false, removed: how === 'remove' ? sessionId : state.removed === sessionId ? null : state.removed })
   return true
 }
 export const removeTopic = (sessionId: string): Promise<boolean> => settle(sessionId, 'remove')
 export const restoreTopic = (sessionId: string): Promise<boolean> => settle(sessionId, 'restore')
 export const eraseTopic = (sessionId: string): Promise<boolean> => settle(sessionId, 'erase')
-export const forgetRemoved = (): void => patch({ removed: null })
+export const forgetRemoved = (): void => patch({ removed: null, unsaved: false })
 
 /** 点一个主题：一门课先到它的课程页，说了要去哪一节才直接去。 */
 export function openTopic(sessionId: string, to: Stop = 'route'): void {

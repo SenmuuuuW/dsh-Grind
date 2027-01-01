@@ -194,7 +194,7 @@ export type TeachArgs = z.infer<typeof TeachArgsSchema>
 
 const Key = z.string().regex(SAFE_KEY)
 export const LocaleSchema = z.enum(['zh', 'en'])
-export const CursorSchema = z.object({ segmentId: Key, step: z.number().int().nonnegative() })
+export const CursorSchema = z.object({ segmentId: Key, step: z.number().int().nonnegative(), playing: z.boolean().optional() })
 
 /** 问的话留这么长就够认出来了，原话在对话里。 */
 export const QUESTION_MAX = 300

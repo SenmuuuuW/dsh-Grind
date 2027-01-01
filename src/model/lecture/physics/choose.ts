@@ -385,7 +385,7 @@ export const matches = (...topics: Topic[]): string[] => selectModels(topics)
 export const modelFor = (text: string): string | undefined => matches(text)[0]
 
 export function omittedModel(title: string, steps: readonly Step[], opening: string, context: readonly Topic[] = []): string | undefined {
-  if (steps.some(({ beside, do: a }) => beside || a && ['physics', 'tune', 'plane', 'plot', 'table', 'bars', 'derive', 'circuit', 'schematic', 'rewire', 'ray', 'molecule', 'exam', 'clip', 'page', 'picture'].includes(a.type))) return
+  if (steps.some(({ beside, do: a }) => beside || a && ['physics', 'tune', 'plane', 'plot', 'bars', 'circuit', 'schematic', 'rewire', 'ray', 'molecule', 'picture'].includes(a.type))) return
   const speech = steps.map(({ say }) => say).join(' ')
   if (/模型.{0,10}(?:不适用|不支持|范围外)|超出.{0,8}模型|outside (?:this|the) model/i.test(speech)) return
   // 一句澄清可以直接说。中途的流程图，只在说的内容确实涉及该现象时提醒。

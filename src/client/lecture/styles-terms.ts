@@ -9,7 +9,7 @@ export const TERM_STYLES = `
 .dt2-wb-term > figcaption > b { padding: 0 3px; font-size: 1.24em; font-weight: 600; line-height: 1.5; background: linear-gradient(var(--dt2-amber-mark), var(--dt2-amber-mark)) 0 86% / 100% 30% no-repeat; }
 .dt2-wb-term > figcaption > i { color: var(--dt2-accent-ink); font-size: 1.02em; }
 .dt2-wb-term > p:not(.dt2-wb-aside) { margin: 5px 0 0; overflow-wrap: anywhere; }
-.dt2-wb-term > .dt2-math { margin-top: 6px; font-size: 1.12em; overflow-x: auto; overflow-y: hidden; }
+.dt2-wb-term > .dt2-math { margin-top: 6px; padding-bottom: 0.45em; margin-bottom: -0.2em; font-size: 1.12em; overflow-x: auto; overflow-y: hidden; }
 
 /* 一个大括号，右边分几类 */
 .dt2-wb-brace { position: relative; display: grid; grid-template-columns: minmax(3em, max-content) 22px minmax(0, 1fr); align-items: center; gap: 0 12px; margin: 0; padding: 6px 0; line-height: 1.6; }
@@ -45,7 +45,7 @@ export const TERM_STYLES = `
 .dt2-wb-sheetnote { font-size: 14.5px; line-height: 1.7; } .dt2-wb-sheetnote dl { margin: 0; }
 .dt2-wb-sheetnote dl > div { display: grid; grid-template-columns: minmax(7.5em, 30%) minmax(0, 1fr); gap: 2px 20px; padding: 9px 0; border-bottom: 0.5px solid var(--dt2-line); }
 .dt2-wb-sheetnote dt b { display: block; font-weight: 600; line-height: 1.55; } .dt2-wb-sheetnote dt i { display: block; color: var(--dt2-accent-ink); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.dt2-wb-sheetnote dd { min-width: 0; margin: 0; overflow-wrap: anywhere; } .dt2-wb-sheet-tex { display: block; margin-top: 2px; overflow-x: auto; overflow-y: hidden; }
+.dt2-wb-sheetnote dd { min-width: 0; margin: 0; overflow-wrap: anywhere; } .dt2-wb-sheet-tex { display: block; margin-top: 2px; padding-bottom: 0.45em; margin-bottom: -0.2em; overflow-x: auto; overflow-y: hidden; }
 .dt2-wb-sheetnote > section { margin-top: 14px; } .dt2-wb-sheetnote h5 { display: flex; align-items: center; gap: 6px; margin: 0 0 3px; font-size: 13px; font-weight: 600; line-height: 1.6; } .dt2-wb-sheetnote [data-kind="learned"] > h5 { color: var(--dt2-green-ink); } .dt2-wb-sheetnote [data-kind="careful"] > h5 { color: var(--dt2-coral-ink); }
 .dt2-wb-sheetnote ul { margin: 0; padding: 0 0 0 1.3em; } .dt2-wb-sheetnote li { padding: 1px 0; }
 /* 一个词不从中间拆开，两三个字的格子不折行；实在放不下就左右滑 */

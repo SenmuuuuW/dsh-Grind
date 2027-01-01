@@ -4,7 +4,7 @@
 
 ## 开发状态
 
-现在是 `0.5.2`。更早的包叫 `2.0.0-beta.N`，数字大，其实更旧。改动大的升中间的数（0.6.0），修毛病、加小功能升最后的数（0.5.3）。
+现在是 `0.5.3`。更早的包叫 `2.0.0-beta.N`，数字大，其实更旧。改动大的升中间的数（0.6.0），修毛病、加小功能升最后的数（0.5.4）。
 
 - **诊断和路线**。从学习目标到自适应提问，再到带证据的白板和能自己改的课程路线，都在桌面版 DSH 上走通过。
 - **课程**。摸底、排课、上课、小测、回看已经连起来，用假模型在隔离的 DSH 里从头走通过，也在日常用的 DSH 里请真的 DeepSeek 讲过几节。白板讲课原来是单独的插件 `dsh-whiteboard-lecture`，现在并在里面。
@@ -86,6 +86,10 @@ DTUTOR_E2E_ROOT=/tmp/dtutor-learn node tools/e2e/learn-walk.mjs
 ## 主页上的模型日期
 
 主页上 DeepSeek 模型的发布日期写在 `src/client/study/releases.tsx` 的 `RELEASES` 里，出了新模型要手动加一行。
+
+## 发版
+
+推一个和 `package.json` 版本一样的 `v<版本>` 标签，`.github/workflows/release.yml` 会检查、打包，再等维护者在 GitHub 的 Actions 页面点同意，然后发到 npm。npm 那边要先给 `dsh-grind` 加一个 GitHub Actions 的 Trusted Publisher：仓库 `SenmuuuuW/dsh-Grind`，文件 `release.yml`，环境 `npm`，勾上允许 `npm publish`。加好以后 2 天内要成功发一次，过期得删掉重加。
 
 ## 数据
 

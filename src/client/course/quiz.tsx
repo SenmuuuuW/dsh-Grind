@@ -132,7 +132,7 @@ export function Quiz({ view, lesson, onChat }: { readonly view: CourseView; read
   if (!quiz || (quiz.done && renewing)) {
     if (kind === 'test' || taught || renewing || (running && lesson.started && !lesson.at)) {
       if (kind === 'lesson' && !running && !renewing) {
-        return <Hero topic={topic} say={depth ? gauge.oneNone : copy.quizNone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { void ask() }}>{copy.quizNow}</button></Hero>
+        return <Hero topic={topic} say={depth ? gauge.oneNone : copy.quizNone}><button type="button" className="dt2-btn dt2-btn-accent dt2-btn-lg" data-dt2-action="ask-quiz" disabled={busy} onClick={() => { void ask() }}>{copy.quizNow}</button>{error && <p className="dt2-error" role="alert">{copy.failed}</p>}</Hero>
       }
       return <Waiting topic={topic} say={copy.quizWriting} {...(kind === 'test' ? copy.testWritingHint : taught ? copy.quizWritingHint : copy.quizEarlyWritingHint)} onChat={onChat} />
     }

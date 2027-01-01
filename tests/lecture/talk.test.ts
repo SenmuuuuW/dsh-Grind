@@ -37,6 +37,9 @@ describe('讲法的检查', () => {
     for (const way of ['direct', 'book']) expect(check({ steps: early, title: '什么是机会成本', way })).toEqual([])
     // 短课一段走完好几步，名字放在后半段说，没问题
     expect(check({ steps: [...open, ...open.map(({ say }) => ({ say })), { say: '放掉的这 200，书上叫机会成本。' }, ask] })).toEqual([])
+    // 问的是一件具体的事，话里用到的词不算新词；只报了个名字的照旧
+    expect(check({ steps: early, title: '什么是机会成本', asked: '去看免费演唱会的机会成本要不要算上路上的一小时' })).toEqual([])
+    expect(check({ steps: early, asked: '机会成本' })[0]).toMatch(/is a new word/)
     // 讲过一段以后也不拦
     expect(check({ steps: early, before: [part([...open, ask])] })).toEqual([])
   })

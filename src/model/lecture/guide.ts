@@ -16,7 +16,7 @@ import { num, startOf, step } from './plane.js'
 import type { PlaneState } from './plane.js'
 import { countHeard, gapsOf, lastHeard, openRetell } from './retell.js'
 import { boardThrough } from './board-through.js'
-import { stepActions } from './types.js'
+import { heardEnd, stepActions } from './types.js'
 import { pendingLine, pendingParts } from './pending.js'
 import { needsRedraw, unshown } from './seen.js'
 import { cardOf, unsaid } from './talk.js'
@@ -75,10 +75,10 @@ export function summarizeLecture(view: LectureView): LectureSummary {
     finished: view.lecture.finishedAt !== undefined || atEnd(view),
   }
 }
-/** 正停在最后一段的最后一步。 */
+/** 最后一段的末步已放完。 */
 export function atEnd({ lecture: { cursor }, segments }: LectureView): boolean {
   const last = segments.find(({ kind, dropped, last }) => kind === 'lesson' && !dropped && last)
-  return last !== undefined && cursor?.segmentId === last.id && cursor.step === last.steps.length - 1
+  return last !== undefined && heardEnd(last, cursor)
 }
 
 /** 学习者讲完一遍，等着导师听。没有就是 undefined。 */

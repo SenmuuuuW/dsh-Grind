@@ -234,6 +234,15 @@ describe('上到一半，讲课的办法改进了', () => {
     // 白板马上重读，不会再放作废的那几段
     expect(reads()).toBeGreaterThan(before)
   })
+  it('白板上说照旧，没存成要说一声，那条还留着', async () => {
+    all = HALF(false)
+    const it = await board()
+    await press($(it, '[data-dt2-lesson="l1"]')); await press($(it, '[data-dt2-open="l1:board"]'))
+    const real = globalThis.fetch
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => (url.includes('/lesson/keep') ? { ok: false, status: 500, json: async () => ({ ok: false, error: { code: 'internal' } }) } : real(url, init)))
+    await press($(it, '[data-dt2-half-bar] [data-dt2-action="keep-lesson"]'))
+    expect($(it, '[data-dt2-half-bar] [role="status"]').textContent).toBe('没有成功，请再试一次。')
+  })
   it('白板上说照旧就收起来；只剩最后一段的不打扰', async () => {
     all = HALF(false)
     const it = await board()

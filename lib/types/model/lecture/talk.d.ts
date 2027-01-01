@@ -16,6 +16,8 @@ export interface TalkInput {
     readonly learn?: string | undefined;
     /** 这一节课的名字。写在白板顶上，学习者已经看见了。 */
     readonly topic?: string | undefined;
+    /** 开课时学习者自己问的那句话。里面有的词，不算新词。 */
+    readonly asked?: string | undefined;
     /** 用中文讲的课，关键词都要带英文。 */
     readonly zh?: boolean | undefined;
     /** 排课时说好这一节要讲的几个知识点。不在一门课里就没有。 */
@@ -32,5 +34,5 @@ export declare const cardOf: (segments: readonly Segment[]) => LessonCard | unde
 /** 备课卡上的新词，哪几个还没说出口。 */
 export declare function unsaid(card: LessonCard, segments: readonly Segment[]): string[];
 /** `step: 0` 说的是整段。 */
-export declare function checkTalk({ deferCard, kind, title, steps, wonder, last, card: sent, notes, way, learn, topic, zh, points, covers, before }: TalkInput): Issue[];
+export declare function checkTalk({ deferCard, kind, title, steps, wonder, last, card: sent, notes, way, learn, topic, asked, zh, points, covers, before }: TalkInput): Issue[];
 //# sourceMappingURL=talk.d.ts.map

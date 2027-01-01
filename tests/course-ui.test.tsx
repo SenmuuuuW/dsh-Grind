@@ -151,6 +151,57 @@ describe('摸底', () => {
     expect($(it, '[data-dt2-course="waiting"]').textContent).toContain('明天')
   })
 
+  it('退回上一题，上次选的和写的都还在；「都不行」不和别的一起选', async () => {
+    course = { ...BASE, basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, questions: [ROUND.questions[0]!, { question: '最怕哪种题？', options: ['计算题', '应用题'] }] }] }
+    const it = await board()
+    const chosen = (): string[] => options(it).filter((el) => el.getAttribute('aria-pressed') === 'true' || el.hasAttribute('data-chosen')).map((el) => el.textContent!)
+    await press(options(it)[0]!)
+    await press(options(it)[2]!)
+    const alone = getCourse().answers.given.length
+    await press(options(it)[1]!)
+    await press(options(it)[0]!)
+    const field = $(it, 'textarea') as HTMLTextAreaElement
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, '链式法则'); field.dispatchEvent(new Event('input', { bubbles: true })) })
+    await press($(it, '[data-dt2-action="picked"]'))
+    expect(alone).toBe(0)
+    expect(getCourse().answers.given).toEqual(['求极限、求导、链式法则'])
+    await press($(it, '[data-dt2-action="previous"]'))
+    expect(chosen()).toHaveLength(2)
+    expect(($(it, 'textarea') as HTMLTextAreaElement).value).toBe('链式法则')
+    await press($(it, '[data-dt2-action="picked"]'))
+    await press(options(it)[1]!)
+    await settle()
+    expect(posts).toEqual([{ path: '/answers', body: { roundId: 'r-1', answers: ['求极限、求导、链式法则', '应用题'] } }])
+  })
+
+  it('等排课时走开再回来，等了多久接着数；太久了说一声还在做；导师停过，就从重新叫那一刻数', async () => {
+    course = { ...BASE, sessionId: 'waits', basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, answers: ['求导'], answeredAt: at }] }
+    running = true
+    const real = Date.now.bind(Date)
+    let ahead = 0
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead)
+    const shown = async (seconds: number): Promise<string> => {
+      ahead = seconds * 1000
+      await act(async () => { while (cleanup.length) cleanup.pop()!() })
+      return (await board()).textContent ?? ''
+    }
+    try {
+      expect(await shown(0)).not.toContain('已经等了')
+      expect(await shown(75)).toMatch(/已经等了 1:1[5-9]/)
+      const late = await shown(300)
+      expect(late).toMatch(/已经等了 5:0\d/)
+      expect(late).toContain('这次比平时久')
+      await act(async () => { while (cleanup.length) cleanup.pop()!() })
+      running = false
+      await board()
+      await act(async () => { await new Promise((done) => { setTimeout(done, 2700) }) })
+      running = true
+      resetCourseForTests()
+      expect(await shown(310)).not.toContain('已经等了')
+      expect(await shown(330)).toMatch(/已经等了 0:2\d/)
+    } finally { clock.mockRestore() }
+  })
+
   it('选了几个又自己写了几个字，点「选好了」一起交；只写字也能点', async () => {
     const write = async (it: HTMLElement, text: string): Promise<void> => {
       const field = $(it, 'textarea') as HTMLTextAreaElement
@@ -386,6 +437,18 @@ describe('路线', () => {
     expect([...it.querySelectorAll('.dt2-new')].map((tag) => tag.closest('.dt2-line')!.querySelector('b')!.textContent)).toEqual(['课l6'])
   })
 
+  it('想多学没发出去：说一声，写好的那句还在', async () => {
+    course = { ...BASE, basics: [], confirmedAt: at, startOn: '2026-12-24', plan: PLAN }
+    const it = await board()
+    const box = $(it, '.dt2-more-end textarea') as HTMLTextAreaElement
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(box, '再讲讲洛必达'); box.dispatchEvent(new Event('input', { bubbles: true })) })
+    broken = true
+    await act(async () => { box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })) })
+    await settle(0)
+    expect($(it, '.dt2-route-trouble [role="alert"]').textContent).toBe('没有成功，请再试一次。')
+    expect(($(it, '.dt2-more-end textarea') as HTMLTextAreaElement).value).toBe('再讲讲洛必达')
+  })
+
   it('改单元的名字，这个单元里的每一节一起改', async () => {
     course = { ...BASE, ...told, plan: long }
     const it = await board()
@@ -412,6 +475,17 @@ describe('小测', () => {
   beforeEach(() => {
     course = { ...BASE, basics: [{ question: '什么时候考？', answer: '明天' }], rounds: [{ ...ROUND, answers: ['求导'], answeredAt: at }], plan: PLAN, lastLesson: 3, confirmedAt: at, startOn: '2026-12-24', open: 'l3' }
     quizzes = [quiz([])]
+  })
+  it('这一节还没有小测，点了现在出题却没发出去：说一声', async () => {
+    quizzes = []
+    lecture = { lecture: { v: 1, sessionId: 'a--l1', topic: '极限', locale: 'zh', createdAt: at, finishedAt: at, heardTo: 1, cursor: { segmentId: 's1', step: 0 } }, segments: [{ v: 1, id: 's1', sessionId: 'a--l1', seq: 1, kind: 'lesson', title: '极限', steps: [{ say: '讲完了。' }], createdAt: at, last: true }] }
+    course = { ...course, lastLesson: 1, open: 'l1' }
+    const it = await board()
+    await act(async () => { await openLesson(getCourse().reply!.view!.lessons[0]!, 'quiz') })
+    broken = true
+    await press($(it, '[data-dt2-action="ask-quiz"]'))
+    await settle(0)
+    expect($(it, '[role="alert"]').textContent).toBe('没有成功，请再试一次。')
   })
   it('答一题看一题的对错和原因，点了才往下走；最后只报对了几题', async () => {
     const it = await board()

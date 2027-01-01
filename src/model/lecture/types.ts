@@ -295,7 +295,11 @@ export interface Segment {
   createdAt: string
 }
 
-export interface Cursor { segmentId: string; step: number }
+/** playing 为 true 表示末步尚未放完，包括暂停。旧记录没有标记，仍算放完。 */
+export interface Cursor { segmentId: string; step: number; playing?: boolean | undefined }
+
+export const heardEnd = (segment: Segment, cursor?: Cursor): boolean =>
+  cursor?.segmentId === segment.id && cursor.step === segment.steps.length - 1 && !cursor.playing
 
 /** 换学习者来讲：他说的一段话，和说的时候指着板上的哪一处。`spoken`：是开口说的，字由语音识别写下，可能听错。 */
 export interface ToldLine { text: string; circled?: Circled | undefined; spoken?: boolean | undefined }

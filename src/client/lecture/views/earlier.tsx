@@ -10,8 +10,8 @@ import { useText } from '../text.js'
 export interface Written { readonly at: string; readonly text: string }
 const TITLE = /^\*\*[^*]+\*\*$/
 
-// 缩成一行以后，条目前面的横杠就没用了
-const linesOf = (text: string): string[] => text.split('\n').map((line) => line.trim().replace(/^[-*•] +/, '')).filter(Boolean)
+// 缩成一行以后，条目前面的横杠就没用了；「# 标题」改成加粗，不露井号
+const linesOf = (text: string): string[] => text.split('\n').map((line) => line.trim().replace(/^[-*•] +/, '').replace(/^#{1,6} +(.+)$/, (_, head: string) => `**${head.replace(/\*\*/g, '')}**`)).filter(Boolean)
 const titleOf = (text: string): string => { const first = linesOf(text)[0] ?? ''; return TITLE.test(first) ? first : '' }
 
 /** 第 `index` 组之前，前几段写下的板书。同一个标题后来又写了一遍的（一笔账补齐了），只留后来那份。 */

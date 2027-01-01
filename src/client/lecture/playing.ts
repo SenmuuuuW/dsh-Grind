@@ -52,10 +52,23 @@ export interface PlayerView {
   readonly since: string | undefined
 }
 
+/** 没放完的末步留给下一次播放，旧记录照常摆到这一步。 */
+export function shownAt(order: readonly Beat[], cursor: Cursor): number {
+  const at = order.findIndex(({ key }) => key === `${cursor.segmentId}:${cursor.step}`)
+  return at >= 0 && cursor.playing ? at : at + 1
+}
+
+/** 只在末步区分开始和结束。自己读一次摆完，直接报完成。 */
+export function cursorOf({ segment, index }: Beat, finished: boolean): Cursor {
+  const cursor: Cursor = { segmentId: segment.id, step: index }
+  if (!finished && index === segment.steps.length - 1) cursor.playing = true
+  return cursor
+}
+
 export interface PlayerHooks {
   /** 离线分享、回看旧课和试听没有导师，不等待新答疑。 */
   readonly offline?: boolean
-  /** 开始讲新的一步，用来告诉导师讲到哪了。 */
+  /** 开始讲新的一步，末步放完再报一次。 */
   /** `rate`：这会儿用几倍速在听。 */
   readonly onCursor?: (cursor: Cursor, rate: number) => void
   readonly onAnchor?: (segmentId: string, anchor: string) => void

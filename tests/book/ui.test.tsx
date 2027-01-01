@@ -7,7 +7,7 @@ import type { Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { leaveBooks, provideSheet, resetSheetsForTests } from '../../src/client/book/sheets.js'
-import { addFiles, addFolder, addPath, bookProgress, borrowTray, broughtNow, chooseByPage, clearTray, pagesIn, resetTrayForTests, setRange, takeKept, tick, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
+import { addFiles, addFolder, addPath, bookProgress, borrowTray, broughtNow, chooseByPage, clearTray, pagesIn, resetTrayForTests, setRange, stopScan, takeKept, tick, tickAll, traysNow, trayState } from '../../src/client/book/tray.js'
 import { circleZh } from '../../src/client/lecture/circle-text.js'
 import { boxesOf, readBoard } from '../../src/client/lecture/circle/read.js'
 import { regionOf } from '../../src/client/lecture/circle/shape.js'
@@ -176,6 +176,47 @@ describe('桌上的资料', () => {
     expect(trayState(traysNow())).toBe('ready')
     const home = await render(<Home />)
     expect($(home, '[data-dt2-paper="failed"] [role="alert"]').textContent).toContain('加了密码')
+  })
+})
+
+describe('认扫描的书', () => {
+  const SCAN: Book = { ...BOOK, id: 'b2222222222', name: '扫描的书.pdf', chapters: [], blank: [1, 2, 3], pages: 3, scan: { all: [1, 2, 3], todo: [2, 3] } }
+  const ok = (body: object) => () => ({ status: 200, body: { ok: true, ...body } })
+  const wait = (): Promise<void> => act(async () => { await vi.advanceTimersByTimeAsync(700) })
+  const lost = (): never => { throw new TypeError('Failed to fetch') }
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('问认到哪了，断了一两下不算没认成，接上了接着看；点了先停没送到的，下一次接着送', async () => {
+    replies['book/one'] = ok({ book: SCAN, now: { done: 1, of: 3, by: 'Mac' } })
+    takeKept(SCAN)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    const now = () => traysNow().papers[0]!.now
+    expect(now()).toMatchObject({ done: 1 })
+    replies['book/one'] = lost
+    await wait(); await wait()
+    expect(now()).toMatchObject({ done: 1 })
+    expect(now()!.trouble).toBeUndefined()
+    replies['book/one'] = ok({ book: SCAN, now: { done: 2, of: 3, by: 'Mac' } })
+    await wait()
+    expect(now()).toMatchObject({ done: 2 })
+    replies['book/halt'] = lost
+    stopScan(traysNow().papers[0]!.key)
+    await wait()
+    replies['book/halt'] = ok({ book: { ...SCAN, scan: { all: [1, 2, 3], todo: [3] } } })
+    await wait()
+    expect(posts.filter(({ path }) => path === 'book/halt').length).toBeGreaterThan(1)
+    expect(now()).toBeUndefined()
+    expect(traysNow().papers[0]!.book!.scan!.todo).toEqual([3])
+  })
+
+  it('一直问不到，才说没认成', async () => {
+    replies['book/one'] = ok({ book: SCAN, now: { done: 1, of: 3, by: 'Mac' } })
+    takeKept(SCAN)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    replies['book/one'] = lost
+    for (let i = 0; i < 6; i++) await wait()
+    expect(traysNow().papers[0]!.now!.trouble).toBe('failed')
   })
 })
 

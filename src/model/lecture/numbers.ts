@@ -42,9 +42,14 @@ const joined = (all: string): string => all.replace(/\D+/g, '')
 export const joinTex = (tex: string): string => tex
   .replace(/(?<![\d.,])\d{1,3}(?:(?:\{,\}|\\,)\d{3})+(?!\d)/g, joined)
   .replace(/(?<![\d.,([{])\d{1,3}(?:(?:,|~|\s|\\[;: ])\d{3})*(?:,|~|\s|\\[;: ])000(?![\d,)\]}])/g, joined)
-/** 话里隔开的千位：`3,000`、`3 000`。括号里正好两个数的是坐标。 */
+
+/**
+ * 话里隔开的千位：`3,000`、`3 000`。
+ * 括号里逗号隔开的是区间、坐标、数组，几个数分开念；`[1,000]` 这种后面一段 0 开头的，才是一个数。0 开头的也不会是千位。
+ */
 const joinPlain = (text: string): string => text
-  .replace(/(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])/g, (all, at: number) => (text[at - 1] === '(' && text[at + all.length] === ')' ? all : joined(all)))
+  .replace(/(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?![\d,])/g, (all: string, at: number) =>
+    (/[[(]\s*[-−+负]?\s*$/.test(text.slice(0, at)) && /^(?:\.\d+)?\s*[\])]/.test(text.slice(at + all.length)) && !/,0/.test(all) ? all : joined(all)))
   .replace(/(?<![\d.,])\d{1,3}(?:[\u00a0\u2009\u202f]\d{3})+(?!\d)|(?<![\d.,]|\d )\d{1,3}(?: \d{3})* 000(?!\d| \d)/g, joined)
 
 /** 一千到两千零几年。「1500 年前」「1000 年来」说的是多久，不是哪一年。 */

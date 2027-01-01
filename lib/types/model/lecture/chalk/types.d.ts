@@ -1,6 +1,6 @@
 /** A small declarative object language shared by the live board, the replay and the tutor. */
-export type ChalkDomain = 'graph' | 'math' | 'circuit' | 'motion' | 'signal' | 'matter' | 'solid' | 'flow' | 'quantum' | 'linkage' | 'algebra' | 'phasor' | 'exchange' | 'chance' | 'wave' | 'rig' | 'incline' | 'catalyst' | 'sightline' | 'linear' | 'linked';
-export type Field = string | number | boolean | string[] | number[];
+export type ChalkDomain = 'graph' | 'math' | 'circuit' | 'motion' | 'signal' | 'matter' | 'solid' | 'flow' | 'quantum' | 'linkage' | 'algebra' | 'phasor' | 'exchange' | 'chance' | 'wave' | 'rig' | 'incline' | 'catalyst' | 'sightline' | 'linear' | 'linked' | 'kit';
+export type Field = string | number | boolean | string[] | number[] | (string | number)[];
 export interface Part {
     id: string;
     kind: string;
@@ -93,6 +93,8 @@ export interface Engine {
     /** 谁看了都会这么补的缺项，比如没说有坡就是平地。只补图上要用的，不动存下来的原稿。 */
     fill?: (part: Part) => Part;
     study: (scene: Chalk, zh: boolean) => Study;
+    /** 图里还有哪些能单独点亮的名字，parts 里没列出来。认不得就说有哪些。 */
+    holds?: (scene: Chalk, id: string) => true | string | undefined;
 }
 export interface ChalkViewProps {
     scene: Chalk;
@@ -106,6 +108,8 @@ export interface ChalkViewProps {
     edit?: ((change: Omit<Revise, 'type' | 'target'>) => void) | undefined;
     /** Nothing about the result in SVG, DOM, title or aria while hidden. */
     hidden: boolean;
+    /** Readings of a kit board nobody has worked out yet. They stand as "?". */
+    cover?: readonly string[] | undefined;
     /** The picture of a quiz or homework question, always with `hidden`. The
      * construction is part of what is given, so it stays. Only results go. */
     asked?: boolean | undefined;

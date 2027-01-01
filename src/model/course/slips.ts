@@ -7,6 +7,7 @@
 import { hasPicture, pictureLine, pictureOf } from './figure.js'
 import type { Pictured } from './figure.js'
 import { explicitVerdict, judged, NO_RIGHT, rightOf } from '../lecture/ask.js'
+import { heardEnd } from '../lecture/types.js'
 import type { AskAction, LectureView, Segment } from '../lecture/types.js'
 import { isRight, textOf } from './picks.js'
 import type { PlanLesson, Quiz } from './types.js'
@@ -111,7 +112,7 @@ function mendsOf(boards: Boards): Map<string, { at: string; mend: Mend; heard: b
   const last = new Map<string, { at: string; mend: Mend; heard: boolean }>()
   for (const [lesson, tellings] of boards) for (const [i, { lecture, segments }] of tellings.entries()) {
     const live: Linked[] = segments.filter(s => !s.dropped && s.kind === 'answer' && !s.instant)
-    const heard = (s: Segment) => !!s.heard || (lecture.cursor?.segmentId === s.id && lecture.cursor.step === s.steps.length - 1)
+    const heard = (s: Segment) => !!s.heard || heardEnd(s, lecture.cursor)
     for (const part of live) {
       if (!part.mends || (last.get(part.mends)?.at ?? '') > part.createdAt) continue
       const rest = part.more ? live.find(s => s.seq > part.seq && (s.replyTo?.includes(part.id) ?? (!s.question && !s.circled))) : undefined

@@ -7,10 +7,11 @@
  */
 import type { CloudVoice } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
+import { API_BASE } from '../api-base.js'
 import { stoppedAt } from './playing.js'
 import type { SpeakOptions, Voice } from './voice.js'
 
-const BASE = '/diagnostic-tutor/voice'
+const BASE = `${API_BASE}/voice`
 /** 一句话等这么久还没合成好，就先用别的声音。 */
 const WAIT_MS = 12_000
 /** 学习者自己接的服务，有装在自己电脑上现算的，多等一会儿。 */

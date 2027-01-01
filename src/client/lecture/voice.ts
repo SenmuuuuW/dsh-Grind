@@ -7,6 +7,7 @@ import { asDeepSeekReads, asRead, asTingtingReads } from '../../model/lecture/re
 import { speechMs } from '../../model/lecture/timing.js'
 import type { Locale } from '../../model/lecture/types.js'
 import { parseVoiceChoice } from '../../model/tts-types.js'
+import { API_BASE } from '../api-base.js'
 import { cloudVoice, remoteVoice } from './cloud-voice.js'
 import type { CloudProblem, RemoteStatus } from './cloud-voice.js'
 import { steady } from './steady.js'
@@ -91,7 +92,7 @@ export interface SapiVoiceName {
 /** 宿主从 Windows SAPI 5 枚举到的声音（支持 NaturalVoiceSAPIAdapter 及其他 SAPI 引擎）。非 Windows 或读取失败时为空。 */
 export async function listSapiVoices(locale: Locale): Promise<SapiVoiceName[]> {
   try {
-    const reply = await fetch('/diagnostic-tutor/voice/sapi/voices', { headers: { accept: 'application/json' } })
+    const reply = await fetch(`${API_BASE}/voice/sapi/voices`, { headers: { accept: 'application/json' } })
     if (!reply.ok) return []
     const body = (await reply.json()) as { voices?: unknown }
     if (!Array.isArray(body.voices)) return []

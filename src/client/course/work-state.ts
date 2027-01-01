@@ -5,6 +5,8 @@ import type { LessonView } from '../../model/course/types.js'
 import { lessonKey } from '../../model/course/types.js'
 import { lastTurn } from '../../model/course/work.js'
 import type { Work } from '../../model/course/work.js'
+import { fresh } from '../write/ink.js'
+import type { Stroke } from '../write/ink.js'
 import { act } from './state.js'
 
 const KEY = 'dt2-homework'
@@ -31,9 +33,16 @@ export function useDraft(work: Work): readonly [readonly string[], (next: readon
   return [lines, (next) => { keep(keyOf(work), next); setLines(next) }]
 }
 
+/** 手写板上还没认成文字的。去看一眼小测、把板子收起来，回来都还在；交了就不留。 */
+const inks = new Map<string, readonly Stroke[]>()
+export const inkOf = (work: Work): readonly Stroke[] | undefined => inks.get(keyOf(work))
+export function keepInk(work: Work, strokes: readonly Stroke[]): void {
+  if (fresh(strokes).length > 0) inks.set(keyOf(work), strokes); else inks.delete(keyOf(work))
+}
+
 export async function handIn(work: Work, lines: readonly string[], stuck: boolean): Promise<boolean> {
   const sent = await act('/work', { lessonId: work.lessonId, lines: lines.map((line) => line.trimEnd()).filter((line) => line.trim() !== ''), ...(stuck ? { stuck } : {}) })
-  if (sent) keep(keyOf(work), undefined)
+  if (sent) { keep(keyOf(work), undefined); inks.delete(keyOf(work)) }
   return sent
 }
 export const readAgain = ({ id }: LessonView): Promise<boolean> => act('/work/again', { lessonId: id })

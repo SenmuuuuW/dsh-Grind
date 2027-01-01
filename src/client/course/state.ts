@@ -27,8 +27,8 @@ export interface CourseReply {
   readonly choices?: [string, string][]
   readonly searching?: boolean
   readonly view: CourseView | null; readonly tutorRunning: boolean; readonly prompted?: boolean; /** 学习者还没点开，导师先备着第一段的那一节。 */ readonly ahead?: string; /** 开头是升级以前备的，还没点开的那一节。 */ readonly stale?: string }
-/** `at` 是单元的名字，空的是加在路线最后。 */
-export interface More { readonly at: string; readonly asked?: { readonly rev: number; readonly ids: readonly string[] } }
+/** `at` 是单元的名字，空的是加在路线最后。`sent`：真的交到导师那里了。 */
+export interface More { readonly at: string; readonly asked?: { readonly rev: number; readonly ids: readonly string[]; readonly sent?: boolean } }
 /** 导师改路线之前是哪几节课。`going`：还在同一口气里改，再交一版也跟最早的那份比。 */
 export interface Changed { readonly from: readonly LessonView[]; readonly going: boolean }
 /** `check`：只考停下来的那几处；`work`：课后题。 */
@@ -43,7 +43,8 @@ export interface CourseState {
   readonly busy: boolean
   readonly error: 'failed' | 'conflict' | null
   /** 正在答的这一批题里，已经选好的答案。`batch` 是标准题或某一批导师的题。 */
-  readonly answers: { readonly batch: string; readonly given: readonly (string | null)[] }
+  /** `was`：退回上一题以前答的，回去时还看得到自己选了什么。 */
+  readonly answers: { readonly batch: string; readonly given: readonly (string | null)[]; readonly was?: readonly (string | null)[] | undefined }
   /** 打开白板时先翻到这一段。 */
   readonly part: string | null
   /** 在回看以前讲的第几遍；null 是现在这一遍。 */
@@ -213,13 +214,14 @@ export function batchOf(view: CourseView): Batch | null {
   return asking && { id: asking.id, own: true, questions: asking.questions }
 }
 export const givenFor = ({ answers }: CourseState, batch: Batch): readonly (string | null)[] => (answers.batch === batch.id ? answers.given : [])
+export const wasFor = ({ answers }: CourseState, batch: Batch): readonly (string | null)[] => (answers.batch === batch.id ? answers.was ?? [] : [])
 
 /** 答一题；答完这一批就整批交上去。没交成功时答案还在，再点一次就行。 */
 export async function answer(batch: Batch, text: string | null): Promise<void> {
   const given = givenFor(state, batch)
   // 说了「这些都还没学过」，后面同一类的就不再一题题问
   const all = given.length >= batch.questions.length ? given : [...given, text, ...skipped(batch.questions, given.length, text)]
-  const draft = { batch: batch.id, given: all }
+  const draft = { batch: batch.id, given: all, was: wasFor(state, batch) }
   patch({ answers: draft, error: null })
   if (all.length < batch.questions.length) return
   // 讲法和学法单独记，以后好换
@@ -229,7 +231,7 @@ export async function answer(batch: Batch, text: string | null): Promise<void> {
     ? await act('/answers', { roundId: batch.id, answers: all })
     : await act('/basics', { answers: [...(batch.told ?? []), ...batch.questions.slice(0, plain).map(({ question }, i): Told => ({ question, answer: all[i] ?? null }))], ...ways })
   // 只撤回刚刚提交的那份。另一门课的同一批题也叫 basics。
-  if (!done && state.answers === draft) patch({ answers: { batch: batch.id, given: all.slice(0, Math.max(given.length - (given === all ? 1 : 0), 0)) } })
+  if (!done && state.answers === draft) patch({ answers: { batch: batch.id, given: all.slice(0, Math.max(given.length - (given === all ? 1 : 0), 0)), was: all } })
 }
 /** 学生明确跳过剩余题才发出。只交已经回答的部分，轮次在服务端复核。 */
 export const skipIntake = (batch?: Batch): Promise<boolean> =>
@@ -241,7 +243,7 @@ export function previousAnswer(batch: Batch): void {
   let back = given.length - 1
   const hidden = unasked(batch.questions, given)
   while (back > 0 && hidden.has(back)) back -= 1
-  patch({ answers: { batch: batch.id, given: given.slice(0, Math.max(0, back)) } })
+  patch({ answers: { batch: batch.id, given: given.slice(0, Math.max(0, back)), was: [...given, ...wasFor(state, batch).slice(given.length)] } })
 }
 
 /** 复习之前看看忘了多少。null 是想不起来了。 */
@@ -293,7 +295,8 @@ export async function askMore(at: string, text: string): Promise<void> {
   if (!view?.course.plan) return
   const more = { at, asked: { rev: view.course.plan.rev, ids: view.lessons.map(({ id }) => id) } }
   patch({ more, changed: null })
-  if (!(await act('/plan/ask', { request: text })) && state.more === more) patch({ more: { at } })
+  const sent = await act('/plan/ask', { request: text })
+  if (state.more === more) patch({ more: sent ? { at, asked: { ...more.asked, sent } } : { at } })
 }
 export const nudge = (): Promise<boolean> => act('/nudge')
 

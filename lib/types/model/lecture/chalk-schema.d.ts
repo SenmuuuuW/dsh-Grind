@@ -40,11 +40,12 @@ export declare const ChalkSchema: z.ZodObject<{
         sightline: "sightline";
         linear: "linear";
         linked: "linked";
+        kit: "kit";
     }>;
     parts: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         kind: z.ZodString;
-    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>;
+    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>;
 }, z.core.$strict>;
 export declare const ReviseSchema: z.ZodObject<{
     track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
@@ -65,10 +66,10 @@ export declare const ReviseSchema: z.ZodObject<{
     add: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         kind: z.ZodString;
-    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>>;
     set: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
-    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>>;
     drop: z.ZodOptional<z.ZodArray<z.ZodString>>;
     compare: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>;

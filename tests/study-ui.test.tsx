@@ -268,6 +268,57 @@ describe('home page', () => {
     expect(posts.map(({ body: { sessionId: _, ...change } }) => change)).toEqual([{ pinned: true }, { title: '期末要考的' }, { away: true }])
   })
 
+  it('改名没存上：退回原来的名字，说一声', async () => {
+    server = { a: topic('a', '导数'), b: topic('b', '光合作用') }
+    const home = await render(<Home />)
+    answers['study/arrange'] = () => { server.a = topic('a', '导数'); return { status: 500, body: { ok: false, error: { code: 'internal' } } } }
+    await rename($(home, '.dt2-shelf [data-dt2-topic="a"]').parentElement!, '期末要考的')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect($(home, '.dt2-shelf [data-dt2-topic="a"]').textContent).toContain('导数')
+    expect($(home, '[data-dt2-unsaved]').textContent).toContain('没存上')
+    delete answers['study/arrange']
+    await rename($(home, '.dt2-shelf [data-dt2-topic="a"]').parentElement!, '期末要考的')
+    expect(home.querySelector('[data-dt2-unsaved]')).toBeNull()
+  })
+
+  it('整夜开着，过了零点：日期、每天学了多少、今天该回顾的都换成新的一天', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 31, 23, 59, 30), toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      server = { a: topic('a', '导数') }
+      const home = await render(<Home />)
+      expect($(home, '[data-dt2-today]').dataset.dt2Today).toBe('2026-12-31')
+      const reads = vi.spyOn(globalThis, 'fetch')
+      await act(async () => { vi.advanceTimersByTime(60_000) })
+      expect($(home, '[data-dt2-today]').dataset.dt2Today).toBe('2027-01-01')
+      const asked = reads.mock.calls.map(([url]) => String(url))
+      expect(asked.some((url) => url.includes('study/activity'))).toBe(true)
+      expect(asked.some((url) => url.includes('study/recall'))).toBe(true)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('按 Esc 关闭整理菜单和删除确认时，焦点回到原来的按钮', async () => {
+    server = { a: topic('a', '导数'), b: topic('b', '光合作用') }
+    const home = await render(<Home />)
+    const card = $(home, '.dt2-resume')
+    const trigger = $(card, '[aria-haspopup="menu"]')
+    const escape = async (expected = trigger): Promise<void> => {
+      await act(async () => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      expect(document.activeElement).toBe(expected)
+    }
+    await press(trigger)
+    $(card, '[role="menuitem"]').focus()
+    await escape()
+    await manage(card, 'trash')
+    expect(document.activeElement).toBe($(card, '[data-dt2-action="remove-no"]'))
+    await escape()
+    await press(trigger)
+    const outside = $(home, 'textarea[name="topic"]')
+    outside.focus()
+    await escape(outside)
+    expect(posts).toEqual([])
+  })
+
   it('lets the only course be renamed, put away and brought back from the resume card', async () => {
     server = { a: topic('a', '数学入门', { mode: 'course', teach: null, course: { kind: 'short', phase: 'learning', total: 10, done: 0 } }) }
     const home = await render(<Home />)
@@ -293,9 +344,11 @@ describe('home page', () => {
     const home = await render(<Home />)
     const rows = (): string[] => [...home.querySelectorAll<HTMLElement>('.dt2-shelf [data-dt2-topic]')].map((row) => row.dataset.dt2Topic!).sort()
     const askFor = (id: string) => manage($(home, `.dt2-shelf [data-dt2-topic="${id}"]`).parentElement!, 'trash')
+    const trigger = $($(home, '.dt2-shelf [data-dt2-topic="a"]').parentElement!, '[aria-haspopup="menu"]')
     await askFor('a')
     expect($(home, '[role="alertdialog"]').textContent).toContain('删除「导数」？')
     await press($(home, '[data-dt2-action="remove-no"]'))
+    expect(document.activeElement).toBe(trigger)
     expect(posts).toEqual([])
     // 没存成：如实说，还在原处
     answers['study/remove'] = () => ({ status: 500, body: { ok: false, error: { code: 'internal' } } })

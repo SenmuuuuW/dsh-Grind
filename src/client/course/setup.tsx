@@ -13,29 +13,54 @@ import { placed } from '../../model/course/gauge.js'
 import { isSprint } from '../../model/course/sprint.js'
 import type { Heap } from '../../model/course/gauge.js'
 import { useGaugeText } from './gauge-text.js'
-import { answer, batchOf, givenFor, previousAnswer, skipIntake, useCourse } from './state.js'
+import { answer, batchOf, givenFor, previousAnswer, skipIntake, useCourse, wasFor } from './state.js'
 import type { Batch } from './state.js'
 import { FindBooks } from './find-books.js'
 import { useCourseText } from './text.js'
 import { AXES, wayName, waysCopy } from './ways-text.js'
 import { Line } from '../ui/words.js'
 
+/** 退回上一题：上次答的是哪几个选项、自己又写了什么。几个选项连成一句交的，照选项的顺序一个个认回来。 */
+export function pickedIn(said: string, options: readonly string[], multi: boolean, separator: string): { picks: number[]; own: string } {
+  const picks: number[] = []
+  let own = said
+  for (const [i, option] of options.entries()) {
+    if (own === option) { picks.push(i); own = ''; break }
+    if (multi && own.startsWith(option + separator)) { picks.push(i); own = own.slice(option.length + separator.length) }
+  }
+  return { picks, own }
+}
+
+/** 导师自己出的题里「都还不行」「以上都没有」这种，和别的选项不能一起选。 */
+const NOT_ANY = /^(以上|上面|这些)?都(还)?(不|没)|^none\b/i
+
 function Question({ batch, at }: { readonly batch: Batch; readonly at: number }): ReactNode {
   const copy = useCourseText()
-  const { busy, error, reply } = useCourse()
-  const [picked, setPicked] = useState<readonly number[]>([])
-  /** 自己写的那一格。选了几个又写了几个字，点「选好了」要一起交，不能丢。 */
-  const [own, setOwn] = useState('')
+  const state = useCourse()
+  const { busy, error } = state
   const { question, note, options, multi = false, none, tag, hints, samples } = batch.questions[at]!
+  const [before] = useState(() => pickedIn(wasFor(state, batch)[at] ?? '', options, multi, copy.separator))
+  /** 这次点的。还没点过是 null，先照上次的摆着。 */
+  const [now, setPicked] = useState<readonly number[] | null>(null)
+  const picked = now ?? before.picks
+  /** 自己写的那一格。选了几个又写了几个字，点「选好了」要一起交，不能丢。 */
+  const [own, setOwn] = useState(before.own)
+  // 「这些都还没学过」和别的选项不能一起选：点了它就是答完了
+  const out = none === undefined ? -1 : options.indexOf(none)
+  const lone = multi && none === undefined && NOT_ANY.test(options.at(-1) ?? '') ? options.length - 1 : -1
   const pick = useCallback((index: number): void => {
-    // 「这些都还没学过」和别的选项不能一起选：点了它就是答完了
-    const out = none === undefined ? -1 : options.indexOf(none)
-    if (multi && index !== out) return setPicked((now) => (now.includes(index) ? now.filter((i) => i !== index) : [...now, index].sort()))
+    if (multi && index !== out) {
+      return setPicked((last) => {
+        const had = last ?? before.picks
+        if (had.includes(index)) return had.filter((i) => i !== index)
+        return index === lone ? [index] : [...had.filter((i) => i !== out && i !== lone), index].sort((a, b) => a - b)
+      })
+    }
     setPicked([index])
     // 停一下，让人看清楚自己选了哪个
     setTimeout(() => { void answer(batch, options[index] ?? null) }, 180)
-  }, [batch, multi, none, options])
-  const locked = busy || ((!multi || (none !== undefined && picked[0] === options.indexOf(none))) && picked.length > 0 && error === null)
+  }, [batch, multi, out, lone, options, before])
+  const locked = busy || (now !== null && now.length > 0 && (!multi || now[0] === out) && error === null)
   const together = (text: string): string => [...picked.map((i) => options[i] ?? ''), text].filter(Boolean).join(copy.separator)
   useChoiceKeys(options.length, !locked, pick)
   return (
@@ -50,11 +75,11 @@ function Question({ batch, at }: { readonly batch: Batch; readonly at: number })
       <div className="dt2-grill-options">
         {options.map((option, i) => <Choice key={option} index={i} chosen={picked.includes(i)} disabled={locked} onPick={() => pick(i)}><Line text={option} />{hints?.[i] && <small className="dt2-choice-hint">{hints[i]}</small>}{samples?.[i] && <small className="dt2-choice-sample">{samples[i]}</small>}</Choice>)}
       </div>
-      <AnswerRow placeholder={copy.own} send={copy.send} maxLength={300} disabled={locked} onDraft={setOwn} onSend={(text) => answer(batch, multi && picked.length ? together(text) : text)} />
+      <AnswerRow start={before.own} placeholder={copy.own} send={copy.send} maxLength={300} disabled={locked} onDraft={setOwn} onSend={(text) => answer(batch, multi && picked.length ? together(text) : text)} />
       <div className="dt2-grill-foot">
-        {at > 0 && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="previous" disabled={busy} onClick={() => previousAnswer(batch)}><Icon name="back" size={16} />{copy.previous}</button>}
+        {at > 0 && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="previous" disabled={locked} onClick={() => previousAnswer(batch)}><Icon name="back" size={16} />{copy.previous}</button>}
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="you-decide" disabled={locked} onClick={() => { void answer(batch, null) }}>{copy.youDecide}</button>
-        {batch.own && !reply?.view?.course.exam && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="skip-intake" disabled={locked} onClick={() => { void skipIntake(batch) }}>{copy.skipIntake}</button>}
+        {batch.own && !state.reply?.view?.course.exam && <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="skip-intake" disabled={locked} onClick={() => { void skipIntake(batch) }}>{copy.skipIntake}</button>}
         {multi && <button type="button" className="dt2-btn dt2-btn-accent" data-dt2-action="picked" disabled={busy || (picked.length === 0 && own === '')} onClick={() => { void answer(batch, together(own)) }}>{copy.pickDone}</button>}
       </div>
       {error && <p className="dt2-error" role="alert">{copy.failed}</p>}

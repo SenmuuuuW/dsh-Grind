@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CourseBoard } from '../src/client/course/index.js'
-import { loadCourse, openLesson, resetCourseForTests, getCourse } from '../src/client/course/state.js'
+import { loadCourse, openLesson, resetCourseForTests, getCourse, showTab } from '../src/client/course/state.js'
 import { COURSE_STYLES } from '../src/client/course/styles.js'
 import { setLocale } from '../src/client/text.js'
 import { AnswerRow } from '../src/client/ui/answer.js'
@@ -134,6 +134,30 @@ describe('写一道课后题', () => {
     expect(rows(it)).toEqual(['设 x² = 4', 'x² = 4', 'x = 2'])
   })
 
+  it('手写板上没认的字，收起来、去看小测再回来都还在；交了就不留', async () => {
+    const it = await page()
+    const strokes = (): string | null => $(it, '[data-dt2-pad]').getAttribute('data-dt2-pad')
+    await press($(it, '[data-dt2-hand="open"]'))
+    await draw(it, [[10, 10], [40, 40]])
+    await press($(it, '[data-dt2-hand="close"]'))
+    expect(it.querySelector('[data-dt2-pad]')).toBeNull()
+    await press($(it, '[data-dt2-hand="open"]'))
+    expect(strokes()).toBe('1')
+    await act(async () => { showTab('quiz') })
+    expect(it.querySelector('[data-dt2-work]')).toBeNull()
+    await act(async () => { showTab('work') })
+    // 走的时候板子开着，回来也开着
+    expect(strokes()).toBe('1')
+    await press($(it, '[data-dt2-hand-by="flash"]'))
+    await press($(it, '[data-dt2-action="work-send"]'))
+    expect(posts.at(-1)!.path).toBe('/course/work')
+    running = false
+    work = { ...work, turns: [{ ...work.turns[0]!, review: { at, verdict: 'wrong', line: 1, say: '再看看。' } }] }
+    await act(async () => { await loadCourse('a') })
+    await press($(it, '[data-dt2-action="work-edit"]'))
+    expect(it.querySelector('[data-dt2-pad]')).toBeNull()
+  })
+
   it('简约模式不画导师：批改的话连头像那一格一起占，不挤成一窄条', async () => {
     work = { ...work, turns: [{ at, lines: ['x = 2'], review: { at, verdict: 'wrong', line: 1, say: '平方等于 4 的数有两个。' } }] }
     const wide = /(:is\([^)]*\) > div:first-child) \{ grid-column: 1 \/ span 2; \}/.exec(COURSE_STYLES)![1]!
@@ -196,8 +220,9 @@ describe('打字和手写混着来', () => {
     expect($<HTMLButtonElement>(it, 'button[type="submit"]').disabled).toBe(true)
     await type(box, '因为，所以')
     box.setSelectionRange(2, 2)
+    // 收起来再打开，刚才那一笔还在
     await press($(it, '[data-dt2-hand="open"]'))
-    await draw(it, [[10, 10], [40, 40]])
+    expect($(it, '[data-dt2-pad]').getAttribute('data-dt2-pad')).toBe('1')
     hand = { code: 'no-balance' }
     await press($(it, '[data-dt2-hand-by="flash"]'))
     expect(it.textContent).toContain('额度用完了')

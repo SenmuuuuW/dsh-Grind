@@ -118,8 +118,10 @@ export function createHandler(deps: HttpDeps): Handler & Pick<ReturnType<typeof 
     '/cursor': async (body, res) => {
       const { sessionId, cursor, rate } = SetCursor.parse(body)
       const view = await prepare(await store.setCursor(sessionId, cursor, rate))
-      onStudied?.('steps')
-      if (teaching(sessionId)) await onward?.(sessionId)
+      if (!cursor.playing) {
+        onStudied?.('steps')
+        if (teaching(sessionId)) await onward?.(sessionId)
+      }
       answer(res, view)
     },
     '/anchor': async (body, res) => {

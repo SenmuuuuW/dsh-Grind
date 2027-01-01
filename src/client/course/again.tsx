@@ -64,11 +64,12 @@ export function Again({ lesson, children }: { readonly lesson: LessonView; reado
   )
 }
 
-/** 换成新讲法要请导师来写：导师在忙先不能点，没叫到要说一声。 */
-function useRenew(): { readonly busy: boolean; readonly working: boolean; readonly missed: boolean; readonly go: (start: Promise<boolean>) => void } {
+/** 换成新讲法要请导师来写：导师在忙先不能点。没成要说一声，`missed` 就是那句话。 */
+function useRenew(): { readonly busy: boolean; readonly working: boolean; readonly missed: string | null; readonly go: (start: Promise<boolean>, why?: string) => void } {
+  const { half: { none } } = useCourseText()
   const { busy, reply } = useCourse()
-  const [missed, setMissed] = useState(false)
-  return { busy, working: reply?.tutorRunning === true, missed, go: (start) => { setMissed(false); void start.then((ok) => setMissed(!ok)) } }
+  const [missed, setMissed] = useState<string | null>(null)
+  return { busy, working: reply?.tutorRunning === true, missed, go: (start, why = none) => { setMissed(null); void start.then((ok) => setMissed(ok ? null : why)) } }
 }
 
 /** 讲课的办法改进过，有一节才上到一半：就在「接着上」下面问一句，不用等上完，也不用删课重来。先问马上要接着上的那一节。 */
@@ -89,22 +90,22 @@ export function Halfway({ view: { lessons, next, phase } }: { readonly view: Cou
         <button type="button" className="dt2-btn" data-dt2-action="renew-all" disabled={off} onClick={() => go(teachAgain(lesson))}>{copy.all}</button>
         <button type="button" className="dt2-btn dt2-btn-quiet" data-dt2-action="keep-lesson" disabled={busy} onClick={() => { void keepLesson(lesson) }}>{copy.keep}</button>
       </div>
-      <p className="dt2-muted" role={working || missed ? 'status' : undefined}>{working ? copy.busy : missed ? copy.none : rest ? copy.cost : copy.costAll}</p>
+      <p className="dt2-muted" role={working || missed ? 'status' : undefined}>{working ? copy.busy : missed ?? (rest ? copy.cost : copy.costAll)}</p>
     </section>
   )
 }
 /** 从主页点「接着上」会直接到白板，所以白板顶上也问一句。只剩最后一段就不问，先听完。 */
 export function HalfwayBar({ lesson }: { readonly lesson: LessonView }): ReactNode {
-  const copy = useCourseText().half
+  const { half: copy, failed } = useCourseText()
   const { busy, working, missed, go } = useRenew()
   const { renewing } = useCourse()
   if (renewing === lesson.id && working) return <p className="dt2-past-bar" role="status" data-dt2-renewing=""><Icon name="refresh" size={16} /><span>{copy.writing}</span></p>
   if (!lesson.half?.rest || lesson.half.kept) return null
   return (
     <p className="dt2-past-bar" data-dt2-half-bar={lesson.id}>
-      <Icon name="refresh" size={16} /><span role={working || missed ? 'status' : undefined}>{working ? copy.barBusy : missed ? copy.none : copy.bar}</span>
+      <Icon name="refresh" size={16} /><span role={working || missed ? 'status' : undefined}>{working ? copy.barBusy : missed ?? copy.bar}</span>
       <button type="button" className="dt2-btn-link" data-dt2-action="renew-rest" disabled={busy || working} onClick={() => go(renewRest(lesson))}>{copy.rest}</button>
-      <button type="button" className="dt2-btn-link" data-dt2-action="keep-lesson" disabled={busy} onClick={() => { void keepLesson(lesson) }}>{copy.keep}</button>
+      <button type="button" className="dt2-btn-link" data-dt2-action="keep-lesson" disabled={busy} onClick={() => go(keepLesson(lesson), failed)}>{copy.keep}</button>
     </p>
   )
 }

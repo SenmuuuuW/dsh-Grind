@@ -133,7 +133,7 @@ describe('上课时写', () => {
     document.elementsFromPoint = (x, y) => [...document.querySelectorAll('[data-hit]')].filter((el) => { const [a = 0, b = 0, w = 0, h = 0] = el.getAttribute('data-hit')!.split(' ').map(Number); return x >= a && x <= a + w && y >= b && y <= b + h })
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
   })
-  afterEach(() => { act(() => root?.unmount()); root = undefined; vi.unstubAllGlobals(); vi.useRealTimers() })
+  afterEach(() => { act(() => root?.unmount()); root = undefined; vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
   const find = (selector: string): HTMLElement | null => document.querySelector(selector)
   const count = (selector: string): number => document.querySelectorAll(selector).length
@@ -155,8 +155,10 @@ describe('上课时写', () => {
     box.dispatchEvent(new Event('input', { bubbles: true }))
   })
 
-  async function open(jots?: LectureApi['jots'] | null, past = false): Promise<void> {
-    const view: LectureView = { lecture: { v: 1, sessionId: 'x', topic: '咖啡', locale: 'zh', createdAt: at }, segments: [lesson] } as unknown as LectureView
+  async function open(jots?: LectureApi['jots'] | null, mode?: 'past' | 'done'): Promise<void> {
+    const done = mode === 'done'
+    const cursor = done ? { segmentId: 's1', step: 0 } : undefined
+    const view: LectureView = { lecture: { v: 1, sessionId: 'x', topic: '咖啡', locale: 'zh', createdAt: at, cursor }, segments: [done ? { ...lesson, steps: lesson.steps.slice(0, 1) } : lesson] } as unknown as LectureView
     const now = (): StateReply => ({ view, tutorRunning: false })
     const api = {
       state: async () => now(), start: async () => now(), more: async () => now(), guess: async () => now(), reply: async (_id: string, text: string | null) => { replied.push(text); return now() }, anchor: async () => now(), cursor: async () => now(), question: async () => now(),
@@ -164,7 +166,7 @@ describe('上课时写', () => {
     } as unknown as LectureApi
     const host = document.createElement('div')
     document.body.append(host)
-    await act(async () => { root = createRoot(host); root.render(<Stage api={api} past={past} />) })
+    await act(async () => { root = createRoot(host); root.render(<Stage api={api} past={mode === 'past'} shareKey={done ? 'x' : undefined} />) })
     if (find('[data-dt2-wb-act="play"]')) await press('[data-dt2-wb-act="play"]')
     document.querySelectorAll('[data-at="s1:0"], .dt2-wb-board').forEach((el) => el.setAttribute('data-box', '0 0 600 400'))
     document.querySelectorAll('.dt2-wb-line').forEach((line, row) => {
@@ -257,6 +259,123 @@ describe('上课时写', () => {
     expect(count('.dt2-jots .dt2-jot-stroke')).toBe(0)
   })
 
+  const keepNotes = '[data-dt2-wb-act="keep-notes"]'
+  function watchNotes() {
+    const snapshots: number[] = []
+    vi.stubGlobal('fetch', async () => { snapshots.push(kept.length); return new Response('<!DOCTYPE html>') })
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} })
+    const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    return { snapshots, download }
+  }
+
+  it('存下我的笔记要等自动保存和这期间补的第二笔都存好', async () => {
+    let finish!: () => void
+    await open({ load: async () => kept, save: async (change) => {
+      saves += 1
+      await new Promise<void>((resolve) => { finish = resolve })
+      kept = withJots(kept, change)
+    } }, 'done')
+    await start('pen')
+    await draw(across({ x: 20, y: 200 }, { x: 90, y: 230 }))
+    await rest()
+    expect(saves).toBe(1)
+    await draw(across({ x: 20, y: 240 }, { x: 90, y: 210 }))
+    const { snapshots, download } = watchNotes()
+    await press(keepNotes)
+    await act(async () => { window.dispatchEvent(new Event('pagehide')) })
+    expect([saves, kept.length, snapshots]).toEqual([1, 0, []])
+    await act(async () => { finish() })
+    expect([saves, kept.length, snapshots]).toEqual([2, 1, []])
+    await press(keepNotes)
+    await act(async () => { finish() })
+    expect(snapshots).toEqual([2])
+    expect(download).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['自动保存', '点击按钮'])('%s 时没存上，导出提示失败，重试存好后能再导出', async (when) => {
+    let fail!: (error: Error) => void
+    await open({ load: async () => kept, save: async (change) => {
+      if (++saves === 1) await new Promise<void>((_, reject) => { fail = reject })
+      kept = withJots(kept, change)
+    } }, 'done')
+    await start('pen')
+    await draw(across({ x: 20, y: 200 }, { x: 90, y: 230 }))
+    if (when === '自动保存') await rest()
+    expect(saves).toBe(when === '自动保存' ? 1 : 0)
+    const { snapshots, download } = watchNotes()
+    await press(keepNotes)
+    await act(async () => { fail(new Error('断了')) })
+    expect(snapshots).toEqual([])
+    expect(find('[data-dt2-share="failed"] [role="alert"]')).not.toBeNull()
+    await rest(5200)
+    expect([saves, kept.length, snapshots]).toEqual([2, 1, []])
+    await press(keepNotes)
+    expect(snapshots).toEqual([1])
+    expect(download).toHaveBeenCalledTimes(1)
+  })
+
+  it('旧内容被拒收时，保留同一条笔记后来改好的内容', async () => {
+    let refuse!: () => void
+    await open({ load: async () => kept, save: async (change) => {
+      if (++saves === 1) await new Promise<void>((_, reject) => { refuse = () => reject(new ApiError('x', 'invalid-input', [])) })
+      kept = withJots(kept, change)
+    } }, 'done')
+    await start('text')
+    await draw([{ x: 300, y: 300 }])
+    await type('初稿')
+    await draw([{ x: 100, y: 350 }])
+    await rest()
+    find('.dt2-jot-text')!.setAttribute('data-hit', '300 290 100 20')
+    await draw([{ x: 310, y: 300 }])
+    await type('修订稿')
+    await draw([{ x: 100, y: 350 }])
+    const { snapshots } = watchNotes()
+    await press(keepNotes)
+    await act(async () => { refuse() })
+    await rest()
+    expect(kept).toMatchObject([{ text: '修订稿' }])
+    expect(snapshots).toEqual([1])
+  })
+
+  it('拒收的笔记仍在板上时不能导出旧文件，撤销后可以导出其余内容', async () => {
+    await open({ load: async () => kept, save: async (change) => {
+      if (change.put.some(({ color }) => color === 'red')) throw new ApiError('x', 'invalid-input', [])
+      kept = withJots(kept, change)
+    } }, 'done')
+    await start('pen')
+    await press('[data-dt2-jot-color="blue"]')
+    await draw(across({ x: 20, y: 200 }, { x: 90, y: 200 }))
+    await press('[data-dt2-jot-color="red"]')
+    await draw(across({ x: 20, y: 240 }, { x: 90, y: 240 }))
+    await press('[data-dt2-jot-color="blue"]')
+    const { snapshots } = watchNotes()
+    await press(keepNotes)
+    await rest()
+    expect(kept).toHaveLength(1)
+    await press(keepNotes)
+    expect(snapshots).toEqual([])
+    expect(find('[data-dt2-share="failed"] [role="alert"]')).not.toBeNull()
+    await press('[data-dt2-jot="undo"]')
+    await press(keepNotes)
+    expect(snapshots).toEqual([1])
+    expect(find('[data-dt2-jotbar] [role="status"]')).toBeNull()
+  })
+
+  it('等保存时撤销到一笔不剩，不下载空文件', async () => {
+    let finish!: () => void
+    await open({ load: async () => kept, save: async (change) => {
+      if (++saves === 1) await new Promise<void>((resolve) => { finish = resolve })
+      kept = withJots(kept, change)
+    } }, 'done')
+    await start('pen')
+    await draw(across({ x: 20, y: 200 }, { x: 90, y: 200 }))
+    const { snapshots } = watchNotes()
+    await press(keepNotes)
+    await press('[data-dt2-jot="undo"]')
+    await act(async () => { finish() })
+    expect([saves, kept, snapshots]).toEqual([2, [], []])
+  })
+
   it('没存上会说一声，隔一会儿自己再存；下次打开还在', async () => {
     let broken = true
     await open({ load: async () => kept, save: async (change) => { if (broken) throw new Error('断了'); kept = withJots(kept, change) } })
@@ -305,7 +424,7 @@ describe('上课时写', () => {
 
   it('以前那一遍只能看：笔记在，没有工具；圈一下和笔记不同时开', async () => {
     kept = [JotSchema.parse({ kind: 'text', id: 'a', at: 's1:0', color: 'blue', unit: 16, x: 10, y: 10, text: '上回写的' })]
-    await open({ load: async () => kept }, true)
+    await open({ load: async () => kept }, 'past')
     expect(find('[data-dt2-wb-act="jot"]')).toBeNull()
     expect(find('.dt2-jot-text')!.textContent).toBe('上回写的')
     act(() => root!.unmount())

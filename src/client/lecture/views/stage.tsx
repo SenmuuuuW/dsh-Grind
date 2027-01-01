@@ -138,13 +138,15 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const sound = aloud && !reading
   /** 这堂课用哪种语言讲。界面换了语言，导师说的话还是原来的。 */
   const spoken = useRef(locale)
-  const tickets = useRef({ next: 0, applied: 0 })
+  const tickets = useRef({ next: 0, applied: 0, open: new Set<number>() })
 
-  /** 请求可能乱序返回，只认更晚发出的那一次。 */
-  const run = useCallback(async (task: () => Promise<StateReply>): Promise<boolean> => {
+  /** 请求可能乱序返回，只认更晚发出的那一次。报进度的（`quiet`）先回来了，也要让着更早发出、还没回来的：不然刚选的答案会被顶掉。 */
+  const run = useCallback(async (task: () => Promise<StateReply>, quiet = false): Promise<boolean> => {
+    const { open } = tickets.current
     const ticket = (tickets.current.next += 1)
-    const result = await task()
-    if (ticket < tickets.current.applied) return true
+    open.add(ticket)
+    const result = await task().finally(() => open.delete(ticket))
+    if (ticket < tickets.current.applied || (quiet && [...open].some((other) => other < ticket))) return true
     tickets.current.applied = ticket
     setReply(result)
     setLoadFailed(false)
@@ -161,7 +163,7 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
   const player = useMemo(() => new LecturePlayer({
     offline,
     // 进度没报上去不影响听课，下一步会再报
-    onCursor: (cursor, rate) => { run(() => api.cursor(cursor, usual.current ?? rate)).catch(() => undefined) },
+    onCursor: (cursor, rate) => { run(() => api.cursor(cursor, usual.current ?? rate), true).catch(() => undefined) },
     onAnchor: (id, anchor) => { run(() => api.anchor(id, anchor)).catch(() => undefined) },
     // 没记上也不影响这一次，只是下回打开会再问
     onGuess: (id, target, guess) => { run(() => api.guess(id, target, guess)).catch(() => undefined) },
@@ -261,6 +263,13 @@ export function Stage({ api, signal, prefill, onStarted, onReview, onHome, start
     if (talking) { if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.stopPropagation(); talking.close() } return }
     if (event.key === 'Escape' && pen) { event.stopPropagation(); player.resume() }
   }
+  // 点了「圈一下」，那个按钮就没了，焦点落回页面，上面那个收不到
+  useEffect(() => {
+    if (!pen) return undefined
+    const leave = (event: globalThis.KeyboardEvent): void => { if (event.key === 'Escape' && !event.defaultPrevented && event.target === document.body) player.resume() }
+    document.addEventListener('keydown', leave)
+    return () => document.removeEventListener('keydown', leave)
+  }, [pen, player])
   const { fast, press } = useKeys({ root, player, blocked: pen || talking !== undefined || view.active < 0, play, usual })
 
   const opening = <div className="dt2-wb-stage"><Opening say={copy.opening} /></div>

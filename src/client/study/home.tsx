@@ -16,6 +16,7 @@ import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
 import { Backdrop } from '../ui/glass.js'
 import { Icon } from '../ui/icons.js'
+import { useToday } from '../ui/today.js'
 import { About } from './about.js'
 import { RecallTeaser } from './recall.js'
 import { JustRemoved } from './remove.js'
@@ -154,6 +155,8 @@ export function Home({ openable = () => true }: { readonly openable?: (sessionId
   const { over, catches } = useDropping((file) => { void takeCourse(file) })
   const busy = trayState(useTray()) !== 'none'
   useEffect(() => { void loadTopics(); return homeShown() }, [])
+  // 换了一天，整页重画：日期、「昨天」这些字都跟着变
+  useToday()
   useLayoutEffect(() => {
     const el = root.current
     if (el) el.scrollTop = leftAt

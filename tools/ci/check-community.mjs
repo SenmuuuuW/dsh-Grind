@@ -68,8 +68,18 @@ for (const kind of forms) {
 const workflow = parse(read('.github/workflows/ci.yml'))
 assert.deepEqual(workflow.permissions, { contents: 'read' })
 assert('pull_request' in workflow.on && !('pull_request_target' in workflow.on))
-for (const job of Object.values(workflow.jobs)) {
-  assert(!job.permissions, 'CI jobs must inherit read-only permissions')
+for (const job of Object.values(workflow.jobs)) assert(!job.permissions, 'CI jobs must inherit read-only permissions')
+
+// 发 npm：检查和打包那一步拿不到发布的权限，发布那一步要先经维护者同意
+const release = parse(read('.github/workflows/release.yml'))
+assert.deepEqual(release.on, { push: { tags: ['v*'] } })
+assert.deepEqual(release.permissions, { contents: 'read' })
+assert(!release.jobs.package.permissions, 'The packaging job must not be able to publish')
+assert.deepEqual(release.jobs.publish.permissions, { 'id-token': 'write' })
+assert.equal(release.jobs.publish.environment, 'npm')
+assert.equal(release.jobs.publish.needs, 'package')
+
+for (const job of [...Object.values(workflow.jobs), ...Object.values(release.jobs)]) {
   for (const step of job.steps) {
     if (!step.uses) continue
     assert(/@[0-9a-f]{40}$/.test(step.uses), 'Pin actions to a full commit SHA')

@@ -166,13 +166,17 @@ async function fetchInto(key: number, ask: () => Promise<Found>, draft?: Draft):
 /** 点了「先停在这」的，和正隔着一会儿才再问的。 */
 const halting = new Set<number>()
 const waking = new Map<number, () => void>()
+const awhile = (key: number): Promise<void> => new Promise((resolve) => { waking.set(key, resolve); setTimeout(resolve, ASK_EVERY) })
 /** 看着它一页一页地认，到认完、停下、出岔子，或者学习者不带这一份了。`before`：开始认之前的样子。 */
 async function follow(key: number, before: Book, first: () => Promise<Found>): Promise<void> {
-  for (let ask = first; ;) {
+  for (let ask = first, missed = 0; ;) {
     let found: Found
-    try { found = await ask() } catch (error) {
+    try { found = await ask(); missed = 0 } catch (error) {
       const paper = paperOf(key)
       if (!paper?.now) return
+      // 只是这一下没问到，那边还在认：过一会儿再问，别说成没认成
+      if (ask !== first && !(error instanceof ApiError) && (missed += 1) < 5) { await awhile(key); continue }
+      halting.delete(key)
       // 整份认过了，一个字都没有，宿主就不留着了
       if (error instanceof ApiError && error.code === 'not-found') change(key, { trouble: 'faint', book: undefined, now: undefined })
       else change(key, { now: { ...paper.now, trouble: 'failed' } })
@@ -181,8 +185,9 @@ async function follow(key: number, before: Book, first: () => Promise<Found>): P
     if (!paperOf(key)) return
     if (!found.now || found.now.trouble !== undefined) { readUp(key, before, found); return }
     change(key, { book: found.book, now: found.now })
-    if (!halting.has(key)) await new Promise<void>((resolve) => { waking.set(key, resolve); setTimeout(resolve, ASK_EVERY) })
-    ask = () => (halting.delete(key) ? post<Found>('/halt', { id: before.id }, 'book') : request<Found>(`/one?id=${before.id}`, undefined, 'book'))
+    if (!halting.has(key)) await awhile(key)
+    // 「先停在这」没送到的，下一次接着送
+    ask = () => (halting.has(key) ? post<Found>('/halt', { id: before.id }, 'book').then((left) => { halting.delete(key); return left }) : request<Found>(`/one?id=${before.id}`, undefined, 'book'))
   }
 }
 /** 认完了，或者先停在这。原来就能用的那一份，他勾好的不动。 */

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { LecturePlayer } from '../../src/client/lecture/player.js'
 import { pickVoice } from '../../src/client/lecture/voice.js'
 import type { SpeakOptions, Voice } from '../../src/client/lecture/voice.js'
-import type { Segment, Step } from '../../src/model/lecture/types.js'
+import type { Cursor, Segment, Step } from '../../src/model/lecture/types.js'
 
 /** 可以手动控制的语音：说了什么、什么时候开口和说完，都由测试决定。 */
 class FakeVoice implements Voice {
@@ -20,13 +20,13 @@ const step = (say: string, act?: Step['do']): Step => ({ say, ...(act ? { do: ac
 const write = (id: string): Step['do'] => ({ type: 'write', id, text: '板书内容' })
 const seg = (seq: number, steps: Step[], more: Partial<Segment> = {}): Segment => ({ v: 1, id: `s${seq}`, sessionId: 'x', seq, kind: 'lesson', title: `第${seq}段`, steps, createdAt: '', ...more })
 
-function setup(segments: Segment[]) {
+function setup(segments: Segment[], cursor?: Cursor) {
   const voice = new FakeVoice()
   const cursors: string[] = []
   const anchors: string[] = []
-  const player = new LecturePlayer({ onCursor: (c) => cursors.push(`${c.segmentId}:${c.step}`), onAnchor: (id, at) => anchors.push(`${id}@${at}`) })
+  const player = new LecturePlayer({ onCursor: (c) => cursors.push(`${c.segmentId}:${c.step}${c.playing ? "*" : ""}`), onAnchor: (id, at) => anchors.push(`${id}@${at}`) })
   player.setVoice(voice)
-  player.load(segments)
+  player.load(segments, cursor)
   const run = (ms: number): void => { for (let t = 0; t < ms; t += 50) player.tick(50) }
   /** 把当前这句说完。 */
   const talk = (): void => { voice.now?.onStart(); run(100); voice.now?.onEnd() }
@@ -36,6 +36,37 @@ function setup(segments: Segment[]) {
 }
 
 describe('播放器', () => {
+  it('末步暂停时还没听完，放完或跳过才补报完成', () => {
+    const lesson = seg(1, [step('开头。'), step('结尾。')], { last: true })
+    const { player, finishStep, cursors } = setup([lesson])
+    player.play()
+    finishStep()
+    player.pause()
+    expect(cursors).toEqual(['s1:0', 's1:1*'])
+    player.play()
+    finishStep()
+    expect(cursors).toEqual(['s1:0', 's1:1*', 's1:1'])
+
+    const reopened = setup([lesson], { segmentId: 's1', step: 1, playing: true })
+    reopened.player.play()
+    expect(reopened.voice.said).toEqual(['结尾。'])
+    reopened.player.skip()
+    expect(reopened.cursors).toEqual(['s1:1*', 's1:1'])
+    expect(reopened.phase()).toBe('done')
+  })
+
+  it('自己读整段只报一次完成，听到末步切到自己读也会补报', () => {
+    const lesson = seg(1, [step('开头。'), step('结尾。')], { last: true })
+    const read = setup([lesson])
+    read.player.setReading(true)
+    read.player.play()
+    expect(read.cursors).toEqual(['s1:1'])
+    const listen = setup([lesson])
+    listen.player.play()
+    listen.finishStep()
+    listen.player.setReading(true)
+    expect(listen.cursors).toEqual(['s1:0', 's1:1*', 's1:1'])
+  })
   it('开口之前不动笔，开口后才写', () => {
     const { player, voice, run } = setup([seg(1, [step('一句话。', write('a')), step('下一句。')])])
     player.play()
@@ -233,7 +264,7 @@ describe('播放器', () => {
     expect(voice.said.at(-1)).toBe('第二句。')
     finishStep()
     expect(voice.said.at(-1)).toBe('后面。')
-    expect(cursors).toEqual(['s1:0', 's1:1', 's2:0', 's2:1', 's1:2'])
+    expect(cursors).toEqual(['s1:0', 's1:1', 's2:0', 's2:1*', 's2:1', 's1:2*'])
   })
   it('听回答时又插话：等新的那份回答，讲完先回到听了一半的回答，再回到课上', () => {
     const lesson = seg(1, [step('课一。课二。'), step('课三。')])
@@ -322,6 +353,11 @@ describe('播放器', () => {
     player.load([answered, review, seg(3, [step('课二。')])])
     finishStep()
     expect(phase()).toBe('part-end')
+    // 题还没念完就答了，点评不能覆盖题目的完成记录
+    const early = setup([lesson])
+    early.player.play(); early.finishStep()
+    early.player.load([answered, review])
+    expect(early.cursors).toEqual(['s1:0', 's1:1*', 's1:1', 's2:0*'])
     // 答案和点评一起到的，也一样
     const both = setup([lesson])
     both.player.play(); both.finishStep(); both.finishStep()
@@ -419,7 +455,7 @@ describe('播放器', () => {
     player.replayFrom('s1')
     expect(player.getView().beats).toHaveLength(1)
     expect(voice.said.at(-1)).toBe('甲。')
-    expect(cursors.at(-1)).toBe('s1:0')
+    expect(cursors.at(-1)).toBe('s1:0*')
     finishStep()
     // 停在这一段的末尾，不会自己一路讲下去
     run(9000)

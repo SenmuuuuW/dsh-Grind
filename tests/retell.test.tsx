@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { curvesOf } from '../src/client/lecture/circle/spots.js'
 import { retellEn, retellZh } from '../src/client/lecture/retell-text.js'
-import { saysAbout } from '../src/client/lecture/views/retell-state.js'
+import { resetRetellForTests, saysAbout } from '../src/client/lecture/views/retell-state.js'
 import { Stage } from '../src/client/lecture/views/stage.js'
 import { setLocale } from '../src/client/text.js'
 import { hardIn, piecesOf } from '../src/model/lecture/retell.js'
@@ -35,7 +35,7 @@ let refresh: () => Promise<void>
 const cleanup: (() => void)[] = []
 beforeEach(() => {
   view = { lecture: { v: 1, sessionId: 'a.l1', topic: '热茶', locale: 'zh', createdAt: at, cursor: { segmentId: 's1', step: 3 }, finishedAt: at, heardTo: 1 }, segments: [lesson] }
-  running = false; sent = []
+  running = false; sent = []; resetRetellForTests()
   setLocale('zh'); localStorage.clear()
   Element.prototype.scrollTo = () => {}
   HTMLCanvasElement.prototype.getContext = (() => null) as never
@@ -150,6 +150,29 @@ describe('讲的时候', () => {
     await press('retell')
     expect(all('.dt2-wb-told li')).toEqual(['一开始凉得快'])
     expect(sent).toEqual([])
+  })
+})
+
+describe('讲到一半走开', () => {
+  const leave = (): Promise<void> => act(async () => { while (cleanup.length) cleanup.pop()!() })
+  it('去看小测、回主页再回来，讲过的几句和写到一半的都在；交了就不留', async () => {
+    await open()
+    await press('retell')
+    await write('一开始凉得快'); await key('Enter')
+    await write('写到一半')
+    await leave()
+    await open()
+    expect(has('[data-dt2-wb-tell]')).toBe(false)
+    await press('retell')
+    expect(all('.dt2-wb-told li')).toEqual(['一开始凉得快'])
+    expect(($('[name="tell"]') as HTMLTextAreaElement).value).toBe('写到一半')
+    await press('tell-finish')
+    expect(sent).toEqual([[{ text: '一开始凉得快' }, { text: '写到一半' }]])
+    await leave()
+    view = { ...view, lecture: { ...view.lecture, retells: undefined } }
+    await open()
+    await press('retell')
+    expect(all('.dt2-wb-told li')).toEqual([])
   })
 })
 

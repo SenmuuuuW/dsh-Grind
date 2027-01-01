@@ -296,6 +296,7 @@ export function SelectMenu({
         aria-expanded={open}
         aria-controls={listId}
         aria-haspopup="listbox"
+        title={selected?.label}
         disabled={disabled}
         data-value={value}
         data-dt2-tts={dataAttr}

@@ -326,7 +326,7 @@ export function VoiceButton(): ReactNode {
   return (
     <button type="button" className="dt2-btn dt2-btn-quiet dt2-model-open" data-dt2-action="voice" aria-haspopup="dialog" onClick={() => openVoiceSettings()}>
       <Icon name="sound" size={16} />
-      <span>{label ? copy.buttonUsing(label) : copy.buttonAuto}</span>
+      <span title={label ?? undefined}>{label ? copy.buttonUsing(label) : copy.buttonAuto}</span>
     </button>
   )
 }

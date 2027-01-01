@@ -22,7 +22,7 @@ export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYL
 .dt2-wb-field { display: flex; flex-direction: column; gap: 6px; color: var(--dt2-muted); font-size: 13px; }
 
 /* 等导师备课 */
-.dt2-wb-wait { display: flex; flex-direction: column; gap: 4px; max-width: 30em; margin: -10px 0 24px; color: var(--dt2-muted); font-size: 14px; line-height: 1.6; text-wrap: balance; }
+.dt2-wb-wait { display: flex; flex-direction: column; gap: 4px; max-width: 30em; margin: -10px 0 24px; color: var(--dt2-muted); font-size: 14px; line-height: 1.6; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 .dt2-wb-waited { font-variant-numeric: tabular-nums; } .dt2-wb-caption .dt2-wb-waited { margin-left: 8px; color: var(--dt2-muted); font-size: 0.86em; }
 .dt2-wb-brief { width: min(520px, 100%); margin: 0 0 22px; text-align: left; font-size: 15px; line-height: 1.65; } .dt2-wb-brief small { display: block; color: var(--dt2-muted); font-size: 13px; } .dt2-wb-brief p, .dt2-wb-brief ul { margin: 0 0 12px; } .dt2-wb-brief ul { padding-left: 1.2em; } .dt2-wb-brief .dt2-wb-brief-ask { font-size: 17px; }
 .dt2-hero > .dt2-row { justify-content: center; }
@@ -198,12 +198,12 @@ export const BOARD_STYLES = CHALK_STYLES + SCENE_STYLES + TERM_STYLES + LAB_STYL
 .dt2-wb-derive > li[data-on] { visibility: visible; border-left-color: var(--dt2-tint-line); }
 .dt2-wb-derive > li:last-child[data-on] { border-left-color: var(--dt2-accent); }
 .dt2-wb-why { color: var(--dt2-coral-ink); font-size: 0.8em; }
-.dt2-wb-table { margin: 0; overflow-x: auto; }
+.dt2-wb-table { margin: 0; } .dt2-wb-table:not([data-style="table"]) { overflow-x: auto; }
 .dt2-wb-table table { margin: 0 auto; border-collapse: separate; border-spacing: 0; }
 .dt2-wb-table :is(th, td) { padding: 8px 16px; text-align: left; line-height: 1.5; }
 .dt2-wb-item[data-beat$=":v"] + .dt2-wb-item .dt2-wb-table :is(th, td) { padding: 3px 10px; }
 .dt2-wb-table th { border-bottom: 2px solid var(--dt2-accent); font-weight: 600; }
-.dt2-wb-table[data-style="table"] table { width: 100%; padding: 4px 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
+.dt2-wb-table-scroll { overflow-x: auto; padding: 4px 6px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); } .dt2-wb-table[data-style="table"] table { width: 100%; }
 .dt2-wb-table[data-style="table"] tbody tr:not(:last-child) td { border-bottom: 0.5px solid var(--dt2-line); }
 .dt2-wb-table td { transition: background-color 260ms; } .dt2-wb-table td[data-lit] { background: var(--dt2-amber-mark); } .dt2-wb-table td[data-fresh] { background: var(--dt2-tint-2); }
 .dt2-wb-table:not([data-style="table"]) table { position: relative; padding: 4px 8px; font-size: 1.25em; } .dt2-wb-table:not([data-style="table"]) td { padding: 5px 13px; text-align: center; }
@@ -301,7 +301,7 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
 .dt2-wb-ways .dt2-wb-doubt { background: var(--dt2-coral-tint); color: var(--dt2-coral-ink); }
 .dt2-wb-ways .dt2-wb-doubt:hover { background: color-mix(in srgb, var(--dt2-coral) 22%, transparent); color: var(--dt2-coral-ink); }
 .dt2-wb-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 12px; margin-top: 4px; }
-.dt2-wb-bar:has([data-dt2-wb-act="show-work"]) .dt2-wb-hand-label { display: none; } .dt2-wb-main { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
+.dt2-wb-bar:has([data-dt2-wb-act="show-work"]) .dt2-wb-hand-label, .dt2-wb-bar:has([data-dt2-wb-act="hold"]) .dt2-wb-note-open > .dt2-wb-hand-label { display: none; } .dt2-wb-bar:has([data-dt2-wb-act="hold"], [data-dt2-wb-act="show-work"]) { gap: 8px; } .dt2-wb-bar:has([data-dt2-wb-act="more"] + [data-dt2-wb-act="resume"], [data-dt2-wb-act="show-work"] + [data-dt2-wb-act="hold"]) > .dt2-wb-main { grid-column: 1 / -1; grid-row: 1; } .dt2-wb-bar:has([data-dt2-wb-act="more"] + [data-dt2-wb-act="resume"], [data-dt2-wb-act="show-work"] + [data-dt2-wb-act="hold"]) > .dt2-wb-side { grid-column: -2; } .dt2-wb-main { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }
 /* 快要自己接着讲了：按钮从左到右填满 */
 .dt2-wb-main [data-onward] { position: relative; isolation: isolate; overflow: hidden; }
 .dt2-wb-main [data-onward]::before { content: ''; position: absolute; inset: 0; z-index: -1; background: rgba(255, 255, 255, 0.24); transform-origin: left; animation: dt2-wb-onward var(--breath) linear both; }
@@ -391,9 +391,9 @@ body[data-ds-dark-theme] .dt2-wb-page-paper > img { filter: brightness(0.9); }
   .dt2-wb-end > .dt2-react { height: 128px; } .dt2-wb-burst { top: 76px; }
   .dt2-wb-dock { width: calc(100% - 16px); margin-bottom: 8px; padding: 12px 12px 8px; }
   .dt2-wb-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px; margin-top: 2px; }
-  .dt2-wb-hand-label { display: none; } .dt2-wb-bar:has([data-dt2-wb-act="show-work"]) .dt2-wb-main { grid-column: 1 / -1; grid-row: 1; }
-  .dt2-wb-ask { padding: 18px 16px; }
-  .dt2-wb-board[data-desk] .dt2-wb-sheet { padding: 18px 14px 56px; }
+  .dt2-wb-hand-label { display: none; } .dt2-wb-bar:has([data-dt2-wb-act="show-work"], [data-dt2-wb-act="resume"]) > .dt2-wb-main { flex-wrap: wrap; grid-column: 1 / -1; grid-row: 1; } .dt2-wb-bar:has([data-dt2-wb-act="show-work"], [data-dt2-wb-act="resume"]) .dt2-btn-lg { padding-inline: 14px; }
+  .dt2-wb-bar:has([data-dt2-wb-act="show-work"] + [data-dt2-wb-act="hold"]) > :not(.dt2-wb-main) { display: none; } .dt2-wb-bar:has([data-dt2-wb-act="hold"]) :is(.dt2-wb-note-open, [data-dt2-wb-act="circle"]) { display: none; }
+  .dt2-wb-ask { padding: 18px 16px; } .dt2-wb-board[data-desk] .dt2-wb-sheet { padding: 18px 14px 56px; }
 }
 `
 export const STYLES = UI_STYLES + BOARD_STYLES

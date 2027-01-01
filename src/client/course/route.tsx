@@ -12,6 +12,7 @@ import { useLocale } from '../text.js'
 import { AnswerRow } from '../ui/answer.js'
 import { Cover } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
+import { useToday } from '../ui/today.js'
 import { TutorFace } from '../ui/tutor.js'
 import { Line } from '../ui/words.js'
 import { Halfway, isOldRoute, OldRoute } from './again.js'
@@ -90,6 +91,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   const stale = reply?.stale !== undefined && reply.tutorRunning !== true && !isOldRoute(view)
   const tried = useRef(false)
   useEffect(() => { if (stale && !tried.current) { tried.current = true; void freshen() } }, [stale])
+  const day = useToday()
   const dayName = useDayName(course.startOn)
   const plan = course.plan!
   const draft = phase === 'draft'
@@ -110,7 +112,8 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
   const upNext = draft ? undefined : lessons.find(({ id }) => id === next)
   const heard = lessons.some(({ at, taught, quiz }) => at || taught || quiz?.answered)
   const tested = lessons.flatMap(({ quiz }) => (quiz?.done ? [quiz] : []))
-  const today = course.startOn === undefined ? undefined : dayNumber(course.startOn, localDay())
+  const today = course.startOn === undefined ? undefined : dayNumber(course.startOn, day)
+  const trouble = error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>
   if (editing) return <RouteEditor plan={plan} lessons={lessons} dayName={dayName} onClose={() => setEditing(false)} />
   return (
     <div ref={root} className="dt2-route" data-dt2-course={phase}>
@@ -161,7 +164,7 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
       {foot}
       </main>
       <footer className={draft ? 'dt2-route-foot dt2-route-foot-draft' : 'dt2-route-foot'}>
-        {error && <p className="dt2-error" role="alert">{error === 'conflict' ? copy.conflict : copy.failed}</p>}
+        {draft && trouble}
         {draft && <p className="dt2-muted">{copy.draftHint}</p>}
         <AnswerRow key={plan.rev} placeholder={copy.askChange} send={copy.askChangeSend} maxLength={500} disabled={busy || changing} onSend={async (text) => { await askPlan(text) }} />
         <div className="dt2-row">
@@ -171,6 +174,8 @@ export function Route({ view, onHome, foot }: { readonly view: CourseView; reado
         </div>
       </footer>
       </div>
+      {/* 路线很长，按钮可能在半中间：提示浮在窗口底边，不用往下翻才看得到 */}
+      {!draft && trouble && <div className="dt2-route-trouble">{trouble}</div>}
     </div>
   )
 }

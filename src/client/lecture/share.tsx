@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { useState } from 'react'
 
+import { API_BASE } from '../api-base.js'
 import { coverOf } from '../ui/cover.js'
 import { Icon } from '../ui/icons.js'
 import type { IconName } from '../ui/icons.js'
@@ -21,7 +22,7 @@ export function saveAs(blob: Blob, name: string): void {
 }
 
 async function fetchPage(what: 'lesson' | 'notes', body: object): Promise<Blob> {
-  const reply = await fetch(`/diagnostic-tutor/share/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(WAIT_MS), body: JSON.stringify(body) })
+  const reply = await fetch(`${API_BASE}/share/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(WAIT_MS), body: JSON.stringify(body) })
   if (!reply.ok) throw new Error(`HTTP ${reply.status}`)
   return new Blob([await reply.arrayBuffer()], { type: 'text/html' })
 }

@@ -18,7 +18,7 @@ import { drawingMs, speechMs } from '../../model/lecture/timing.js'
 import type { Cursor, Guess, Segment } from '../../model/lecture/types.js'
 import { orderBeats } from './order.js'
 import type { Beat } from './order.js'
-import { anchorsFor, beatLines, breakpoint, BREATH_MS, comingUp, cueOf, GAP_MS, GATE_MS, goesOn, isYours, repliedTo, restPhaseOf, saidIn, spokenOf, stoppedAt } from './playing.js'
+import { anchorsFor, beatLines, breakpoint, BREATH_MS, comingUp, cueOf, cursorOf, GAP_MS, GATE_MS, goesOn, isYours, repliedTo, restPhaseOf, saidIn, shownAt, spokenOf, stoppedAt } from './playing.js'
 import type { Breakpoint, Pace, Phase, PlayerHooks, PlayerLine, PlayerView } from './playing.js'
 import { silentVoice } from './voice.js'
 import type { Voice } from './voice.js'
@@ -58,12 +58,10 @@ export class LecturePlayer {
   #sentence = 0; #sentenceMs = 0; #heard = 0
   /** 这一句从第几个字开的口，开口了没有。 */
   #from = 0; #spoke = false
-  #speechDone = true
-  #finished = true
+  #speechDone = true; #finished = true
   #live = false; #drawing = false
   #waited = 0; #rest = 0
-  #elapsed = Infinity
-  #duration = 0
+  #elapsed = Infinity; #duration = 0
   #stopVoice: () => void = () => {}
 
   #view: PlayerView
@@ -115,18 +113,15 @@ export class LecturePlayer {
     for (const [id, anchor] of anchorsFor(segments, this.#anchors, activeKey ?? (cursor && `${cursor.segmentId}:${cursor.step}`))) { this.#anchors.set(id, anchor); this.#hooks.onAnchor?.(id, anchor) }
     this.#order = orderBeats(segments, this.#anchors, shownKeys)
     if (first && cursor) {
-      const at = this.#order.findIndex(({ key }) => key === `${cursor.segmentId}:${cursor.step}`)
-      this.#active = at
-      this.#shown = at + 1
-      if (at >= 0) this.#settle(at)
+      this.#shown = shownAt(this.#order, cursor)
+      if (this.#shown > 0) this.#settle(this.#shown - 1)
     } else {
       this.#active = this.#order.findIndex(({ key }) => key === activeKey)
       this.#shown = this.#order.reduce((last, { key }, index) => (shownKeys.has(key) ? index + 1 : last), 0)
     }
     if (this.#phase === 'empty' && this.#order.length > 0) this.#phase = this.#restPhase()
-    // 刚答完导师的题，跟举手提问一样是在等回应：点评一到就讲
-    // 题目还没念完就选好了，也不用再念
-    else if (/^(asking|playing|paused)$/.test(this.#phase) && was?.do?.type === 'ask' && old?.reply === undefined && this.#answered()) { this.#settle(this.#active); this.#sent = before; this.#phase = this.#restPhase() }
+    // 提前作答就不再念题，记作跳过；点评一到就讲。
+    else if (/^(asking|playing|paused)$/.test(this.#phase) && was?.do?.type === 'ask' && old?.reply === undefined && this.#answered()) { this.#reportEnd(); this.#settle(this.#active); this.#sent = before; this.#phase = this.#restPhase() }
     else if (this.#phase === 'part-end' || this.#phase === 'done') this.#phase = this.#restPhase()
     if (/^(interrupted|paused|answered)$/.test(this.#phase) && repliedTo(this.#segments, this.#sent, this.#order[this.#shown])) this.#begin(this.#shown)
     // 上次停在一段中间的，自己读就把这一段摆完
@@ -281,7 +276,7 @@ export class LecturePlayer {
     this.#finished = false
     this.#phase = invite === undefined ? 'playing' : 'guessing'
     // 还没猜就不算讲到这一步：关掉再打开，会重新问
-    if (invite === undefined) this.#reached = { segmentId: beat.segment.id, step: beat.index }
+    if (invite === undefined) this.#reached = cursorOf(beat, this.#reading)
     // 学生标完位置先看实验。-1 代表还没开讲，抵达那一帧才读差值和解释。
     this.#say(guess && beat.step.do?.type === 'physics' && this.#duration > 0 ? -1 : 0)
   }
@@ -348,7 +343,12 @@ const limit = this.#voice.prefetchCount ?? 2
 
   #hush(): void { this.#stopVoice(); this.#stopVoice = () => {} }
 
+  #reportEnd(): void {
+    const beat = this.#order[this.#active]
+    if (!this.#finished && !this.#reached && beat && beat.index === beat.segment.steps.length - 1) this.#hooks.onCursor?.(cursorOf(beat, true), this.#rate)
+  }
   #finish(forced: boolean): void {
+    this.#reportEnd()
     const beat = this.#order[this.#active], first = !this.#finished
     this.#elapsed = Infinity
     this.#finished = true

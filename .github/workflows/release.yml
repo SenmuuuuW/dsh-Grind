@@ -1,0 +1,84 @@
+name: Publish to npm
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Everything that runs third-party code stays here, without permission to publish.
+  package:
+    if: github.repository == 'SenmuuuuW/dsh-Grind' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.7.0
+          run_install: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+
+      - name: Validate package and tag
+        run: |
+          node <<'NODE'
+          const { name, version } = require('./package.json')
+          if (name !== 'dsh-grind' || process.env.GITHUB_REF_NAME !== `v${version}`) {
+            throw new Error(`Expected dsh-grind and tag v${version}, got ${name} and ${process.env.GITHUB_REF_NAME}`)
+          }
+          NODE
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      # pretest builds lib before the suite runs.
+      - run: pnpm test
+      - name: Pack and inspect the release
+        run: |
+          pnpm pack --pack-destination "$RUNNER_TEMP/package"
+          python3 tools/ci/check-package.py "$RUNNER_TEMP/package"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+
+  # Waits until a maintainer approves the npm environment. A published version cannot be replaced.
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      # npm Trusted Publishing: SenmuuuuW/dsh-Grind, release.yml, environment npm, direct publish allowed.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.x'
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package
+      - name: Publish the inspected archive
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if npm view "dsh-grind@$version" version >/dev/null 2>&1; then
+            echo "dsh-grind@$version is already published."
+            exit 0
+          fi
+          channel=latest
+          if [[ "$version" == *-* ]]; then channel=next; fi
+          npm publish "$RUNNER_TEMP/package/"*.tgz --access public --provenance --tag "$channel"

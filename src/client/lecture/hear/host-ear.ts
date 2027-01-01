@@ -3,12 +3,13 @@
  * 哪一段没转成，后面的先等着，声音还留着，学习者能点「再试一次」；说过的话不会白说。
  */
 import type { Locale } from '../../../model/lecture/types.js'
+import { API_BASE } from '../../api-base.js'
 import { EarError } from './ear.js'
 import type { Ear, EarHooks, EarOffer, EarTrouble, Hearing } from './ear.js'
 import { canRecord, openMic, wavOf } from './mic.js'
 import type { Clip, Mic } from './mic.js'
 
-const BASE = '/diagnostic-tutor/hear'
+const BASE = `${API_BASE}/hear`
 const WAIT_MS = 70_000
 type Way = 'local' | 'cloud'
 const TROUBLES: readonly EarTrouble[] = ['no-account', 'no-balance', 'busy']

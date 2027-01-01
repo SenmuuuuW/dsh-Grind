@@ -18,7 +18,7 @@ import type { openableSessions, StudyWindow } from '../study/host.js'
 import { RecallPage } from '../study/recall.js'
 import { SampleLesson } from '../study/sample-lesson.js'
 import { chatOpenIn, loadTopic, showSide, shownMode, useStudy } from '../study/state.js'
-import { StudyBoard } from '../study/study-board.js'
+import { StudyBoard, Whole } from '../study/study-board.js'
 import { STUDY_STYLES } from '../study/styles.js'
 import { useStudyText } from '../study/text.js'
 import { STYLES } from '../styles.js'
@@ -87,7 +87,7 @@ function Panel(props: MainPanelProps): ReactNode {
   if (study.place === 'study' && currentId && topic === undefined && !study.failed) {
     return <div className="dt2-home" data-dt2-root="loading"><Backdrop /><style>{STYLES + STUDY_STYLES}</style><div data-window-drag="" /><div className="dt2-loading" role="status"><TutorFace mood="think" size={40} /><span>{copy.loading}</span></div></div>
   }
-  if (study.place === 'home' || !currentId || !topic || topic.deletedAt) return <Home {...(openable ? { openable: openable.has } : {})} />
+  if (study.place === 'home' || !currentId || !topic || topic.deletedAt) return <Whole><Home {...(openable ? { openable: openable.has } : {})} /></Whole>
   return <Workspace {...props} key={currentId} topic={topic} mode={shownMode(study, currentId) ?? topic.mode} />
 }
 

@@ -8,6 +8,7 @@ import type { LectureApi, StateReply } from '../src/client/lecture/api.js'
 import { EarError } from '../src/client/lecture/hear/ear.js'
 import type { Ear, EarHooks, EarKind, EarOffer, EarTrouble } from '../src/client/lecture/hear/ear.js'
 import { retellZh } from '../src/client/lecture/retell-text.js'
+import { resetRetellForTests } from '../src/client/lecture/views/retell-state.js'
 import { Stage } from '../src/client/lecture/views/stage.js'
 import { setLocale } from '../src/client/text.js'
 import type { HeardBack, LectureView, Segment, ToldLine } from '../src/model/lecture/types.js'
@@ -45,6 +46,7 @@ const ear = (kind: EarKind): Ear => ({
   },
 })
 beforeEach(() => {
+  resetRetellForTests()
   fake = { hooks: null as never, tag: -1, opened: 0, stopped: 0, dropped: 0, retried: 0, finish: null, say: (text) => run(() => fake.hooks.onText(text, fake.tag)) }
   offer = { ears: [ear('local'), ear('cloud')] }
   refuse = null; sent = []

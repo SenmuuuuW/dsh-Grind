@@ -19,10 +19,12 @@ import { View as graph } from './graph.js'
 import { View as math } from './math.js'
 import { View as circuit } from './circuit.js'
 import { View as motion } from './motion.js'
+import { View as kit } from './kit.js'
 import type { ChalkDomain, ChalkViewProps } from '../../../model/lecture/chalk/types.js'
 import type { ComponentType } from 'react'
 
 export const renderers:Partial<Record<ChalkDomain,ComponentType<ChalkViewProps>>> = {
+  kit,
   motion,
   sightline,
   linear,

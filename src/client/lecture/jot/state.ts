@@ -49,7 +49,7 @@ export interface Jots {
   /** 手刚动过，或者正在打字。 */
   readonly busy: () => boolean
   readonly touch: () => void
-  /** 还没存的马上存。 */
+  /** 导出前等笔记存好。等待期间撤销到一笔不剩就不导出。 */
   readonly flush: () => Promise<void>
 }
 const NONE: readonly Jot[] = []
@@ -70,67 +70,75 @@ export function useJots(api: LectureApi['jots'], can: boolean): Jots {
   const typing = useRef(false)
   typing.current = draft !== null
 
-  const waiting = useRef({ put: new Map<string, Jot>(), drop: new Set<string>() })
+  // 每堂课有自己的队列。上一堂课的保存回包不能带走这堂课的笔记。
+  const waiting = useMemo(() => ({ put: new Map<string, Jot>(), drop: new Set<string>(), refused: new Set<string>() }), [api])
   const saver = useMemo(() => {
+    const { put, drop, refused } = waiting
     let timer: ReturnType<typeof setTimeout> | undefined
-    let sending = false
+    let sending: Promise<void> | undefined
+    let active = true
     /** 宿主说这一批里有不对的：下面几次一条一条送，只留下那一条，不连累别的。 */
     let singly = 0
-    const later = (ms: number): void => { clearTimeout(timer); timer = setTimeout(() => { void flush() }, ms) }
-    const flush = async (): Promise<void> => {
-      clearTimeout(timer)
-      const { put, drop } = waiting.current
-      if (!api?.save || sending || put.size + drop.size === 0) return
+    const later = (ms: number): void => { clearTimeout(timer); timer = setTimeout(autosave, ms) }
+    const send = async (): Promise<void> => {
+      if (!api?.save) return
       const [some, gone]: [Jot[], string[]] = [[], [...drop]]
       let long = 0
       for (const jot of put.values()) { long += JSON.stringify(jot).length; if (some.length >= (singly > 0 ? 1 : 100) || (some.length > 0 && long > POST_MOST)) break; some.push(jot) }
-      sending = true
       try {
         await api.save({ put: some, drop: gone })
-        // 送的时候又改过的，留着下次送
-        for (const jot of some) if (put.get(jot.id) === jot) put.delete(jot.id)
         for (const id of gone) drop.delete(id)
-        setUnsaved(false)
-        singly = Math.max(0, singly - 1)
-        sending = false
-        if (put.size + drop.size > 0) await flush()
       } catch (error) {
-        sending = false
-        setUnsaved(true)
-        const refused = error instanceof ApiError && error.code === 'invalid-input'
-        if (refused && some.length > 1) singly = some.length
-        else if (refused) { for (const { id } of some) put.delete(id) }
-        later(refused ? 0 : RETRY_MS)
+        if (!(error instanceof ApiError) || error.code !== 'invalid-input' || !some.length) {
+          if (active) setUnsaved(true)
+          later(RETRY_MS)
+          throw error
+        }
+        if (some.length > 1) { singly = some.length; return }
+        // 只记下仍在板上的拒收版本。改好或撤销以后就能再导出。
+        for (const jot of some) if (put.get(jot.id) === jot) refused.add(jot.id)
       }
+      for (const jot of some) if (put.get(jot.id) === jot) put.delete(jot.id)
+      singly = Math.max(0, singly - 1)
     }
-    return { later, flush }
-  }, [api])
-  useEffect(() => {
-    const leave = (): void => { void saver.flush() }
-    window.addEventListener('pagehide', leave)
-    return () => { window.removeEventListener('pagehide', leave); leave() }
-  }, [saver])
+    const flush = async (): Promise<void> => {
+      clearTimeout(timer)
+      if (!api?.save) return
+      // 自动保存和导出共用在途请求。每次等完再看有没有补写或撤销。
+      while (sending || put.size + drop.size > 0) await (sending ??= send().finally(() => { sending = undefined }))
+      if (active) setUnsaved(refused.size > 0)
+      if (refused.size > 0) throw new Error('unsaved notes')
+    }
+    const autosave = (): void => { void flush().catch(() => undefined) }
+    const watch = (): (() => void) => {
+      active = true
+      window.addEventListener('pagehide', autosave)
+      return () => { active = false; window.removeEventListener('pagehide', autosave); autosave() }
+    }
+    return { later, flush, watch }
+  }, [api, waiting])
+  useEffect(saver.watch, [saver])
 
   const apply = useCallback((put: readonly Jot[], drop: readonly string[]): void => {
     now.current = withJots(now.current, { put, drop })
     setList(now.current)
-    const { put: puts, drop: drops } = waiting.current
-    for (const id of drop) { puts.delete(id); drops.add(id) }
-    for (const jot of put) { drops.delete(jot.id); puts.set(jot.id, jot) }
+    const { put: puts, drop: drops, refused } = waiting
+    for (const id of drop) { refused.delete(id); puts.delete(id); drops.add(id) }
+    for (const jot of put) { refused.delete(jot.id); drops.delete(jot.id); puts.set(jot.id, jot) }
     saver.later(SAVE_MS)
-  }, [saver])
+  }, [saver, waiting])
 
   useEffect(() => {
     let gone = false
     now.current = []
-    waiting.current = { put: new Map(), drop: new Set() }
+    setUnsaved(false)
     setList([])
     back.current = []
     setSteps(0)
     // 没读到就当没写过。读的时候已经写了几笔，接在后面
-    api?.load().then((jots) => { if (!gone) { now.current = withJots(jots, { put: [...waiting.current.put.values()], drop: [...waiting.current.drop] }); setList(now.current) } }).catch(() => undefined)
+    api?.load().then((jots) => { if (!gone) { now.current = withJots(jots, { put: [...waiting.put.values()], drop: [...waiting.drop] }); setList(now.current) } }).catch(() => undefined)
     return () => { gone = true }
-  }, [api])
+  }, [api, waiting])
 
   const change = useCallback((put: readonly Jot[], drop: readonly string[] = []): void => {
     const before = new Map(now.current.map((jot) => [jot.id, jot]))
@@ -158,6 +166,9 @@ export function useJots(api: LectureApi['jots'], can: boolean): Jots {
     dye: (color) => { last.colors = { ...last.colors, [tool]: color }; setColors(last.colors) },
     busy: () => on && (typing.current || Date.now() - touched.current < REST_MS),
     touch: () => { touched.current = Date.now() },
-    flush: saver.flush,
+    flush: async () => {
+      await saver.flush()
+      if (now.current.length === 0) throw new Error('no notes to export')
+    },
   }
 }

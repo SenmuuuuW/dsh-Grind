@@ -1,6 +1,6 @@
 /** 课后题这一页的样式：题目、一步一行的框、导师说的话。 */
 export const WORK_STYLES = `
-.dt2-work { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 760px; margin: 0 auto; padding: 32px 32px 56px; }
+.dt2-work { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: clamp(760px, 56cqi, 1080px); margin: 0 auto; padding: 32px 32px 56px; }
 .dt2-work > header { display: flex; flex-direction: column; gap: 6px; }
 .dt2-work-q { font-size: 18px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
 .dt2-written { display: flex; flex-direction: column; margin: 0; padding: 8px 0; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); list-style: none; }
@@ -15,6 +15,9 @@ export const WORK_STYLES = `
 .dt2-written:focus-within { box-shadow: 0 0 0 1.5px var(--dt2-accent), var(--dt2-lift-1); }
 .dt2-written > li[data-mark] { background: var(--dt2-amber-tint); } .dt2-written > li[data-mark] > span { color: var(--dt2-amber-ink); font-weight: 700; }
 .dt2-written > li[data-mark="wrong"] { background: var(--dt2-coral-tint); } .dt2-written > li[data-mark="wrong"] > span { color: var(--dt2-coral-ink); }
+/* 字号跟着窗口走，--t 在课程样式里和小测一起定 */
+.dt2-work > header .dt2-work-q { font-size: calc(var(--t) * 1.2); } .dt2-work > .dt2-work-said { font-size: var(--t); }
+.dt2-work > .dt2-written > li > :is(textarea, p) { font-size: calc(var(--t) * 1.067); line-height: calc(var(--t) * 1.6); } .dt2-work > .dt2-written > li > span { font-size: calc(var(--t) * 0.867); line-height: calc(var(--t) * 1.6 - 2px); }
 .dt2-work-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .dt2-work-tools > .dt2-sym { border-radius: 18px; padding: 10px 12px 12px; border-top: 0; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); } .dt2-work-tools > .dt2-btn-icon:not(:hover) { background: var(--dt2-hover); color: inherit; }
 .dt2-work-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; } .dt2-work-send .dt2-btn-lg { max-width: 100%; height: auto; padding-block: 8px; white-space: normal; }
 .dt2-work-said { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px 18px; border-radius: 18px; background: var(--dt2-hover); font-size: 15px; line-height: 1.7; }

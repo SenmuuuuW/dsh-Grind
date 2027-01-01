@@ -5,6 +5,7 @@ import type { Desk } from '../desk.js'
 import { focusOf, foldBoard, isCopy, pictureOf, type Item } from '../fold.js'
 import type { LecturePlayer, PlayerView } from '../player.js'
 import { FONT_FACES, familyOf, SIZE_PX, useBoardPrefs } from '../prefs.js'
+import { Guard } from '../../ui/guard.js'
 import { Icon } from '../../ui/icons.js'
 import { TutorFace } from '../../ui/tutor.js'
 import { splitVerdict } from '../../../model/lecture/instant.js'
@@ -12,8 +13,7 @@ import { shownOf } from '../../../model/lecture/said.js'
 import { Line } from '../../ui/words.js'
 import { useText } from '../text.js'
 import { readBoard } from '../circle/read.js'
-import { inBox, middle, regionOf } from '../circle/shape.js'
-import type { Dot } from '../circle/shape.js'
+import { inBox, middle, regionOf, type Dot } from '../circle/shape.js'
 import { activeRow, followPair } from './pair.js'
 import { AskCard } from './ask.js'
 import { BarsCard } from './bars.js'
@@ -27,8 +27,7 @@ import { EndCard, type EndProps } from './hero.js'
 import type { TextJot } from '../../../model/lecture/jots.js'
 import type { Pause } from '../../../model/lecture/pauses.js'
 import { MoleculeCard } from './molecule.js'
-import { Glass, Rings, ringsOn } from './pen.js'
-import type { Picked, Ring } from './pen.js'
+import { Glass, Rings, ringsOn, type Picked, type Ring } from './pen.js'
 import { CutCard } from './exam.js'
 import { PageCard } from './page.js'
 import { PictureCard } from './picture.js'
@@ -275,7 +274,8 @@ export function Board({ segments, questionTopic, player, view, notice, plain, lo
   }
   const turnOf = (beat: number): Turn => ({ waiting: player.heldAt(beat), live: view.phase === 'guessing' && view.active === beat, guess: player.guessAt(beat), now: view.active === beat && view.phase !== 'done', onNote: showNote, decide: (guess) => player.decide(guess), onAsk: view.phase === 'interrupted' ? undefined : onAsk })
   /** `scale`：这一张整个放大缩小了多少，留给它的宽度要先除回去。书页和真题照原宽摆，除了就会露不全。 */
-  const card = (item: Item, room: number, scale = SCALED.has(item.kind) ? figure : 1): ReactNode => {
+  const card = (item: Item, room: number, scale?: number): ReactNode => <Guard of={`${item.at}:${view.active}`} instead={() => <p className="dt2-muted" role="status" data-dt2-wb-broken="">{copy.lostStep}</p>}>{draw(item, room, scale)}</Guard>
+  const draw = (item: Item, room: number, scale = SCALED.has(item.kind) ? figure : 1): ReactNode => {
     const width = Math.floor(room / scale)
     switch (item.kind) {
       case 'write': return <WriteCard item={item} player={player} beat={view.beats[item.beat]} />

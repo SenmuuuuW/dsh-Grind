@@ -14,4 +14,6 @@ export declare const asRead: (text: string) => string;
  * - 「卷积」念成「倦积」。「锩」少见，别的声音不一定认得，它们本来就念得对。
  */
 export declare const asTingtingReads: (text: string) => string;
+/** 交给 DeepSeek 去念的字：量过的词换成拼音，别的照 `asRead` 那张单子换。会变长，只能交出去念，不能拿来数念到第几个字。 */
+export declare const asDeepSeekReads: (text: string) => string;
 //# sourceMappingURL=readings.d.ts.map

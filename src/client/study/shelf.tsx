@@ -45,14 +45,19 @@ export function groupsOf(topics: readonly StudyTopic[]): Group[] {
 export function Menu({ topic, onRename }: { readonly topic: StudyTopic; readonly onRename: () => void }): ReactNode {
   const copy = useStudyText()
   const [open, setOpen] = useState<'menu' | 'remove' | false>(false)
-  const root = useDismiss(open !== false, () => setOpen(false))
+  const dismiss = (): void => setOpen(false)
+  const root = useDismiss(open !== false, dismiss, cancel)
+  function cancel(): void {
+    if (root.current?.contains(document.activeElement)) root.current.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')?.focus()
+    dismiss()
+  }
   const item = (icon: 'pin' | 'edit' | 'box', label: string, act: () => void): ReactNode => (
-    <button type="button" role="menuitem" className="dt2-btn dt2-btn-quiet" data-dt2-do={icon} onClick={() => { setOpen(false); act() }}><Icon name={icon} size={16} />{label}</button>
+    <button type="button" role="menuitem" className="dt2-btn dt2-btn-quiet" data-dt2-do={icon} onClick={() => { dismiss(); act() }}><Icon name={icon} size={16} />{label}</button>
   )
   return (
     <div ref={root} className="dt2-row-menu" data-open={open !== false}>
       <button type="button" className="dt2-btn dt2-btn-quiet dt2-btn-icon" aria-haspopup="menu" aria-expanded={open !== false} aria-label={copy.arrange(topic.title)} title={copy.arrangeHint} onClick={() => setOpen(open ? false : 'menu')}><Icon name="more" size={18} /></button>
-      {open === 'remove' && <div className="dt2-menu"><RemoveAsk topic={topic} onClose={() => setOpen(false)} /></div>}
+      {open === 'remove' && <div className="dt2-menu"><RemoveAsk topic={topic} onClose={cancel} /></div>}
       {open === 'menu' && (
         <div className="dt2-menu" role="menu">
           {item('pin', topic.pinned ? copy.unpin : copy.pin, () => { void arrangeTopic(topic.sessionId, { pinned: !topic.pinned }) })}

@@ -13,6 +13,7 @@ import { useLocale } from '../text.js'
 import { Cover } from '../ui/cover.js'
 import { Backdrop } from '../ui/glass.js'
 import { Icon } from '../ui/icons.js'
+import { useToday } from '../ui/today.js'
 import { TutorFigure } from '../ui/tutor.js'
 import { Trail } from './bar.js'
 import { answerRecall, loadRecall, nextRecall, roundOf, startRecall, useRecall } from './recall-state.js'
@@ -30,7 +31,8 @@ const daysTo = (today: string, date: string): number => dayNumber(today, date) -
 export function RecallTeaser({ openable }: { readonly openable: Openable }): ReactNode {
   const copy = useStudyText()
   const { view } = useRecall()
-  useEffect(() => { void loadRecall() }, [])
+  const day = useToday()
+  useEffect(() => { void loadRecall() }, [day])
   if (!view) return null
   const { cards, week } = roundOf(view, openable)
   const soon = week.find((day) => day.count > 0)

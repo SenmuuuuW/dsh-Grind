@@ -59,7 +59,7 @@ export const COURSE_STYLES = `
 .dt2-grill-options { display: flex; flex-direction: column; gap: 8px; }
 .dt2-course .dt2-choice { min-height: 48px; padding: 8px 16px 8px 10px; font-size: 15px; }
 .dt2-course .dt2-choice .dt2-code-block { margin: 0; }
-.dt2-grill-foot { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.dt2-grill-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
 .dt2-grill-foot > :first-child:not(:last-child) { margin-right: auto; }
 .dt2-told { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 640px; margin: 4px 0 0; }
 .dt2-told > div { padding: 8px 14px; border-radius: 14px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); text-align: left; animation: dt2-unfold 260ms var(--dt2-out); }
@@ -95,7 +95,7 @@ export const COURSE_STYLES = `
 .dt2-again { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); animation: dt2-unfold 260ms var(--dt2-out); } .dt2-again > p { margin: 0; font-size: 14px; line-height: 1.6; }
 .dt2-again > p:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .dt2-again .dt2-more-ways > .dt2-chip { background: var(--dt2-hover); box-shadow: none; }
 .dt2-lesson-past { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 13px; }
-.dt2-past-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; box-sizing: border-box; min-height: 42px; margin: 0; padding: 8px 18px; border-bottom: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1)); color: var(--dt2-muted); font-size: 13px; }
+.dt2-past-bar > svg:first-child { position: absolute; left: 18px; top: 13px; } .dt2-past-bar { position: relative; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; box-sizing: border-box; min-height: 42px; margin: 0; padding: 8px 18px 8px 44px; border-bottom: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1)); color: var(--dt2-muted); font-size: 13px; }
 /* 讲法和学法：平时只写着现在选的，点开才换 */
 .dt2-route-ways { padding: 8px 16px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-route-ways > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; min-height: 32px; color: var(--dt2-muted); font-size: 13px; list-style: none; cursor: pointer; } .dt2-route-ways > summary::-webkit-details-marker { display: none; }
@@ -166,7 +166,7 @@ export const COURSE_STYLES = `
 .dt2-point-dot { align-self: start; margin-top: 1px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; corner-shape: round; box-shadow: inset 0 0 0 1.5px var(--dt2-faint); color: var(--dt2-raised); } .dt2-points > [data-point="heard"] .dt2-point-dot { background: var(--dt2-accent); box-shadow: none; } .dt2-points > [data-point="right"] .dt2-point-dot { background: var(--dt2-green); box-shadow: none; } .dt2-points > [data-point="missed"] .dt2-point-dot { background: var(--dt2-coral); box-shadow: none; } .dt2-points > [data-point="unfound"] .dt2-point-dot { box-shadow: inset 0 0 0 2px var(--dt2-coral); color: var(--dt2-coral-ink); }
 
 .dt2-route-foot { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
-.dt2-route-foot > .dt2-row { justify-content: flex-end; }
+.dt2-route-foot > .dt2-row { justify-content: flex-end; } .dt2-route-trouble { position: sticky; z-index: 3; bottom: 16px; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 16px auto 0; padding: 10px 18px; border-radius: 18px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); }
 .dt2-route-foot > .dt2-answer-row { background: var(--dt2-raised); box-shadow: var(--dt2-lift-1); }
 .dt2-route-foot > .dt2-answer-row:focus-within { box-shadow: 0 0 0 1.5px var(--dt2-accent); }
 .dt2-route-foot-draft { position: sticky; z-index: 2; bottom: 16px; padding: 16px 18px; border-radius: 24px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-3); }
@@ -268,6 +268,15 @@ body[data-ds-dark-theme] .dt2-heap { filter: brightness(0.9); } .dt2-heap { posi
 .dt2-place { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 3px 10px; border: 0; border-radius: 99px; background: var(--dt2-amber-tint); color: var(--dt2-amber-ink); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.6; } .dt2-place > svg { flex: none; } .dt2-place > span { overflow: hidden; text-overflow: ellipsis; } .dt2-place > span, .dt2-place .dt2-rich-text { white-space: nowrap; }
 .dt2-place-item { margin-top: 10px; } .dt2-place-item + .dt2-place-item { margin-top: 16px; } .dt2-grill-top > .dt2-place { order: 1; }
 .dt2-paused { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; } .dt2-paused > span:first-child { margin-right: 2px; color: var(--dt2-muted); font-size: 13px; } .dt2-paused > .dt2-place { max-width: min(280px, 100%); cursor: pointer; } .dt2-paused > .dt2-place:hover { background: color-mix(in srgb, var(--dt2-amber) 24%, transparent); }
+/* 大窗口里题目跟着大：--t 是正文字号，别的按它的倍数走。宽和高都够才放大，小窗口还是 15 号字、720 宽 */
+:is(.dt2-cq, .dt2-cq-result, .dt2-work) { --t: clamp(15px, min(1.1cqi, 2vh), 20px); max-width: clamp(720px, 56cqi, 1080px); font-size: calc(var(--t) * 0.934); }
+/* 带图的少放大一点，图和选项要能一屏看完 */ .dt2-cq:has(.dt2-quiz-card > :is(.dt2-dc, .dt2-still, .dt2-lab)) { --t: clamp(15px, min(1.1cqi, 1.7vh), 18px); }
+.dt2-cq .dt2-quiz-card { gap: calc(var(--t) * 0.8); padding: calc(var(--t) * 1.47) calc(var(--t) * 1.6) calc(var(--t) * 1.07); }
+.dt2-cq .dt2-grill-q { font-size: calc(var(--t) * 1.334); } .dt2-cq .dt2-grill-dots { max-width: calc(var(--t) * 10.7); }
+.dt2-cq .dt2-choice { min-height: calc(var(--t) * 3.2); font-size: var(--t); } .dt2-cq .dt2-choice-key { width: calc(var(--t) * 2.134); height: calc(var(--t) * 2.134); }
+.dt2-cq :is(.dt2-grill-top, .dt2-choice-key, .dt2-choice-hint, .dt2-like, .dt2-btn-link, .dt2-quiz-steps > .dt2-btn, .dt2-grill-foot > .dt2-btn, .dt2-verdict > .dt2-btn), .dt2-cq-result :is(li .dt2-btn-link, .dt2-work-card > .dt2-btn), :is(.dt2-cq, .dt2-cq-result, .dt2-work) .dt2-muted, .dt2-cq .dt2-choice[data-letter]::after { font-size: calc(var(--t) * 0.867); } :is(.dt2-cq, .dt2-cq-result) .dt2-cq-answer > small { font-size: calc(var(--t) * 0.8); }
+.dt2-cq :is(.dt2-grill-foot, .dt2-verdict) > .dt2-btn { min-height: calc(var(--t) * 2.267); } .dt2-cq .dt2-quiz-options, .dt2-cq-result .dt2-often { font-size: inherit; }
+.dt2-cq-result h2 { font-size: calc(var(--t) * 1.6); } :is(.dt2-cq-result, .dt2-work) .dt2-btn-lg { min-height: calc(var(--t) * 2.934); font-size: var(--t); }
 .dt2-paused > .dt2-place[data-result="right"] { background: color-mix(in srgb, var(--dt2-green) 14%, transparent); color: var(--dt2-green-ink); }
 
 @container dt2-course (max-width: 700px) {

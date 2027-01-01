@@ -13,6 +13,11 @@ const unique = (keys:string[]) => new Set(keys).size===keys.length
 const scalar = (v:unknown) => (typeof v==='string' && v.length<=256)||typeof v==='boolean'||Number.isFinite(v)
 const valid = (v:Field|undefined) => v===undefined||scalar(v)||
   Array.isArray(v) && v.length<=128 && v.every(a=>typeof a===typeof v[0] && (typeof a==='string'?a.length<=96:Number.isFinite(a)))
+/** 数和算式混着写的一串，全当算式。别的画法不认，照旧退回。 */
+const mixed = (v:Field|undefined):v is (string|number)[] => Array.isArray(v) && v.some(a=>typeof a!==typeof v[0]) && v.every(a=>typeof a==='string'||Number.isFinite(a))
+function evened<T extends Change>(p:T):T {
+  return Object.values(p).some(mixed) ? Object.fromEntries(Object.entries(p).map(([k,v])=>[k,mixed(v)?v.map(String):v])) as T : p
+}
 function fields(p:Change):boolean {
   const names=Object.keys(p)
   return names.length<=32 && names.every(k=>fieldPattern.test(k)&&valid(p[k])) && idPattern.test(p.id)
@@ -47,7 +52,8 @@ function goodAnswer(p:Reading):boolean {
   return Number.isFinite(p.value) && (!p.choices || (Number.isInteger(p.value)&&p.value>=0&&p.value<p.choices.length))
 }
 
-export function inspect(scene:Chalk,zh=true):Snapshot {
+export function inspect(given:Chalk,zh=true):Snapshot {
+  const scene=given.domain==='kit'&&given.parts.some(p=>Object.values(p).some(mixed))?{...given,parts:given.parts.map(evened)}:given
   try {
     const engine=engineOf(scene.domain)
     if(!engine)return bad('Unsupported chalk domain')
@@ -55,8 +61,8 @@ export function inspect(scene:Chalk,zh=true):Snapshot {
       return bad('Use 1 to 80 objects with short ids and kinds, finite numbers and flat fields')
     const names=new Set(scene.parts.map(p=>p.id))
     if(names.size!==scene.parts.length)return bad('Duplicate object id. Use revise.set to change an existing object.')
-    const missing=scene.focus?.filter(id=>!names.has(id))
-    if(missing?.length)return bad('No such focus on this drawing: '+missing.join(', '))
+    const missing=scene.focus?.filter(id=>!names.has(id)&&engine.holds?.(scene,id)!==true)
+    if(missing?.length){const has=engine.holds?.(scene,missing[0]!);return bad('No such focus on this drawing: '+missing.join(', ')+(typeof has==='string'?'. '+has:''))}
     const invalid=checkVars(scene.vars??[])
     if(invalid.length)return bad(...invalid)
     const resolved=resolve(scene)
@@ -68,7 +74,8 @@ export function inspect(scene:Chalk,zh=true):Snapshot {
     if(typeof scene.track==='string'){
       if(!scene.vars?.some(k=>k.name===scene.track))return bad('track needs a named parameter in vars.')
       if(!scene.parts.some(p=>Object.values(p).includes('$'+scene.track)||
-        p.kind==='curve'&&typeof p.fn==='string'&&p.fn.match(/[A-Za-z_]+/g)?.includes(String(scene.track))))
+        p.kind==='curve'&&typeof p.fn==='string'&&p.fn.match(/[A-Za-z_]+/g)?.includes(String(scene.track))||
+        scene.domain==='kit'&&Object.values(p).some(v=>typeof v==='string'&&new Set<string>(v.match(/[\p{L}_][\p{L}\p{N}_]*/gu)).has(String(scene.track)))))
         return bad(zh?'要跟踪的参数还没接到图里的对象。':'Bind the tracked parameter to a part.')
     }
     const last=study.end??0
@@ -95,7 +102,8 @@ function patchErrors(scene:Chalk,{add=[],drop=[],set=[]}:Revision):string[] {
 }
 
 /** Replacing a connected object may require editing several references in the same transaction. Never delete other objects implicitly. */
-function transact(scene:Chalk,patch:Revision,zh:boolean):Snapshot {
+function transact(scene:Chalk,given:Revision,zh:boolean):Snapshot {
+  const patch=scene.domain==='kit'?{...given,...given.add&&{add:given.add.map(evened)},...given.set&&{set:given.set.map(evened)}}:given
   const {set=[],add=[],drop=[],vars=scene.vars,at=scene.at}=patch
   const issues=patchErrors(scene,patch)
   if(issues.length)return bad(...issues)

@@ -54,7 +54,7 @@ const zh = {
   removing: {
     here: '删除这门课', ask: (title: string) => `删除「${title}」？`, note: (mode: StudyMode) => `${mode === 'course' ? '每节课、课后笔记和小测' : mode === 'teach' ? '这堂课和板书' : '答过的题和学习路线'}都会删掉。30 天内能在主页的「最近删除」里放回来。`,
     askForever: (title: string) => `彻底删掉「${title}」？`, foreverNote: '课、笔记和小测删了就再也找不回来。和导师的聊天记录归 DSH 保管，它不提供删除，会留在这台电脑上。', yes: '删除', yesForever: '彻底删掉', foreverOf: (title: string) => `彻底删掉「${title}」`, no: '先留着', failed: '没有删成，请再试一次。',
-    done: (title: string) => `删掉了「${title}」`, undo: '撤销', back: '放回来', left: (days: number) => `还留 ${days} 天`, binNote: '删掉的先放在这里，满 30 天才真的删掉。和导师的聊天记录归 DSH 保管，不会跟着删。', empty: '这里没有别的了。',
+    done: (title: string) => `删掉了「${title}」`, unsaved: '刚才改的没存上，还是原来的样子。请再试一次。', undo: '撤销', back: '放回来', left: (days: number) => `还留 ${days} 天`, binNote: '删掉的先放在这里，满 30 天才真的删掉。和导师的聊天记录归 DSH 保管，不会跟着删。', empty: '这里没有别的了。',
     goneBoard: (title: string, days: number) => `「${title}」已经删掉了，还能放回来，留 ${days} 天。`,
   },
   subjects: {
@@ -122,7 +122,7 @@ const en: StudyCopy = {
   removing: {
     here: 'Delete this course', ask: (title) => `Delete “${title}”?`, note: (mode) => `This deletes ${mode === 'course' ? 'its lessons, notes and quizzes' : mode === 'teach' ? 'the lesson and its board' : 'your answers and the route'}. For 30 days you can put it back from “Recently deleted” on the home page.`,
     askForever: (title) => `Delete “${title}” for good?`, foreverNote: 'The lessons, notes and quizzes cannot be brought back. DSH keeps the chat with your tutor and has no way to delete it, so that stays on this computer.', yes: 'Delete', yesForever: 'Delete for good', foreverOf: (title) => `Delete ${title} for good`, no: 'Keep it', failed: 'That was not deleted. Please try again.',
-    done: (title) => `Deleted “${title}”`, undo: 'Undo', back: 'Put back', left: (days) => (days === 1 ? '1 day left' : `${days} days left`), binNote: 'Deleted topics stay here for 30 days before they are gone for good. DSH keeps the chats with your tutor; those are not deleted.', empty: 'Nothing else here.',
+    done: (title) => `Deleted “${title}”`, unsaved: 'That change was not saved, so nothing is different. Please try again.', undo: 'Undo', back: 'Put back', left: (days) => (days === 1 ? '1 day left' : `${days} days left`), binNote: 'Deleted topics stay here for 30 days before they are gone for good. DSH keeps the chats with your tutor; those are not deleted.', empty: 'Nothing else here.',
     goneBoard: (title, days) => `“${title}” was deleted. You can still put it back for ${days === 1 ? '1 day' : `${days} days`}.`,
   },
   subjects: {
@@ -186,5 +186,6 @@ export function whenText(copy: StudyCopy, locale: Locale, iso: string, now = new
   if (daysAgo === 0 || daysAgo === 1) {
     return `${daysAgo === 0 ? copy.today : copy.yesterday} ${date.toLocaleTimeString(tag, { hour: '2-digit', minute: '2-digit', hour12: false })}`
   }
-  return date.toLocaleDateString(tag, { month: 'long', day: 'numeric', ...(date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }) })
+  const year = date.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const }
+  return date.toLocaleDateString(tag, { month: locale === 'zh' ? 'long' : 'short', day: 'numeric', ...year })
 }

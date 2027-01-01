@@ -33,8 +33,10 @@ async function opened(file: File): Promise<Blob> {
 
 export interface DeskProps {
   readonly disabled?: boolean
-  /** 打开时板上先有的字：在白板上写的，搬过来问。 */
+  /** 打开时板上先有的字：在白板上写的搬过来问，或者刚才收起来的。 */
   readonly start?: readonly Stroke[] | undefined
+  /** 板上现在有哪些字。外面替它记着，收起来再打开还在。 */
+  readonly onKeep?: ((strokes: readonly Stroke[]) => void) | undefined
   /** 还有没有写了、放了却没认成文字的，外面发送之前要看。 */
   readonly onLeft?: ((left: boolean) => void) | undefined
   /** 没认就想发，数字加一，这里提醒一句。 */
@@ -45,7 +47,7 @@ export interface DeskProps {
   readonly onClose: () => void
 }
 
-export function HandDesk({ disabled = false, start, onLeft, nudged = 0, given, onText, onClose }: DeskProps): ReactNode {
+export function HandDesk({ disabled = false, start, onKeep, onLeft, nudged = 0, given, onText, onClose }: DeskProps): ReactNode {
   const copy = useWriteText()
   const { ways } = useTray()
   // 撤回是退回上一步的样子：擦掉的、清空的也找得回来
@@ -61,6 +63,7 @@ export function HandDesk({ disabled = false, start, onLeft, nudged = 0, given, o
   const turn = useRef(0)
 
   useEffect(() => { void loadWays() }, [])
+  useEffect(() => { onKeep?.(strokes) }, [strokes])
   useEffect(() => () => { reading?.abort() }, [reading])
   useEffect(() => () => { if (photo?.src) URL.revokeObjectURL(photo.src) }, [photo?.src])
 

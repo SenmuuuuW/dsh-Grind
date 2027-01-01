@@ -246,7 +246,12 @@ describe('每天学了多少', () => {
     const it = await planned()
     const empty = (await it.call(`${STUDY_PREFIX}/activity`)).body
     expect(empty.days).toEqual([])
-    await heard(it, 'l1')
+    await it.post('/lesson', { lessonId: 'l1' })
+    const { part } = await it.use(it.a, 'whiteboard_teach', TEACH)
+    for (const playing of [true, undefined]) {
+      const result = await it.call(`${LECTURE_PREFIX}/cursor`, { sessionId: lessonKey('a', 'l1'), cursor: { segmentId: part, step: 1, playing } })
+      expect(result.status).toBe(200)
+    }
     await it.use(it.a, 'course_quiz', quiz('l1'))
     await it.post('/quiz/answer', { lessonId: 'l1', no: 1, index: 0, choice: 0 })
     await vi.waitFor(async () => {

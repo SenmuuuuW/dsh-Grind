@@ -30,7 +30,7 @@ async function course({ topic, point }: { readonly topic: string; readonly point
   const board = async (id = 'l1'): Promise<LectureView> => (await it.call(`${LECTURE}/state?sessionId=${lessonKey('a', id)}`)).body.view as LectureView
   const teach = async (id: string, args: Record<string, unknown>): Promise<string> => String((await it.use(it.a, 'whiteboard_teach', { kind: 'lesson', title: '一段', lesson: id, ...args })).part)
   const reply = async (id: string, segmentId: string, text: string): Promise<LectureView> => (await it.call(`${LECTURE}/reply`, { sessionId: lessonKey('a', id), segmentId, text })).body.view as LectureView
-  const cursor = (id: string, segmentId: string, step = 1) => it.call(`${LECTURE}/cursor`, { sessionId: lessonKey('a', id), cursor: { segmentId, step } })
+  const cursor = (id: string, segmentId: string, step = 1, playing?: boolean) => it.call(`${LECTURE}/cursor`, { sessionId: lessonKey('a', id), cursor: { segmentId, step, playing } })
   return { ...it, state, board, teach, reply, cursor }
 }
 type Subject = (typeof SUBJECTS)[number]
@@ -66,6 +66,8 @@ describe.each(SUBJECTS)('$topic', (subject) => {
     expect(mend).toMatchObject({ kind: 'answer', mends: 'l1:1' })
     expect((await it.state()).lessons[0]!.marks[0]).toMatchObject({ again: { since: 0, mended: false, mend: { part: mend.id } } })
     expect((await it.sees(it.a)).text).toContain('prepared but not heard through')
+    await it.cursor('l1', mend.id, 0, true)
+    expect((await it.state()).lessons[0]!.marks[0]!.again?.mended).toBe(false)
     await it.cursor('l1', mend.id, 0)
     expect((await it.state()).lessons[0]!.marks[0]).toMatchObject({ again: { since: 0, mended: true } })
     expect((await it.sees(it.a)).text).toMatch(/Went wrong more than once[\s\S]*You have come back to it since/)
@@ -75,6 +77,22 @@ describe.each(SUBJECTS)('$topic', (subject) => {
 describe('把散在各处的错归到一起', () => {
   const [eco] = SUBJECTS
   const quiz = (id: string, more: Record<string, unknown>[]) => ({ lesson: id, questions: more.map((one, i) => ({ question: `第 ${i + 1} 题：放掉了什么？`, options: ['最好的那一样', '所有的加起来'], answer: '最好的那一样', why: '只能去一个地方，放掉的也只有一样。', ...one })) })
+
+  it('末步刚开头不盖完成日期，也不把知识点算作听过；重听保留完成记录', async () => {
+    const it = await course(eco)
+    const id = await it.teach('l1', { steps: [{ say: '看这里。', do: { type: 'write', id: 'n1', text: '一样' } }, { say: '就这样。' }], covers: [1, 2], last: true })
+    await it.cursor('l1', id, 1, true)
+    const { lecture } = await it.board()
+    expect(lecture.finishedAt).toBeUndefined()
+    expect(lecture.heardTo).toBe(0)
+    expect((await it.state()).lessons[0]!.marks[0]!.heard).toBe(false)
+    await it.cursor('l1', id)
+    const { finishedAt } = (await it.board()).lecture
+    expect(finishedAt).toBeDefined()
+    await it.cursor('l1', id, 1, true)
+    expect((await it.board()).lecture.finishedAt).toBe(finishedAt)
+    expect((await it.state()).lessons[0]!.marks[0]!.heard).toBe(true)
+  })
 
   it('后面课里的小测考到前面的知识点，也算在前面那一节头上；写错了课号不退回', async () => {
     const it = await course(eco)

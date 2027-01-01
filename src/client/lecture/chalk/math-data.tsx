@@ -17,7 +17,7 @@ function update(d:Series,p:ChalkViewProps,i:number,x:number,y?:number){
 function scales(p:ChalkViewProps,d:Series,key:'values'|'x',padding:number){
   const other=p.hidden?undefined:p.peer?.parts.find(o=>o.id===d.part.id&&o.kind===d.part.kind&&o.unit===d.part.unit)
   const xs=other?.[key]
-  const both=[...(d[key]??[]),...(Array.isArray(xs)?xs.filter((x):x is number=>typeof x==='number'):[])]
+  const both=[...(d[key]??[]),...(Array.isArray(xs)?xs.flatMap(x=>typeof x==='number'?[x]:[]):[])]
   return span(Math.min(...both),Math.max(...both),padding)
 }
 function DotPlot({data:d,p,w,index,select}:Props){

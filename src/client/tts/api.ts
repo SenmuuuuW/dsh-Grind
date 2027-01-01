@@ -12,8 +12,9 @@ import type {
   TtsStateView,
 } from '../../model/tts-types.js'
 import type { VoiceRow } from '../../model/voices/kind.js'
+import { API_BASE } from '../api-base.js'
 
-const BASE = '/diagnostic-tutor/voice'
+const BASE = `${API_BASE}/voice`
 
 export class TtsApiError extends Error {
   constructor(readonly code: string, message?: string) {

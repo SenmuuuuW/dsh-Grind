@@ -259,15 +259,22 @@ export function through([a, b]: readonly [Vec, Vec], { x, y, w, h }: Rect): numb
 }
 type Ends = readonly [Vec, Vec]
 export const linesOf = (parts: readonly ScenePart[], places: Places, px: number): Ends[] => parts.flatMap((part) => (part.is === 'line' && part.look !== 'gone' ? [endsOf(part, parts, places, px) ?? []].filter((ends): ends is Ends => ends.length === 2) : []))
-/** 导师估着位置写的字，常常正好压在一条线上，看着就成了那条线的名字。压着的才挪，挪到最近的空处。 */
+/** 导师估着位置写的字，常常正好压在一条线上、压着别的字和点，或者有半截伸出画布。有毛病的才挪，挪到最近的空处。 */
 function offLines(part: ScenePart, at: Vec, lines: readonly Ends[], taken: readonly Rect[], px: number): Vec {
   const hit = (rect: Rect): number => lines.reduce((sum, line) => sum + through(line, rect), 0)
-  if (hit(rectOf(part, at, px)) < 0.4) return at
+  const own = rectOf(part, at, px), size = own.w * own.h
+  const fits = outside(own) <= size * 0.04 && !taken.some((one) => cross(one, own) > Math.min(size, one.w * one.h) * 0.1)
+  if (fits && hit(own) < 0.4) return at
   const cost = (spot: Vec, far: number): number => { const rect = rectOf(part, spot, px); return far + hit(rect) * 6 + taken.reduce((sum, one) => sum + cross(one, rect), 0) * 6 + outside(rect) * 12 }
-  let [best, least] = [at, cost(at, 0)]
-  for (let far = 0.6; far <= 14; far += 0.6) for (let deg = 0; deg < 360; deg += 22.5) { const spot = reach(at, deg, far); const next = cost(spot, far); if (next < least) [best, least] = [spot, next] }
+  // 伸出去的先拉回画布里，再在附近找空处
+  const back = (v: number, size: number, most: number): number => (size > most ? v : Math.min(most - size / 2, Math.max(size / 2, v))), from = outside(own) > 0 ? { x: back(at.x, own.w, FRAME.w), y: back(at.y, own.h, FRAME.h) } : at
+  let [best, least] = [from, cost(from, 0)]
+  for (let far = 0.6; far <= 14; far += 0.6) for (let deg = 0; deg < 360; deg += 22.5) { const spot = reach(from, deg, far); const next = cost(spot, far); if (next < least) [best, least] = [spot, next] }
   return best
 }
+
+/** 不能挪的小画、牌子、零件和点占着的地方。 */
+const standing = (parts: readonly ScenePart[], places: Places, px: number): Rect[] => parts.flatMap((part) => (part.look !== 'gone' && part.port === undefined && ['thing', 'box', 'block', 'dot'].includes(part.is) && places.has(part.id) ? [rectOf(part, places.get(part.id)!, px)] : []))
 
 /** 贴着别的东西的说明和新词摆在哪。照先后一样一样挑，先摆好的不会因为后来多了东西又挪地方。 */
 export function tagsOf(parts: readonly ScenePart[], places: Places = placesOf(parts), px = PX): ReadonlyMap<string, Vec> {
@@ -277,7 +284,7 @@ export function tagsOf(parts: readonly ScenePart[], places: Places = placesOf(pa
   for (const part of parts) {
     const host = part.by === undefined ? undefined : parts.find(({ id }) => id === part.by)
     const at = host && places.get(host.id)
-    if (!host || !at) { const own = places.get(part.id); const spot = own && part.is === 'text' ? offLines(part, own, lines, taken, px) : own; if (spot && spot !== own) out.set(part.id, spot); if (spot && part.is !== 'shape' && part.is !== 'solid' && part.is !== 'ware' && part.port === undefined) taken.push(rectOf(part, spot, px)); continue }
+    if (!host || !at) { const own = places.get(part.id); const spot = own && part.is === 'text' ? offLines(part, own, lines, [...taken, ...standing(parts.slice(parts.indexOf(part) + 1), places, px)], px) : own; if (spot && spot !== own) out.set(part.id, spot); if (spot && part.is !== 'shape' && part.is !== 'solid' && part.is !== 'ware' && part.port === undefined) taken.push(rectOf(part, spot, px)); continue }
     const [box, own] = [rectOf(host, at, px), rectOf(part, { x: 0, y: 0 }, px)]
     const gap = part.is === 'word' ? 3.2 : 1.6
     const spots: Record<Side, Vec> = {

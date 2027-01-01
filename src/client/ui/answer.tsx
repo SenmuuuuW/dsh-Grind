@@ -26,12 +26,14 @@ export function Choice({ index, chosen = false, disabled, onPick, children, ...d
 }
 
 /** 回车发送，Shift 加回车换行。发送失败时写好的字留着。 */
-export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = false, autoFocus = false, symbols = false, hand = false, onSend, onDraft, children }: {
+export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = false, autoFocus = false, symbols = false, hand = false, start = '', onSend, onDraft, children }: {
   readonly placeholder: string; readonly send: string; readonly maxLength?: number; readonly disabled?: boolean; readonly autoFocus?: boolean
   /** 这里会写到式子：旁边给一个打数学符号的按钮。 */
   readonly symbols?: boolean
   /** 不方便打字的能手写、放照片，认成文字再发。在白板上写好了来问的，打开时就带着。 */
   readonly hand?: boolean | Written
+  /** 一打开就写在里面的字。 */
+  readonly start?: string
   readonly onSend: (text: string) => Promise<void> | void
   /** 正在写的字，边写边告诉外面。 */
   readonly onDraft?: ((text: string) => void) | undefined
@@ -39,10 +41,12 @@ export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = fals
   readonly children?: ReactNode
 }): ReactNode {
   const brought = typeof hand === 'boolean' ? undefined : hand
-  const [draft, setDraft] = useState(brought?.text ?? '')
+  const [draft, setDraft] = useState(brought?.text ?? start)
   const write = useWriteText()
   const input = useRef<HTMLTextAreaElement | null>(null)
   const [desk, setDesk] = useState((brought?.strokes.length ?? 0) > 0)
+  /** 手写板收起来时上面的字，再打开接着写。 */
+  const ink = useRef(brought?.strokes)
   const [given, setGiven] = useState<File>()
   const text = draft.trim()
   const signs = useSymbols(input, { on: symbols, text: draft, off: disabled })
@@ -75,7 +79,7 @@ export function AnswerRow({ placeholder, send, maxLength = 2000, disabled = fals
   if (hand === false) return row
   return (
     <div className="dt2-write">
-      {desk && <HandDesk disabled={disabled} start={brought?.strokes} given={given} onLeft={setLeft} nudged={nudged} onText={put} onClose={() => setDesk(false)} />}
+      {desk && <HandDesk disabled={disabled} start={ink.current} onKeep={(strokes) => { ink.current = strokes }} given={given} onLeft={setLeft} nudged={nudged} onText={put} onClose={() => { setGiven(undefined); setDesk(false) }} />}
       {row}
     </div>
   )

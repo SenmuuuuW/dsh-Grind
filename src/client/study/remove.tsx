@@ -17,16 +17,16 @@ const settled = async (done: Promise<boolean>): Promise<boolean> => { const ok =
 const putBack = (sessionId: string): void => { void settled(restoreTopic(sessionId)) }
 
 /** 点到外面、按 Esc 就收起来。 */
-export function useDismiss(open: boolean, close: () => void): { current: HTMLDivElement | null } {
+export function useDismiss(open: boolean, close: () => void, onEscape = close): { current: HTMLDivElement | null } {
   const root = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!open) return undefined
     const away = (event: PointerEvent): void => { if (!root.current?.contains(event.target as Node)) close() }
-    const escape = (event: KeyboardEvent): void => { if (event.key === 'Escape') close() }
+    const escape = (event: KeyboardEvent): void => { if (event.key === 'Escape') onEscape() }
     document.addEventListener('pointerdown', away)
     document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape) }
-  }, [open])
+  }, [open, close, onEscape])
   return root
 }
 
@@ -88,16 +88,17 @@ export function GoneRow({ topic }: { readonly topic: StudyTopic }): ReactNode {
 }
 
 const SHOWN_MS = 10_000
-/** 刚删完，底下留一条，点一下就撤销。 */
+/** 刚删完，底下留一条，点一下就撤销。改名、置顶这些没存上，也在这里说。 */
 export function JustRemoved(): ReactNode {
   const copy = useStudyText().removing
-  const { removed, topics } = useStudy()
+  const { removed, unsaved, topics } = useStudy()
   const topic = removed === null ? undefined : topics[removed]
   useEffect(() => {
-    if (removed === null) return undefined
+    if (removed === null && !unsaved) return undefined
     const timer = setTimeout(forgetRemoved, SHOWN_MS)
     return () => clearTimeout(timer)
-  }, [removed])
+  }, [removed, unsaved])
+  if (unsaved) return <p className="dt2-removed dt2-error" role="alert" data-dt2-unsaved="">{copy.unsaved}</p>
   if (!topic?.deletedAt) return null
   return (
     <div className="dt2-removed" role="status">
@@ -111,11 +112,13 @@ export function JustRemoved(): ReactNode {
 /** 从别处打开了一段对话，它那门课已经删掉了：说清楚，也能放回来。 */
 export function GoneBoard({ topic }: { readonly topic: StudyTopic }): ReactNode {
   const copy = useStudyText().removing
+  const { unsaved } = useStudy()
   return (
     <div className="dt2-gone-board" data-dt2-root="gone">
       <style>{STYLES + STUDY_STYLES}</style>
       <p><Line text={copy.goneBoard(topic.title, Math.max(1, daysKept(topic.deletedAt ?? '')))} /></p>
       <button type="button" className="dt2-btn" data-dt2-action="restore" onClick={() => putBack(topic.sessionId)}><Icon name="refresh" size={16} />{copy.back}</button>
+      {unsaved && <p className="dt2-error" role="alert">{copy.unsaved}</p>}
     </div>
   )
 }

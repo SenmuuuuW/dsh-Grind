@@ -117,7 +117,7 @@ export interface JudgeInput {
     readonly misconception?: string;
 }
 export declare function prepareJudgment(probe: Probe, input: JudgeInput, now: string): {
-    verdict: "solid" | "gap" | "partial" | "skipped" | "misconception" | "claimed";
+    verdict: "solid" | "gap" | "partial" | "skipped" | "claimed" | "misconception";
     reason: string;
     at: string;
     misconception?: string | undefined;

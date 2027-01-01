@@ -71,6 +71,11 @@ it('讲法里的示范，就是这节课真的那三段', () => {
   expect(shown).toEqual(real)
 })
 
+it('前面写过的板书缩成一行，标题不露井号', () => {
+  const two = [{ text: '# 分给四个部门\n- 甲：100 台' }, { text: '接着分' }].map(({ text }, i) => ({ id: `s${i + 1}`, kind: 'lesson', title: `第 ${i + 1} 段`, steps: [{ say: '看', do: { type: 'write', id: `w${i}`, text } }] }) as unknown as Segment)
+  const groups = foldBoard(two.map((segment) => ({ segment, step: segment.steps[0]!, index: 0, key: `${segment.id}:0`, part: segment.id }) as Beat))
+  expect(earlierOf(groups, 1).map(({ text }) => text)).toEqual(['**分给四个部门** · 甲：100 台'])
+})
 it('前面写过的板书留在旁边：账补齐了只留补齐的那份，正在补的时候不重复摆', () => {
   const beats = cost.parts.flatMap((part, i) => {
     const steps = part.steps(null, Array.from({ length: i }, () => null))

@@ -78,8 +78,9 @@ export function Today({ now = new Date(), log = true, children }: { readonly now
   const locale = useLocale()
   const { activity } = useStudy()
   const [turns, setTurns] = useState(0)
-  useEffect(() => { void loadActivity() }, [])
   const today = localDay(now)
+  // 过了零点，昨天那一格要重新读
+  useEffect(() => { void loadActivity() }, [today])
   const at = serial(today)
   const tag = locale === 'zh' ? 'zh-CN' : 'en'
   const short = (date: string): string => new Date(`${date}T00:00`).toLocaleDateString(tag, { month: 'long', day: 'numeric' })

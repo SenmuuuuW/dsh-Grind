@@ -166,8 +166,8 @@ export const STYLES = UI_STYLES + LAYOUT_STYLES + CHAT_STYLES + `
 .dt2-ol-viewing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .dt2-ol-warnings { background: var(--dt2-amber-tint); }
 .dt2-ol-warnings ul { margin: 4px 0 0; padding-left: 20px; }
-.dt2-ol-frame { border-radius: 28px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); }
-.dt2-ol-scroll { overflow-x: auto; padding: 14px 16px 18px; container: dt2-ol / inline-size; }
+.dt2-ol-frame { border-radius: 28px; background: var(--dt2-raised); box-shadow: var(--dt2-lift-2); container: dt2-ol / inline-size; }
+.dt2-ol-scroll { overflow-x: auto; padding: 14px 16px 18px; }
 .dt2-ol-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .dt2-ol-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .dt2-ol-col-code { width: 64px; } .dt2-ol-col-tags { width: 30%; } .dt2-ol-col-min { width: 112px; }
@@ -271,10 +271,11 @@ tbody:first-of-type > .dt2-ol-mod-row > * { padding-top: 10px; }
   .dt2-map-canvas { padding: 14px 10px; }
 }
 /* 按路线自己的宽度收窄，不看窗口宽度：右侧栏可以在宽窗口里很窄 */
-@container dt2-ol (max-width: 460px) {
+@container dt2-ol (max-width: 492px) {
+  .dt2-ol-scroll { padding-inline: 10px; } .dt2-ol-table th, .dt2-ol-table td { padding-inline: 6px; }
   .dt2-ol-bar > .dt2-btn-accent { flex: 1 1 100%; }
-  .dt2-ol-col-code { width: 46px; } .dt2-ol-col-tags { width: 25%; } .dt2-ol-col-min { width: 92px; }
-  .dt2-ol-table .dt2-ol-min { padding-left: 0; padding-right: 8px; font-size: 12px; }
+  .dt2-ol-col-code { width: 42px; } .dt2-ol-col-tags { width: 27%; } .dt2-ol-col-min { width: 78px; }
+  .dt2-ol-table .dt2-ol-min { padding-left: 0; padding-right: 6px; font-size: 12px; } .dt2-ol-table .dt2-ol-code { padding-inline: 0; }
   .dt2-ol-table .dt2-ol-mod-title { font-size: 16px; }
   .dt2-ol-why-row .dt2-fact { grid-template-columns: minmax(0, 1fr); }
 }

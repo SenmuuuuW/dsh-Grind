@@ -42,11 +42,12 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         sightline: "sightline";
         linear: "linear";
         linked: "linked";
+        kit: "kit";
     }>;
     parts: z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         kind: z.ZodString;
-    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>;
+    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>;
 }, z.core.$strict>, z.ZodObject<{
     track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
     title: z.ZodOptional<z.ZodString>;
@@ -66,10 +67,10 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     add: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
         kind: z.ZodString;
-    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>>;
     set: z.ZodOptional<z.ZodArray<z.ZodObject<{
         id: z.ZodString;
-    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+    }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>>;
     drop: z.ZodOptional<z.ZodArray<z.ZodString>>;
     compare: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
@@ -584,15 +585,15 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             cpu: "cpu";
             earth: "earth";
             ram: "ram";
+            person: "person";
+            server: "server";
             sun: "sun";
             moon: "moon";
-            person: "person";
             people: "people";
             astronaut: "astronaut";
             torch: "torch";
             laptop: "laptop";
             phone: "phone";
-            server: "server";
             shop: "shop";
             factory: "factory";
             bank: "bank";
@@ -634,6 +635,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             rod: "rod";
             cylinder: "cylinder";
             person: "person";
+            boat: "boat";
             flask: "flask";
             "distilling-flask": "distilling-flask";
             "conical-flask": "conical-flask";
@@ -651,7 +653,6 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             cyclist: "cyclist";
             car: "car";
             cart: "cart";
-            boat: "boat";
         }>>;
         fill: z.ZodOptional<z.ZodNumber>;
         liquid: z.ZodOptional<z.ZodEnum<{
@@ -714,15 +715,15 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             cpu: "cpu";
             earth: "earth";
             ram: "ram";
+            person: "person";
+            server: "server";
             sun: "sun";
             moon: "moon";
-            person: "person";
             people: "people";
             astronaut: "astronaut";
             torch: "torch";
             laptop: "laptop";
             phone: "phone";
-            server: "server";
             shop: "shop";
             factory: "factory";
             bank: "bank";
@@ -764,6 +765,7 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             rod: "rod";
             cylinder: "cylinder";
             person: "person";
+            boat: "boat";
             flask: "flask";
             "distilling-flask": "distilling-flask";
             "conical-flask": "conical-flask";
@@ -781,7 +783,6 @@ export declare const ActionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
             cyclist: "cyclist";
             car: "car";
             cart: "cart";
-            boat: "boat";
         }>>;
         fill: z.ZodOptional<z.ZodNumber>;
         liquid: z.ZodOptional<z.ZodEnum<{
@@ -888,11 +889,12 @@ export declare const StepSchema: z.ZodObject<{
             sightline: "sightline";
             linear: "linear";
             linked: "linked";
+            kit: "kit";
         }>;
         parts: z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             kind: z.ZodString;
-        }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>;
+        }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>;
     }, z.core.$strict>, z.ZodObject<{
         track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
         title: z.ZodOptional<z.ZodString>;
@@ -912,10 +914,10 @@ export declare const StepSchema: z.ZodObject<{
         add: z.ZodOptional<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
             kind: z.ZodString;
-        }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+        }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>>;
         set: z.ZodOptional<z.ZodArray<z.ZodObject<{
             id: z.ZodString;
-        }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+        }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>>;
         drop: z.ZodOptional<z.ZodArray<z.ZodString>>;
         compare: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>, z.ZodObject<{
@@ -1430,15 +1432,15 @@ export declare const StepSchema: z.ZodObject<{
                 cpu: "cpu";
                 earth: "earth";
                 ram: "ram";
+                person: "person";
+                server: "server";
                 sun: "sun";
                 moon: "moon";
-                person: "person";
                 people: "people";
                 astronaut: "astronaut";
                 torch: "torch";
                 laptop: "laptop";
                 phone: "phone";
-                server: "server";
                 shop: "shop";
                 factory: "factory";
                 bank: "bank";
@@ -1480,6 +1482,7 @@ export declare const StepSchema: z.ZodObject<{
                 rod: "rod";
                 cylinder: "cylinder";
                 person: "person";
+                boat: "boat";
                 flask: "flask";
                 "distilling-flask": "distilling-flask";
                 "conical-flask": "conical-flask";
@@ -1497,7 +1500,6 @@ export declare const StepSchema: z.ZodObject<{
                 cyclist: "cyclist";
                 car: "car";
                 cart: "cart";
-                boat: "boat";
             }>>;
             fill: z.ZodOptional<z.ZodNumber>;
             liquid: z.ZodOptional<z.ZodEnum<{
@@ -1560,15 +1562,15 @@ export declare const StepSchema: z.ZodObject<{
                 cpu: "cpu";
                 earth: "earth";
                 ram: "ram";
+                person: "person";
+                server: "server";
                 sun: "sun";
                 moon: "moon";
-                person: "person";
                 people: "people";
                 astronaut: "astronaut";
                 torch: "torch";
                 laptop: "laptop";
                 phone: "phone";
-                server: "server";
                 shop: "shop";
                 factory: "factory";
                 bank: "bank";
@@ -1610,6 +1612,7 @@ export declare const StepSchema: z.ZodObject<{
                 rod: "rod";
                 cylinder: "cylinder";
                 person: "person";
+                boat: "boat";
                 flask: "flask";
                 "distilling-flask": "distilling-flask";
                 "conical-flask": "conical-flask";
@@ -1627,7 +1630,6 @@ export declare const StepSchema: z.ZodObject<{
                 cyclist: "cyclist";
                 car: "car";
                 cart: "cart";
-                boat: "boat";
             }>>;
             fill: z.ZodOptional<z.ZodNumber>;
             liquid: z.ZodOptional<z.ZodEnum<{
@@ -1811,11 +1813,12 @@ export declare const TeachArgsSchema: z.ZodObject<{
                 sightline: "sightline";
                 linear: "linear";
                 linked: "linked";
+                kit: "kit";
             }>;
             parts: z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 kind: z.ZodString;
-            }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>;
+            }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>;
         }, z.core.$strict>, z.ZodObject<{
             track: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
             title: z.ZodOptional<z.ZodString>;
@@ -1835,10 +1838,10 @@ export declare const TeachArgsSchema: z.ZodObject<{
             add: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
                 kind: z.ZodString;
-            }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+            }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>>;
             set: z.ZodOptional<z.ZodArray<z.ZodObject<{
                 id: z.ZodString;
-            }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>]>>>>>;
+            }, z.core.$catchall<z.ZodUnion<readonly [z.ZodNumber, z.ZodString, z.ZodBoolean, z.ZodArray<z.ZodNumber>, z.ZodArray<z.ZodString>, z.ZodArray<z.ZodUnion<readonly [z.ZodNumber, z.ZodString]>>]>>>>>;
             drop: z.ZodOptional<z.ZodArray<z.ZodString>>;
             compare: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strict>, z.ZodObject<{
@@ -2353,15 +2356,15 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     cpu: "cpu";
                     earth: "earth";
                     ram: "ram";
+                    person: "person";
+                    server: "server";
                     sun: "sun";
                     moon: "moon";
-                    person: "person";
                     people: "people";
                     astronaut: "astronaut";
                     torch: "torch";
                     laptop: "laptop";
                     phone: "phone";
-                    server: "server";
                     shop: "shop";
                     factory: "factory";
                     bank: "bank";
@@ -2403,6 +2406,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     rod: "rod";
                     cylinder: "cylinder";
                     person: "person";
+                    boat: "boat";
                     flask: "flask";
                     "distilling-flask": "distilling-flask";
                     "conical-flask": "conical-flask";
@@ -2420,7 +2424,6 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     cyclist: "cyclist";
                     car: "car";
                     cart: "cart";
-                    boat: "boat";
                 }>>;
                 fill: z.ZodOptional<z.ZodNumber>;
                 liquid: z.ZodOptional<z.ZodEnum<{
@@ -2483,15 +2486,15 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     cpu: "cpu";
                     earth: "earth";
                     ram: "ram";
+                    person: "person";
+                    server: "server";
                     sun: "sun";
                     moon: "moon";
-                    person: "person";
                     people: "people";
                     astronaut: "astronaut";
                     torch: "torch";
                     laptop: "laptop";
                     phone: "phone";
-                    server: "server";
                     shop: "shop";
                     factory: "factory";
                     bank: "bank";
@@ -2533,6 +2536,7 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     rod: "rod";
                     cylinder: "cylinder";
                     person: "person";
+                    boat: "boat";
                     flask: "flask";
                     "distilling-flask": "distilling-flask";
                     "conical-flask": "conical-flask";
@@ -2550,7 +2554,6 @@ export declare const TeachArgsSchema: z.ZodObject<{
                     cyclist: "cyclist";
                     car: "car";
                     cart: "cart";
-                    boat: "boat";
                 }>>;
                 fill: z.ZodOptional<z.ZodNumber>;
                 liquid: z.ZodOptional<z.ZodEnum<{
