@@ -1,3 +1,4 @@
+export { runAcpTurn } from './acp.js'
 export { listAntigravityModels, listClaudeModels, listCodexModels, listOpencodeModels, parseAgyModels, parseClaudeCatalog, parseCodexCache, parseOpencodeVerbose } from './catalog.js'
 export { BUILTIN_DRIVERS, antigravityDriver, claudeCodeDriver, codexDriver, customDriver, opencodeDriver } from './drivers.js'
 export { resolveCommand } from './exec.js'

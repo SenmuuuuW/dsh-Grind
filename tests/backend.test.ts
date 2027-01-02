@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { BackendManager, McpBridge, parseAgyModels, parseClaudeCatalog, parseCodexCache, parseOpencodeVerbose, resolveCommand } from '../src/host/backend/index.js'
+import { BackendManager, McpBridge, parseAgyModels, parseClaudeCatalog, parseCodexCache, parseOpencodeVerbose, resolveCommand, runAcpTurn } from '../src/host/backend/index.js'
 import type { AgentDriver, ToolBridge, TurnHooks, TurnInput } from '../src/host/backend/index.js'
 import { Desk } from '../src/host/lecture/desk.js'
 import { boot } from './boot.js'
@@ -356,5 +356,67 @@ describe('BackendManager preemption with Desk', () => {
     )
     expect(claude.models.map((m) => m.id)).toEqual(['my-custom-model', 'fable', 'opus', 'sonnet', 'haiku'])
     expect(claude.defaultEfforts.map((e) => e.id)).toEqual(['low', 'medium', 'high', 'max'])
+  })
+
+  it('runAcpTurn 支持新建会话、session/load 续接、忽略历史回放并只收集当轮回复', async () => {
+    const mockAcp = await writeMockCli(`
+import { createInterface } from 'node:readline'
+const rl = createInterface({ input: process.stdin })
+const write = (obj) => process.stdout.write(JSON.stringify(obj) + '\\n')
+let selectedModel = ''
+let mcpCount = 0
+rl.on('line', (line) => {
+  const msg = JSON.parse(line)
+  if (msg.method === 'initialize') {
+    write({ jsonrpc: '2.0', id: msg.id, result: { agentCapabilities: { loadSession: true } } })
+  } else if (msg.method === 'session/new') {
+    mcpCount = msg.params.mcpServers.length
+    write({ jsonrpc: '2.0', id: msg.id, result: { sessionId: 'acp-s-42' } })
+  } else if (msg.method === 'session/load') {
+    mcpCount = msg.params.mcpServers.length
+    // 模拟 ACP 协议回放历史消息（客户端应忽略，不能拼进本轮回复）
+    write({ jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OLD_HISTORY' } } } })
+    write({ jsonrpc: '2.0', id: msg.id, result: { sessionId: msg.params.sessionId } })
+  } else if (msg.method === 'session/set_model') {
+    selectedModel = msg.params.modelId
+    write({ jsonrpc: '2.0', id: msg.id, result: {} })
+  } else if (msg.method === 'session/prompt') {
+    write({ jsonrpc: '2.0', method: 'session/update', params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'reply:' + selectedModel + ':' + mcpCount + ':' + msg.params.prompt[0].text } } } })
+    write({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } })
+  }
+})
+`)
+    const ids: string[] = []
+    const ac = new AbortController()
+    const first = await runAcpTurn({
+      driverName: 'Mock ACP',
+      command: mockAcp,
+      args: [],
+      cwd: process.cwd(),
+      mcpUrl: 'http://127.0.0.1:9999/mcp/s1',
+      mcpToken: 'tok',
+      prompt: 'turn1',
+      model: 'gemini-4-neon-high',
+      signal: ac.signal,
+      onExternalSessionId: (id) => ids.push(id),
+    })
+    expect(first).toEqual({ text: 'reply:gemini-4-neon-high:1:turn1', externalSessionId: 'acp-s-42' })
+    expect(ids).toEqual(['acp-s-42'])
+
+    const second = await runAcpTurn({
+      driverName: 'Mock ACP',
+      command: mockAcp,
+      args: [],
+      cwd: process.cwd(),
+      mcpUrl: 'http://127.0.0.1:9999/mcp/s1',
+      mcpToken: 'tok',
+      prompt: 'turn2',
+      externalSessionId: 'acp-s-42',
+      model: 'gemini-4-neon-high',
+      signal: ac.signal,
+      onExternalSessionId: (id) => ids.push(id),
+    })
+    expect(second.text).toBe('reply:gemini-4-neon-high:1:turn2')
+    expect(second.text).not.toContain('OLD_HISTORY')
   })
 })

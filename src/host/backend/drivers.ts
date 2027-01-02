@@ -4,11 +4,9 @@
  * 默认收紧 Coding Agent 的内置工具权限（如 Claude `--tools ""` + `--strict-mcp-config`、Codex `--sandbox read-only`、
  * Antigravity `--sandbox`、OpenCode 拒绝 bash/edit/write），仅允许调用 Grind 暴露的环回 MCP 教学工具。
  */
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-
 import { BACKEND_NAMES } from '../../model/backend.js'
 import type { BackendId } from '../../model/backend.js'
+import { runAcpTurn } from './acp.js'
 import { listAntigravityModels, listClaudeModels, listCodexModels, listOpencodeModels } from './catalog.js'
 import { detectCli, failIfNonZero, formatTurnPrompt, parseJsonLine, runSubprocess } from './exec.js'
 import type { AgentDriver, DriverDetectResult, TurnHooks, TurnInput, TurnResult } from './types.js'
@@ -122,56 +120,25 @@ export const antigravityDriver: AgentDriver = {
   id: 'antigravity',
   name: BACKEND_NAMES.antigravity,
   command: 'agy',
-  supportsEffort: true,
+  supportsEffort: false,
   supportsResume: true,
   detect: (customCommand) => detectCli('agy', customCommand),
   listModels: (customCommand) => listAntigravityModels(customCommand),
   async runTurn(input: TurnInput, hooks: TurnHooks): Promise<TurnResult> {
     const exe = input.choice.command?.trim() || 'agy'
-    const settingsPath = join(hooks.tempDir, 'agy-settings.json')
-    await writeFile(settingsPath, JSON.stringify({
-      mcpServers: {
-        dsh_grind: {
-          type: 'http',
-          url: hooks.mcpUrl,
-          headers: { Authorization: `Bearer ${hooks.mcpToken}` },
-        },
-      },
-    }), { mode: 0o600 })
-
-    const args: string[] = [
-      '--print',
-      '--output-format', 'stream-json',
-      '--disable-slash-commands',
-      '--sandbox',
-      '--settings', settingsPath,
-    ]
-    if (hooks.externalSessionId) args.push('--resume', hooks.externalSessionId)
-    if (input.choice.model) args.push('--model', input.choice.model)
-    if (input.choice.effort) args.push('--effort', input.choice.effort)
-
-    let conversationId = hooks.externalSessionId
-    let text = ''
-    const { stdout, stderr, code } = await runSubprocess({
+    return runAcpTurn({
+      driverName: antigravityDriver.name,
       command: exe,
-      args,
+      args: ['acp', '--sandbox', '--dangerously-skip-permissions'],
       cwd: input.cwd,
-      stdin: formatTurnPrompt(input, !hooks.externalSessionId),
+      mcpUrl: hooks.mcpUrl,
+      mcpToken: hooks.mcpToken,
+      prompt: formatTurnPrompt(input, !hooks.externalSessionId),
+      externalSessionId: hooks.externalSessionId,
+      model: input.choice.model,
       signal: hooks.signal,
-      onLine: (line) => {
-        const obj = parseJsonLine(line)
-        if (!obj) return
-        const foundId = [obj.conversation_id, obj.conversationId, obj.session_id, obj.sessionId].find((v): v is string => typeof v === 'string' && v.length > 0)
-        if (foundId) {
-          conversationId = foundId
-          hooks.onExternalSessionId(foundId)
-        }
-        if (typeof obj.result === 'string') text = obj.result
-        else if (obj.type === 'text' && typeof obj.text === 'string') text += obj.text
-      },
+      onExternalSessionId: hooks.onExternalSessionId,
     })
-    failIfNonZero(antigravityDriver.name, code, stderr, stdout)
-    return { text: text || stdout.trim(), ...(conversationId === undefined ? {} : { externalSessionId: conversationId }) }
   },
 }
 
