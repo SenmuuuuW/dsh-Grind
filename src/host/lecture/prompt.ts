@@ -19,22 +19,32 @@ declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap { 'whiteboard-lecture': { readonly kind: 'whiteboard-lecture'; readonly said?: Said } }
 }
 
+export function lectureProtocolText(store: LectureStore, sessionId: string): string {
+  const view = store.view(sessionId)
+  return view ? [LECTURE_PROTOCOL, LIVE_BOARD, voiceFor(view.lecture.locale)].filter(Boolean).join('\n\n') : ''
+}
+
+export function lectureStateText(store: LectureStore, sessionId: string): string {
+  const source = store.view(sessionId)
+  if (!source) return ''
+  const view = handFrame(source)
+  return stateSummary(view, undefined, false) + demosFor(view, undefined, undefined)
+}
+
 export function registerPrompt(
   systemPrompt: Pick<SystemPrompt, 'section' | 'context'>, store: LectureStore, isActive: (sessionId: string) => boolean = () => true,
 ): () => void {
-  const viewOf = (assembly: { agent?: { id?: unknown } | undefined }): LectureView | undefined => {
+  const idOf = (assembly: { agent?: { id?: unknown } | undefined }): string | undefined => {
     const id = String(assembly.agent?.id ?? '')
-    return isActive(id) ? store.view(id) : undefined
+    return isActive(id) ? id : undefined
   }
   const disposeSection = systemPrompt.section({
     name: 'whiteboard-lecture:protocol', order: 660, interpolate: false,
-    text: (assembly) => { const view = viewOf(assembly); return view ? [LECTURE_PROTOCOL, LIVE_BOARD, voiceFor(view.lecture.locale)].filter(Boolean).join('\n\n') : '' },
+    text: (assembly) => { const id = idOf(assembly); return id === undefined ? '' : lectureProtocolText(store, id) },
   })
   const disposeContext = systemPrompt.context({
     name: 'whiteboard-lecture:state', order: 260, interpolate: false,
-    text: (assembly) => { const source = viewOf(assembly); if(!source)return ''
-      const view=handFrame(source)
-      return stateSummary(view, undefined, false) + demosFor(view, undefined, undefined) },
+    text: (assembly) => { const id = idOf(assembly); return id === undefined ? '' : lectureStateText(store, id) },
   })
   return () => { disposeContext(); disposeSection() }
 }

@@ -18,6 +18,7 @@ import type {} from '@deepseek-ai/dsh-system-prompt'
 import type {} from '@deepseek-ai/dsh-tools'
 
 import { ACTIVITY_DOMAIN, openActivity } from './activity.js'
+import { BackendManager, createPromptProvider, createToolBridge, openBackendRoom, type RegistryLike } from './backend/index.js'
 import { mountBoardSignal } from './board-signal.js'
 import { bookSide } from './book/mount.js'
 import { attachAnswerCapture } from './capture.js'
@@ -30,16 +31,15 @@ import { AskEfforts } from './lecture/effort.js'
 import { registerLectureHttp, registerSoundHttp } from './lecture/mount.js'
 import { forgetBackup, MoveIn } from './move-in.js'
 import { openPictures } from './lecture/pictures.js'
-import { registerPrompt as registerLecturePrompt, wake as wakeLecturer } from './lecture/prompt.js'
+import { registerPrompt as registerLecturePrompt } from './lecture/prompt.js'
 import { mountSignal as mountLectureSignal } from './lecture/signal.js'
 import { DOMAIN_NAME as LECTURE_DOMAIN, openLectureStore, type LectureStore } from './lecture/store.js'
 import { createRegistry as createLectureRegistry } from './lecture/tools.js'
 import { openRecall, RECALL_DOMAIN, type Recall } from './recall.js'
 import { OwnModels } from './own-model.js'
-import { openRoom } from './room.js'
 import { DTUTOR_DOMAIN_NAME, openDtutorStore, type DtutorStore } from './store.js'
 import { ASK_INSTEAD, openStudy, STUDY_DOMAIN_NAME, type Study } from './study.js'
-import { isTutorRunning, promptSession, registerTutorPrompt, type SystemPromptLike } from './tutor/prompt.js'
+import { registerTutorPrompt, type SystemPromptLike } from './tutor/prompt.js'
 import { watchStalls, watchTurns } from './turns.js'
 import { createTutorRegistry } from './tutor/tools.js'
 import { hostUpdates } from './update.js'
@@ -73,7 +73,9 @@ export async function apply(ctx: Context): Promise<void> {
       return undefined
     }
   }
-  const running = (sessionId: string): boolean => isTutorRunning(ctx, sessionId)
+  const toolRegistries: Array<RegistryLike | undefined> = []
+  const backend = await new BackendManager(ctx, createToolBridge(ctx, () => toolRegistries)).open()
+  const running = (sessionId: string): boolean => backend.isRunning(sessionId)
   const [pictures, models] = await Promise.all([openPictures(ctx), new OwnModels(ctx).open()])
 
   const store = await open<DtutorStore>(DTUTOR_DOMAIN_NAME, 'Plugin loaded inert.', () => openDtutorStore(facility))
@@ -83,38 +85,38 @@ export async function apply(ctx: Context): Promise<void> {
   const activity = await open(ACTIVITY_DOMAIN, 'Daily activity is not recorded.', () => openActivity(facility, (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the daily activity: ${String(error)}`)))
   const study = await open<Study>(STUDY_DOMAIN_NAME, 'Plugin loaded inert.', () => openStudy(facility, {
     tutor: store, lecture, course, activity, running,
-    stop: (sessionId) => ctx.get('agents')?.get(sessionId as never)?.cancel({ kind: 'user' }), forget: async (sessionId) => { models.forget(sessionId); await recall?.forget(sessionId); await forgetBackup(sessionId) }, carry: async (from, to) => recall?.carry(from, to),
+    stop: (sessionId) => backend.cancel(sessionId), forget: async (sessionId) => { backend.forget(sessionId); models.forget(sessionId); await recall?.forget(sessionId); await forgetBackup(sessionId) }, carry: async (from, to) => { backend.carry(from, to); return recall?.carry(from, to) },
     onSaveError: (error) => ctx.logger.warn(`[diagnostic-tutor] could not save the learning mode: ${String(error)}`),
   }))
   if (!study) return
   const recall: Recall | undefined = await open(RECALL_DOMAIN, 'Daily recall is off.', () => openRecall(facility, { course, topic: (id) => study.topic(id), onAnswer: () => activity?.add('answers') }))
-  const reviewing = (sessionId: string): boolean => study.active(sessionId) === 'review'
-  const teaching = (sessionId: string): boolean => study.active(sessionId) === 'teach'
-  const coursing = (sessionId: string): boolean => study.active(sessionId) === 'course'
+  const [reviewing, teaching, coursing] = (['review', 'teach', 'course'] as const).map((m) => (id: string) => study.active(id) === m) as [(id: string) => boolean, (id: string) => boolean, (id: string) => boolean]
   const desk = new Desk()
+  backend.setDesk(desk)
   const efforts: AskEfforts | undefined = lecture && await new AskEfforts(ctx, lecture, models, (id) => side?.store.view(id)?.course.open).load()
   const side: CourseSide | undefined = course && {
     store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course, undefined, () => models.own),
-    wake: (sessionId, text, waits, said) => study.during(sessionId, 'course', () => wakeLecturer(ctx, sessionId, text, { midTurn: coursing(sessionId), waits, said, desk, efforts })),
+    wake: (sessionId, text, waits, said) => study.during(sessionId, 'course', () => backend.wake(sessionId, text, { mode: 'course', midTurn: coursing(sessionId), waits, said, desk, efforts })),
     onAnswer: (count) => activity?.add('answers', count), title: (id) => study.topic(id)?.title, settled: (...at) => recall?.settled(...at) ?? false,
   }
+  backend.setPromptProvider(createPromptProvider({ store, course, lecture, settled: (...at) => recall?.settled(...at) ?? false }))
 
-  for (const watch of [() => watchTurns(ctx, study, desk), () => watchStalls(ctx, (sessionId) => study.active(sessionId) !== undefined)]) ctx.effect(watch); if (side) registerGrindCommand(ctx)
+  for (const watch of [() => watchTurns(ctx, study, desk, backend), () => watchStalls(ctx, (sessionId) => study.active(sessionId) !== undefined)]) ctx.effect(watch); if (side) registerGrindCommand(ctx)
   const moving = new MoveIn(ctx, study, running)
   moving.start()
   withService(ctx, 'webServer', (target, value) => {
     const server = value as WebServerLike
-    target.effect(() => registerStudyHttp(server, study, recall, async (workspaceId) => openRoom(ctx, workspaceId, await models.forCourse()), () => moving.settled(), hostUpdates(ctx), models))
+    target.effect(() => registerStudyHttp(server, study, recall, (workspaceId) => openBackendRoom(ctx, workspaceId, models, backend), () => moving.settled(), hostUpdates(ctx), models, backend))
     target.effect(() => registerSoundHttp(ctx, server))
     target.effect(() => registerHttp(server, {
       store,
       tutorRunning: running,
       prompt: (sessionId, text, said) => {
-        const go = (): ReturnType<typeof promptSession> => promptSession(ctx, sessionId, text, said, models)
+        const go = () => (sessionId ? backend.wake(sessionId, text, { mode: 'review', said, models }) : { prompted: false, reason: 'no sessionId supplied' })
         return sessionId ? study.during(sessionId, 'review', go) : go()
       },
     }))
-    if (lecture) target.effect(() => registerLectureHttp(ctx, server, { store: lecture, pictures, running, study, desk, efforts, course: side, onStudied: (what) => activity?.add(what) }))
+    if (lecture) target.effect(() => registerLectureHttp(ctx, server, { store: lecture, pictures, running, study, desk, efforts, backend, course: side, onStudied: (what) => activity?.add(what) }))
     if (side) target.effect(() => registerCourseHttp(ctx, server, side))
     ctx.logger.debug(`[diagnostic-tutor] HTTP API mounted at ${API_PREFIX}`)
   })
@@ -129,21 +131,18 @@ export async function apply(ctx: Context): Promise<void> {
 
   mountBoardSignal(ctx)
   mountLectureSignal(ctx)
-
   // 入队时绑定题目，pre-step 中等待作答写入
   ctx.effect(() => attachAnswerCapture(ctx, store, reviewing))
-
   const registry = createTutorRegistry(ctx, store, reviewing)
-  if (lecture) ctx.effect(() => tools.include(createLectureRegistry(ctx, lecture, (id) => teaching(id) || coursing(id), side && courseRoute(side), pictures, efforts)))
-  if (side) ctx.effect(() => tools.include(courseTools(ctx, side)))
+  const lectureReg = lecture && createLectureRegistry(ctx, lecture, (id) => teaching(id) || coursing(id), side && courseRoute(side), pictures, efforts)
+  const courseReg = side && courseTools(ctx, side)
+  toolRegistries.push(courseReg, lectureReg, registry)
+  if (lectureReg) ctx.effect(() => tools.include(lectureReg))
+  if (courseReg) ctx.effect(() => tools.include(courseReg))
   ctx.effect(() => {
     const disposeRegistry = tools.include(registry)
     const disposeAskGuard = tools.guard?.(({ name, agent }) => (name === 'ask_user_question' && agent !== undefined ? ASK_INSTEAD[study.active(String(agent.id)) ?? 'teach'] : undefined))
-    return () => {
-      disposeAskGuard?.()
-      disposeRegistry()
-    }
+    return () => { disposeAskGuard?.(); disposeRegistry() }
   })
-
   ctx.logger.debug(`[diagnostic-tutor] v2 ready — domain "${store.name}", ${registry.getAll().length} tools registered`)
 }

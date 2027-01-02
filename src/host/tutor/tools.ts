@@ -32,6 +32,7 @@ import { normalizeModelText } from '../../model/text.js'
 import { isConceptCovered, nextHint } from '../../model/derive.js'
 import type { GoalView } from '../../model/derive.js'
 import type { DtutorStore, MapOp } from '../store.js'
+import { isVirtualAgent } from '../backend/types.js'
 import { ToolFailureGuard } from './guard.js'
 import { REPLAN_PREREQUISITE_HINT } from './protocol.js'
 import { BLUEPRINT_DESCRIPTION, BlueprintArgsSchema, presentBlueprint, runBlueprint } from './blueprint-tool.js'
@@ -211,7 +212,7 @@ export function createTutorRegistry(
   ctx.on('session/disposed', session => guard.clearSession(session.id))
   // 同一个会话也可能切到教学模式，那时这组工具要收起来
   const linkOf = (scope: ScopeKey): SessionLink | undefined => {
-    const link = links.get(scope)
+    const link = links.get(scope) ?? (isVirtualAgent(scope) ? store.getSessionLink(String((scope as Agent).id)) : undefined)
     return link && isActive(link.sessionId) ? link : undefined
   }
   const definitions = createTutorTools(store, linkOf, guard)

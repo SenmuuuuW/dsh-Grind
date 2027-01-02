@@ -35,6 +35,7 @@ afterEach(async () => {
 async function bootHarness() {
   const dir = await mkdtemp(join(tmpdir(), 'dtutor-pc-'))
   cleanupDirs.push(dir)
+  process.env.DSH_HOME = dir
   const ctx = new Context()
   activeContexts.push(ctx)
   await ctx.plugin(Storage)

@@ -2,6 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 
 import { splitKey } from '../../model/course/types.js'
+import type { BackendManager } from '../backend/manager.js'
 import { mendsOf, wrongAgain } from '../course/again.js'
 import { prepareAfter } from '../course/ahead.js'
 import type { CourseSide } from '../course/mount.js'
@@ -25,12 +26,13 @@ export function registerSoundHttp(ctx: Context, server: WebServerLike): () => vo
   return () => { for (const dispose of disposers) dispose() }
 }
 
-export function registerLectureHttp(ctx: Context, server: WebServerLike, { study, desk, course, pictures, efforts, ...deps }: Pick<HttpDeps, 'store' | 'running' | 'onStudied'> & {
+export function registerLectureHttp(ctx: Context, server: WebServerLike, { study, desk, course, pictures, efforts, backend, ...deps }: Pick<HttpDeps, 'store' | 'running' | 'onStudied'> & {
   readonly study: Study
   readonly desk: Desk
   readonly course: CourseSide | undefined
   readonly pictures: Pictures
   readonly efforts?: AskEfforts | undefined
+  readonly backend?: BackendManager | undefined
 }): () => void {
   const handler = createHandler({
     ...deps, efforts,
@@ -50,7 +52,9 @@ export function registerLectureHttp(ctx: Context, server: WebServerLike, { study
     wake: (key, text, waits, said) => {
       const { sessionId, lessonId } = splitKey(key)
       if (lessonId !== undefined && course) return course.wake(sessionId, text, waits, said)
-      return study.during(sessionId, 'teach', () => wake(ctx, sessionId, text, { midTurn: study.active(sessionId) === 'teach', waits, said, desk, efforts }))
+      return study.during(sessionId, 'teach', () => (backend
+        ? backend.wake(sessionId, text, { mode: 'teach', midTurn: study.active(sessionId) === 'teach', waits, said, desk, efforts })
+        : wake(ctx, sessionId, text, { midTurn: study.active(sessionId) === 'teach', waits, said, desk, efforts })))
     },
   })
   const disposers = [
@@ -59,6 +63,9 @@ export function registerLectureHttp(ctx: Context, server: WebServerLike, { study
     ctx.on('session/event', (session, event) => {
       if (event.type === 'turn/end' && event.data.reason?.kind === 'completed') handler.ended(String(session.id))
     }),
+    ...(backend ? [backend.onEvent((event) => {
+      if (event.type === 'turn/end' && event.reason === 'completed') handler.ended(event.sessionId)
+    })] : []),
     ctx.on('session/disposed', session => handler.forget(String(session.id))),
   ]
   return () => { for (const dispose of disposers) dispose() }
