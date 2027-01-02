@@ -20,6 +20,7 @@ import { AskArgsSchema, GaugeArgsSchema, PlanArgsSchema, QuizArgsSchema, SortArg
 import { within } from '../../model/book/types.js'
 import { timingNote } from '../../model/course/schedule.js'
 import type { Course, CourseView } from '../../model/course/types.js'
+import { isVirtualAgent } from '../backend/types.js'
 import { withMissed } from '../book/exam.js'
 import type { Books } from '../book/shelf.js'
 import { toSpec, unwrap } from '../lecture/tool-spec.js'
@@ -154,7 +155,10 @@ export function createCourseRegistry(
 ): Pick<ToolRegistry, 'get' | 'getAll'> {
   const linked = new WeakSet<ScopeKey>()
   const refresh = (agent: Agent): void => { if (store.has(String(agent.id))) linked.add(agent); else linked.delete(agent) }
-  const teaching = (scope: ScopeKey): boolean => linked.has(scope) && isActive(String((scope as Agent).id))
+  const teaching = (scope: ScopeKey): boolean => {
+    const id = String((scope as Agent).id)
+    return (linked.has(scope) || (isVirtualAgent(scope) && store.has(id))) && isActive(id)
+  }
   ctx.on('agent/created', ({ agent }) => { refresh(agent); return undefined })
   ctx.on('domain/changed', ({ domain, table, key }) => {
     if (domain !== COURSE_DOMAIN || table !== 'courses') return

@@ -114,3 +114,47 @@ it('没读到、没存上都说出来，能再试', async () => {
   expect($('[role="status"]').textContent).toBe('没存上，请再选一次。')
   expect(valueOf('model')).toBe('')
 })
+
+it('支持在弹窗里切换底层外部 Agent CLI 后端并保存自定义模型与档位', async () => {
+  let currentBackend: { id: string; model?: string; effort?: string } = { id: 'dsh' }
+  const backendPosts: unknown[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/backend/choices')) {
+      return Response.json({
+        ok: true,
+        current: currentBackend,
+        backends: [
+          { id: 'dsh', name: 'DSH', command: 'dsh', available: true, supportsEffort: true, supportsResume: true },
+          { id: 'claude-code', name: 'Claude Code CLI', command: 'claude', available: true, version: '2.1.0', supportsEffort: true, supportsResume: true },
+          { id: 'codex', name: 'Codex CLI', command: 'codex', available: false, supportsEffort: true, supportsResume: true },
+        ],
+      })
+    }
+    if (url.endsWith('/backend')) {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { backend: { id: string; model?: string; effort?: string } }
+        backendPosts.push(body.backend)
+        currentBackend = body.backend
+      }
+      return Response.json({ ok: true, current: currentBackend })
+    }
+    if (url.endsWith('/choices')) return Response.json({ ok: true, ...CHOICES, own })
+    return Response.json({ ok: true, own })
+  }))
+
+  await show()
+  await open()
+  expect(labelOf('backend')).toBe('DSH 内置 Agent')
+
+  await choose('backend', 'claude-code')
+  expect(backendPosts).toEqual([{ id: 'claude-code' }])
+  expect($('[data-dt2-action="model"]').textContent).toBe('模型：Claude Code CLI')
+  expect(document.querySelector('[data-dt2-input="model"]')).toBeNull()
+
+  await choose('backend-effort', 'high')
+  await act(async () => { $('[data-dt2-action="save-backend"]').click() })
+  expect(backendPosts.at(-1)).toEqual({ id: 'claude-code', effort: 'high' })
+
+  await choose('backend', 'dsh')
+  expect($('[data-dt2-action="model"]').textContent).toBe('模型：跟着 DSH')
+})

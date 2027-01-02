@@ -31,6 +31,19 @@ declare module '@deepseek-ai/dsh-llm/types' {
 
 export type SystemPromptLike = Pick<SystemPrompt, 'section' | 'context'>
 
+export function tutorProtocolText(store: DtutorStore, sessionId: string): string {
+  return store.getGoalForSession(sessionId) === undefined ? '' : TUTOR_PROTOCOL
+}
+
+export function tutorStateText(store: DtutorStore, sessionId: string): string {
+  const view = store.goalViewForSession(sessionId)
+  if (view === undefined) return ''
+  const silentCount = store.getTutorSilentCount(sessionId)
+  return silentCount > 0
+    ? formatContextSummary(view, { silentTurnCount: silentCount })
+    : formatContextSummary(view)
+}
+
 /** 在宿主 SystemPrompt 服务上挂接按会话门控的教学协议与逐步状态摘要。 */
 export function registerTutorPrompt(
   systemPrompt: SystemPromptLike, store: DtutorStore, isActive: (sessionId: string) => boolean = () => true,
@@ -41,8 +54,8 @@ export function registerTutorPrompt(
     interpolate: false,
     text: (assemblyCtx) => {
       const sessionId = assemblyCtx.agent?.id === undefined ? undefined : String(assemblyCtx.agent.id)
-      if (sessionId === undefined || !isActive(sessionId) || store.getGoalForSession(sessionId) === undefined) return ''
-      return TUTOR_PROTOCOL
+      if (sessionId === undefined || !isActive(sessionId)) return ''
+      return tutorProtocolText(store, sessionId)
     },
   })
 
@@ -53,12 +66,7 @@ export function registerTutorPrompt(
     text: (assemblyCtx) => {
       const sessionId = assemblyCtx.agent?.id === undefined ? undefined : String(assemblyCtx.agent.id)
       if (sessionId === undefined || !isActive(sessionId)) return ''
-      const view = store.goalViewForSession(sessionId)
-      if (view === undefined) return ''
-      const silentCount = store.getTutorSilentCount(sessionId)
-      return silentCount > 0
-        ? formatContextSummary(view, { silentTurnCount: silentCount })
-        : formatContextSummary(view)
+      return tutorStateText(store, sessionId)
     },
   })
 

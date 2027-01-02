@@ -45,17 +45,21 @@ export function workspaceDirectory(ctx: Context, workspaceId: string): string | 
   return path ?? (defaultEnvironmentId === undefined ? undefined : registry?.environments?.mainDirectory(defaultEnvironmentId))
 }
 
-/** `own`：学习者单独给 DSH-Grind 选的模型。没有就用 DSH 的默认模型，档位也照它的。 */
-export async function openRoom(ctx: Context, workspaceId: string, own?: ModelPick): Promise<string> {
-  return openRoomAt(ctx, workspaceDirectory(ctx, workspaceId), own)
+/** `own`：学习者单独给 DSH-Grind 选的模型。没有就用 DSH 的默认模型，档位也照它的。`external` 为真时允许在宿主未配默认模型时仍生成独立课程编号。 */
+export async function openRoom(ctx: Context, workspaceId: string, own?: ModelPick, external = false): Promise<string> {
+  return openRoomAt(ctx, workspaceDirectory(ctx, workspaceId), own, external)
 }
 
-export async function openRoomAt(ctx: Context, cwd: string | undefined, own?: ModelPick): Promise<string> {
+export async function openRoomAt(ctx: Context, cwd: string | undefined, own?: ModelPick, external = false): Promise<string> {
   const service = <T>(name: string): T | undefined => (ctx.get as (name: string) => unknown)(name) as T | undefined
   // 谁建的对话，谁一停就跟着从列表里撤掉。用根上的来建，更新插件时课还在（rc.5 `agents.create` 归调用的那个上下文）
   const agents = (ctx as { readonly [ROOT]?: Context })[ROOT]?.get('agents') ?? ctx.get('agents')
   const model = (own ?? service<DefaultModel>('agentDefaultModel')?.currentSelection()) as ModelSelection | undefined
-  if (!agents || cwd === undefined || !model) throw new NoRoomError('this host cannot give a course its own conversation')
+  if (cwd === undefined) throw new NoRoomError('this host cannot give a course its own conversation')
+  if (!agents || !model) {
+    if (external) return `session-${randomUUID()}`
+    throw new NoRoomError('this host cannot give a course its own conversation')
+  }
   const presets = service<Presets>('agentPresets')
   const preset = await presetFor(presets)
   const { agent } = await agents.create({

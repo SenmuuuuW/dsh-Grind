@@ -123,7 +123,7 @@ function Composer({ first, over }: { readonly first: boolean; readonly over: boo
         </fieldset>
         {over && <DropHere />}
       </form>
-      {startError !== null && <p className="dt2-error" role="alert">{{ 'no-workspace': copy.noWorkspace, 'model-gone': copy.model.startGone, 'material-gone': copy.startGone, slow: copy.startSlow, failed: copy.startFailed, ...sharedText(locale).trouble }[startError]}{startError === 'failed' && startWhy && <small>{copy.startWhy(startWhy)}</small>}</p>}
+      {startError !== null && <p className="dt2-error" role="alert">{{ 'no-workspace': copy.noWorkspace, 'model-gone': copy.model.startGone, 'backend-unavailable': copy.model.backendGone, 'material-gone': copy.startGone, slow: copy.startSlow, failed: copy.startFailed, ...sharedText(locale).trouble }[startError]}{startError === 'failed' && startWhy && <small>{copy.startWhy(startWhy)}</small>}</p>}
       {/* 没上过课的人先看见试听：不用等，也不用想题目。听过了就让给现成的主题 */}
       {first && !sampled && <SampleCard quiet />}
       {first && papers === 'none' && copy.ideas[draft.kind].length > 0 && (

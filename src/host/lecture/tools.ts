@@ -44,6 +44,7 @@ import { createListenTool } from './listen-tool.js'
 import { mendAction, mendPour, mendQuestion } from './mend.js'
 import { mixedAsk } from './mix.js'
 import { salvageFixes } from '../../model/lecture/ask.js'
+import { isVirtualAgent } from '../backend/types.js'
 import { hasLooked } from '../book/looked.js'
 import type { Pictures } from './pictures.js'
 import { createPictureTool } from './pictures-tool.js'
@@ -367,12 +368,11 @@ export function createTeachTool(store: LectureStore, isLinked: (agent: Agent | u
 }
 
 /** 按会话开放工具：宿主问「这个 Agent 有哪些工具」时，没开课或不在教学模式的会话得到空列表。 */
-export function createRegistry(
-  ctx: Context, store: LectureStore, isActive: (sessionId: string) => boolean = () => true, course?: TeachRoute, pictures?: Pictures, efforts?: Pick<AskEfforts, 'settle'>,
-): Pick<ToolRegistry, 'get' | 'getAll'> {
+export function createRegistry(ctx: Context, store: LectureStore, isActive: (sessionId: string) => boolean = () => true, course?: TeachRoute, pictures?: Pictures, efforts?: Pick<AskEfforts, 'settle'>): Pick<ToolRegistry, 'get' | 'getAll'> {
   const lectures = new WeakMap<ScopeKey, string>()
   const refresh = (agent: Agent): void => { const id = String(agent.id); if (store.has(id) || course?.has(id)) lectures.set(agent, id); else lectures.delete(agent) }
-  const teaching = (scope: ScopeKey): boolean => { const id = lectures.get(scope); return id !== undefined && isActive(id) }
+  const idOf = (scope: ScopeKey): string | undefined => lectures.get(scope) ?? (isVirtualAgent(scope) && (store.has(String((scope as Agent).id)) || course?.has(String((scope as Agent).id))) ? String((scope as Agent).id) : undefined)
+  const teaching = (scope: ScopeKey): boolean => { const id = idOf(scope); return id !== undefined && isActive(id) }
   ctx.on('agent/created', ({ agent }) => { refresh(agent); return undefined })
   ctx.on('domain/changed', ({ domain, table, key }) => {
     if (!(domain === 'wblecture' && table === 'lectures') && !(domain === 'dtcourse' && table === 'courses')) return
@@ -380,19 +380,14 @@ export function createRegistry(
     if (agent) refresh(agent)
   })
   for (const agent of ctx.get('agents')?.list() ?? []) refresh(agent)
-
   const linked = (agent: Agent | undefined): boolean => agent !== undefined && teaching(agent)
   const teach = createTeachTool(store, linked, course, pictures, efforts)
   /** 这个会话正开着的那块白板。一门课里还没打开哪一节，就没有。 */
   const boardOf = (id: string): string | undefined => { if (course?.has(id) !== true) return id; try { return course.keyOf(id, undefined) } catch { return undefined } }
   const find = pictures && createPictureTool(ctx, pictures, linked, (id) => boardOf(id) ?? id)
-  const listen = createListenTool(store, linked, boardOf, (id) => {
-    // 听完了：下一步起换回这门课原来的推理等级
-    efforts?.settle(id)
-    return course?.has(id) === true ? course.hint(id) : nextHint(store.need(id))
-  })
+  const listen = createListenTool(store, linked, boardOf, (id) => { efforts?.settle(id); return course?.has(id) === true ? course.hint(id) : nextHint(store.need(id)) })
   /** 学习者刚讲完、等着导师听的时候，才给听讲的工具。 */
-  const telling = (scope: ScopeKey): boolean => { const board = boardOf(lectures.get(scope) ?? ''); const view = board === undefined ? undefined : store.view(board); return view !== undefined && openRetell(view.lecture) !== undefined }
+  const telling = (scope: ScopeKey): boolean => { const board = boardOf(idOf(scope) ?? ''); const view = board === undefined ? undefined : store.view(board); return view !== undefined && openRetell(view.lecture) !== undefined }
   // 学习者把网上找图关掉了，导师就看不到找图的工具
   const getAll = (scope?: ScopeKey): ToolDefinition[] => (scope === undefined || teaching(scope) ? [teach, ...(find && pictures.on ? [find] : []), ...(scope !== undefined && telling(scope) ? [listen] : [])] : [])
   return { getAll, get: (name, scope) => getAll(scope).find((tool) => tool.name === name) }

@@ -325,10 +325,10 @@ function titleOf({ names, chapter, papers, exams, books, articles }: NonNullable
   const copy = bookText(getLocale())
   return articles.length > 0 ? copy.article.title(articles) : exams.length > 0 ? copy.examTitle(names, papers, books.length > 0) : copy.title(names, chapter)
 }
-type StartTrouble = 'no-workspace' | 'model-gone' | 'material-gone' | 'slow' | 'failed'
+type StartTrouble = 'no-workspace' | 'model-gone' | 'backend-unavailable' | 'material-gone' | 'slow' | 'failed'
 function troubleOf(error: unknown): { startError: StartTrouble; startWhy: string | null } {
   const code = error instanceof ApiError ? error.code : undefined
-  const known = error instanceof NoWorkspaceError ? 'no-workspace' : code === 'model-gone' ? code : code === 'not-found' && /on this computer$/.test((error as Error).message) ? 'material-gone' : (error as Error | undefined)?.name === 'AbortError' ? 'slow' : undefined
+  const known = error instanceof NoWorkspaceError ? 'no-workspace' : code === 'model-gone' || code === 'backend-unavailable' ? code : code === 'not-found' && /on this computer$/.test((error as Error).message) ? 'material-gone' : (error as Error | undefined)?.name === 'AbortError' ? 'slow' : undefined
   return known ? { startError: known, startWhy: null } : { startError: 'failed', startWhy: (error instanceof Error ? error.message : String(error)).slice(0, 200) || null }
 }
 /** 资料多、电脑忙的时候，存课要好一会儿。 */

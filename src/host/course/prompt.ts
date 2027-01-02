@@ -49,6 +49,34 @@ export function quizNext(store: CourseStore, lectures: LectureStore, key: string
   return view.course.locale === 'zh' ? `请出第 ${at + 1} 节「${lesson.title}」的小测。` : `Please make the quiz for lesson ${at + 1}, "${lesson.title}".`
 }
 
+export function courseProtocolText(store: CourseStore, sessionId: string): string {
+  const course = store.view(sessionId)?.course
+  if (!course) return ''
+  const { books = [], exam, kind: goal, locale } = course
+  const homework = wantsWork(course) || store.works(sessionId).length > 0
+  return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(homework ? [WORK_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, LIVE_BOARD, voiceFor(locale)].filter(Boolean).join('\n\n')
+}
+
+export function courseStateText(
+  store: CourseStore, lectures: LectureStore | undefined, sessionId: string,
+  settled: (sessionId: string, ...at: Parameters<Settled>) => boolean = () => false,
+): string {
+  const view = store.view(sessionId)
+  if (!view) return ''
+  const original = openLecture(store, lectures, sessionId)
+  const live = original && handFrame(original)
+  const ahead = aheadOf(store, lectures, sessionId)
+  const text = courseSummary(view, live, localDay(), ahead, (...at) => settled(sessionId, ...at), (lesson) => leftBy(lectures?.best(lessonKey(sessionId, lesson.id)), lesson.points))
+  if (view.course.checking) return text
+  // 提前备课不能沿用上一节的插话、游标和单元。
+  const target = view.lessons.find(l => l.id === (ahead ?? view.course.open))
+  if (!target || target.kind !== 'lesson' || (!ahead && !live)) return text
+  // 重讲不抹掉旧卷和进度，整门课仍可能显示已完成。只恢复正在重讲的这一节。
+  const replay = view.phase === 'finished' && !ahead && live && isAgain(target)
+  if (view.phase !== 'learning' && !replay) return text
+  return text + demosFor(ahead ? undefined : live, target, view.course.topic)
+}
+
 export function registerCoursePrompt(
   systemPrompt: Pick<SystemPrompt, 'section' | 'context'>, store: CourseStore, lectures: LectureStore | undefined, isActive: (sessionId: string) => boolean,
   /** 这道题后来在每天回顾里答对了没有。 */
@@ -62,31 +90,14 @@ export function registerCoursePrompt(
     name: 'learning-course:protocol', order: 655, interpolate: false,
     text: (assembly) => {
       const id = idOf(assembly)
-      if (id === undefined) return ''
-      const course = store.view(id)?.course
-      const { books = [], exam, kind: goal, locale } = course ?? {}
-      const homework = course && (wantsWork(course) || store.works(id).length > 0)
-      return [COURSE_PROTOCOL, ...(goal === 'review' ? [REVIEW_PROTOCOL] : []), ...(homework ? [WORK_PROTOCOL] : []), ...(books.some(({ article, kind }) => !article && kind !== 'web') ? [BOOK_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'web') ? [WEB_PROTOCOL] : []), ...(books.some(({ kind }) => kind === 'text') ? [TEXT_PROTOCOL] : []), ...(books.some(({ article }) => article) ? [PAPER_PROTOCOL] : []), ...(exam ? [EXAM_PROTOCOL] : []), LECTURE_PROTOCOL, LIVE_BOARD, voiceFor(locale)].filter(Boolean).join('\n\n')
+      return id === undefined ? '' : courseProtocolText(store, id)
     },
   })
   const disposeContext = systemPrompt.context({
     name: 'learning-course:state', order: 255, interpolate: false,
     text: (assembly) => {
       const id = idOf(assembly)
-      const view = id === undefined ? undefined : store.view(id)
-      if (id === undefined || !view) return ''
-      const original = openLecture(store, lectures, id)
-      const live = original && handFrame(original)
-      const ahead = aheadOf(store, lectures, id)
-      const text = courseSummary(view, live, localDay(), ahead, (...at) => settled(id, ...at), (lesson) => leftBy(lectures?.best(lessonKey(id, lesson.id)), lesson.points))
-      if (view.course.checking) return text
-      // 提前备课不能沿用上一节的插话、游标和单元。
-      const target = view.lessons.find(l => l.id === (ahead ?? view.course.open))
-      if (!target || target.kind !== 'lesson' || (!ahead && !live)) return text
-      // 重讲不抹掉旧卷和进度，整门课仍可能显示已完成。只恢复正在重讲的这一节。
-      const replay = view.phase === 'finished' && !ahead && live && isAgain(target)
-      if (view.phase !== 'learning' && !replay) return text
-      return text + demosFor(ahead ? undefined : live, target, view.course.topic)
+      return id === undefined ? '' : courseStateText(store, lectures, id, settled)
     },
   })
   return () => { disposeContext(); disposeSection() }

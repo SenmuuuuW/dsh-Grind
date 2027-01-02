@@ -1,0 +1,7 @@
+export { BUILTIN_DRIVERS, antigravityDriver, claudeCodeDriver, codexDriver, customDriver, opencodeDriver } from './drivers.js'
+export { resolveCommand } from './exec.js'
+export { BackendManager, type WakeOptions } from './manager.js'
+export { McpBridge } from './mcp-bridge.js'
+export { BackendUnavailableError } from './types.js'
+export { createPromptProvider, createToolBridge, openBackendRoom, type RegistryLike } from './wire.js'
+export type { AgentDriver, DriverDetectResult, DriverEvent, ExposedTool, PromptProvider, PromptSnapshot, ToolBridge, ToolCallContent, ToolCallResult, TurnHooks, TurnInput, TurnResult } from './types.js'
