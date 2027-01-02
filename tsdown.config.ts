@@ -83,7 +83,7 @@ export default defineConfig([
     minify: true,
     clean: false,
     define: { __GRIND_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version) },
-    loader: { '.webp': 'dataurl', '.woff2': 'dataurl' },
+    loader: { '.webp': 'dataurl', '.woff2': 'dataurl', '.mp3': 'dataurl' },
     // `deps.neverBundle` is the current spelling of the old `external` option.
     deps: { neverBundle: CLIENT_EXTERNALS, alwaysBundle: ['katex'] },
     outputOptions: {
@@ -104,7 +104,7 @@ export default defineConfig([
     minify: true,
     clean: false,
     define: { 'process.env.NODE_ENV': '"production"' },
-    loader: { '.webp': 'dataurl', '.woff2': 'dataurl' },
+    loader: { '.webp': 'dataurl', '.woff2': 'dataurl', '.mp3': 'dataurl' },
     deps: { alwaysBundle: [/./] },
     plugins: [onlyFaces],
     copy: [

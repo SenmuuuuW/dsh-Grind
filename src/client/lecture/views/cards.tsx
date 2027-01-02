@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 import { codeLines } from '../../../model/lecture/code-line.js'
 import { bareTex, plainMath } from '../../../model/lecture/ink.js'
+import { splitIpa } from '../../../model/lecture/ipa-tap.js'
 import { dollaredIn } from '../../../model/lecture/loose.js'
 import type { FillAction } from '../../../model/lecture/types.js'
 import { codeHtml, tex } from '../../ui/tex.js'
@@ -45,15 +46,15 @@ export function DeriveCard({ item, player }: CardProps<'derive'>): ReactNode {
   )
 }
 
-/** 四个汉字或者八个字母以内的格子不折行，不然「谓语」会竖着排。 */
-const briefly = (text: string): '' | undefined => ([...text].reduce((wide, one) => wide + (one > '\u2e7f' ? 2 : 1), 0) <= 8 ? '' : undefined)
+/** 四个汉字或者八个字母以内的格子不折行，不然「谓语」会竖着排。含音标胶囊的格子允许折行。 */
+const briefly = (text: string, around = text): '' | undefined => (splitIpa(text, around).some((p) => p.kind === 'ipa') ? undefined : [...text].reduce((wide, one) => wide + (one > '\u2e7f' ? 2 : 1), 0) <= 8 ? '' : undefined)
 
 /** 「Vmax（μmol·min⁻¹）」：单位另起一行，写小一号，和名字对齐。`P(A)` 是一个整体，不拆。 */
 const HEADED = /^(.*?\S)(?:（([^（()）\u2e80-\u9fff]{1,18})）|\s+\(([^()\u2e80-\u9fff]{1,18})\)|(?<=[\u4e00-\u9fff])\(([^()\u2e80-\u9fff]{1,18})\))$/u
-const headed = (text: string): ReactNode => {
+const headed = (text: string, around = text): ReactNode => {
   const [, name, ...units] = HEADED.exec(text) ?? []
   const unit = units.find(Boolean)
-  return name && unit && !/^[\d\s,.]*$/.test(unit) ? <><Line text={name} /><small><Line text={`(${unit})`} /></small></> : <Line text={text} />
+  return name && unit && !/^[\d\s,.]*$/.test(unit) ? <><Line text={name} around={around} /><small><Line text={`(${unit})`} around={around} /></small></> : <Line text={text} around={around} />
 }
 
 export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
@@ -71,17 +72,17 @@ export function TableCard({ item, player }: CardProps<'table'>): ReactNode {
   const lit = (row: number, col: number): boolean => light?.type === 'light' && (light.row === undefined || light.row === row) && (light.col === undefined || light.col === col)
   const fresh = (row: number, col: number): boolean => last?.action.type === 'fill' && changing < 1 && last.action.row === row && col >= (last.action.col ?? 1) && col < (last.action.col ?? 1) + last.action.values.length
   const around = rows.flat().join(' ') + (label ?? '')
-  const cell = (text: string): ReactNode => (style === 'table' ? <Line text={dollaredIn(text, around)} /> : <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(bareTex(text)) }} />)
+  const cell = (text: string): ReactNode => (style === 'table' ? <Line text={dollaredIn(text, around)} around={around} /> : <span className="dt2-math" dangerouslySetInnerHTML={{ __html: tex(bareTex(text)) }} />)
   const fade = Math.min(1, Math.abs(changing - 0.4) * 4)
   /** 矩阵里的每一格都是公式，念给导师时带上记号。 */
   const said = (text: string): string => (style === 'table' || text === '' ? text : `$${bareTex(text)}$`)
   const table = (
     <table>
-      {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" data-brief={briefly(text)} {...spot(`h${i}`, spots.head(text))}>{headed(text)}</th>)}</tr></thead>}
+      {head === 1 && <thead><tr style={{ opacity: clamp01(p) }}>{cells[0]!.map((text, i) => <th key={i} scope="col" data-brief={briefly(text, around)} {...spot(`h${i}`, spots.head(text))}>{headed(text, around)}</th>)}</tr></thead>}
       <tbody>
         {cells.slice(head).map((row, r) => (
           <tr key={r} data-dt2-row={r+1} {...spot(`w${r}`, spots.row(r + 1, row.map(said).join(', ')))} style={{ opacity: clamp01(p - r - head) }}>
-            {row.map((text, c) => <td key={c} data-brief={briefly(text)} {...spot(`d${r}-${c}`, spots.cell(r + 1, c + 1, said(text)))} data-lit={lit(r + 1, c + 1) ? '' : undefined} data-fresh={fresh(r + 1, c + 1) ? '' : undefined}><span style={fresh(r + 1, c + 1) ? { opacity: fade } : undefined}>{cell(text)}</span></td>)}
+            {row.map((text, c) => <td key={c} data-brief={briefly(text, around)} {...spot(`d${r}-${c}`, spots.cell(r + 1, c + 1, said(text)))} data-lit={lit(r + 1, c + 1) ? '' : undefined} data-fresh={fresh(r + 1, c + 1) ? '' : undefined}><span style={fresh(r + 1, c + 1) ? { opacity: fade } : undefined}>{cell(text)}</span></td>)}
           </tr>
         ))}
       </tbody>

@@ -6,12 +6,13 @@
  */
 import { struck } from '../text.js'
 import { healed, unswallowed } from './heal.js'
+import { splitIpa } from './ipa-tap.js'
 import { dollared } from './loose.js'
 import { scripts } from './unmarked.js'
 
-export interface CharUnit { readonly kind: 'char'; readonly ch: string; readonly bold: boolean; readonly code: boolean }
+export interface CharUnit { readonly kind: 'char'; readonly ch: string; readonly bold: boolean; readonly code: boolean; readonly phoneme?: string }
 export interface MathUnit { readonly kind: 'math'; readonly tex: string; readonly display: boolean }
-/** 公式整个算一个单位：一起出现，也只能整个圈住。 */
+/** 公式和音标各自整个算一个单位：一起出现，也只能整个圈住。 */
 export type Unit = CharUnit | MathUnit
 
 export type BlockKind = 'heading' | 'text' | 'bullet' | 'number' | 'code' | 'math'
@@ -23,18 +24,24 @@ function chars(text: string, bold: boolean, code: boolean): CharUnit[] {
   return Array.from(text, (ch) => ({ kind: 'char', ch, bold, code }))
 }
 
-function inline(text: string, bold = false): Unit[] {
+function inline(text: string, bold = false, around = text): Unit[] {
   const out: Unit[] = []
   let last = 0
+  const pushPlain = (segment: string): void => {
+    for (const part of splitIpa(segment, around)) {
+      if (part.kind === 'ipa') out.push({ kind: 'char', ch: part.raw, phoneme: part.key, bold, code: false })
+      else out.push(...chars(part.text, bold, false))
+    }
+  }
   for (const match of text.matchAll(INLINE)) {
-    out.push(...chars(text.slice(last, match.index), bold, false))
+    pushPlain(text.slice(last, match.index))
     if (match[1] !== undefined) out.push({ kind: 'math', tex: match[1].trim(), display: false })
     // 粗体里还可能有公式或代码，再拆一层
-    else if (match[2] !== undefined) out.push(...inline(match[2], true))
+    else if (match[2] !== undefined) out.push(...inline(match[2], true, around))
     else if (match[3] !== undefined) out.push(...chars(match[3], bold, true))
     last = match.index + match[0].length
   }
-  out.push(...chars(text.slice(last), bold, false))
+  pushPlain(text.slice(last))
   return out
 }
 
@@ -75,10 +82,10 @@ export function parseInk(source: string): Block[] {
     const heading = /^#{1,4}\s+(.*)$/.exec(trimmed)
     const bullet = /^[-*•]\s+(.*)$/.exec(trimmed)
     const numbered = numberedLine(trimmed, blocks.at(-1))
-    if (heading) blocks.push({ kind: 'heading', units: inline(heading[1] ?? '', true) })
-    else if (bullet) blocks.push({ kind: 'bullet', marker: '•', units: inline(bullet[1] ?? '') })
-    else if (numbered) blocks.push({ kind: 'number', marker: `${numbered[1]}.`, units: inline(numbered[2] ?? '') })
-    else blocks.push({ kind: 'text', units: inline(trimmed) })
+    if (heading) blocks.push({ kind: 'heading', units: inline(heading[1] ?? '', true, source) })
+    else if (bullet) blocks.push({ kind: 'bullet', marker: '•', units: inline(bullet[1] ?? '', false, source) })
+    else if (numbered) blocks.push({ kind: 'number', marker: `${numbered[1]}.`, units: inline(numbered[2] ?? '', false, source) })
+    else blocks.push({ kind: 'text', units: inline(trimmed, false, source) })
   }
   return blocks
 }
@@ -91,7 +98,7 @@ export function unitsOf(blocks: readonly Block[]): Unit[] {
 }
 
 /** 比较时忽略空白、大小写和 Markdown 记号，模型照抄板书时常在这些地方有出入。 */
-const plain = (text: string): string => struck(text).replace(/\*\*|\\mathrm(?![a-zA-Z])|[`$\s{}]/g, '').toLowerCase()
+const plain = (text: string): string => struck(text).replace(/\*\*|\\mathrm(?![a-zA-Z])|[`$\s{}]/g, '').replace(/ː/g, ':').toLowerCase()
 
 /** 找到一段原文对应的单位范围（两端都包含）。找不到返回 null。 */
 export function findSnippet(units: readonly Unit[], snippet: string): { from: number; to: number } | null {

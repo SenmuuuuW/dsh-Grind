@@ -76,6 +76,7 @@ const running = ['empty', 'mapping', 'judging', 'drafting'].includes(kind) && qu
 const realFetch = window.fetch.bind(window)
 window.fetch = async (input, init) => {
   const url = new URL(String(input), location.href)
+  if (url.pathname.endsWith('/lecture/ipa/en.mp3')) return realFetch(input, init)
   const path = url.pathname.replace('/diagnostic-tutor/', '')
   // 手写和照片：把送去认的那张图留在窗口上，好看看它清不清楚
   if (path === 'book/eyes') return new Response(JSON.stringify({ ok: true, ways: { chosen: { provider: 'deepseek', model: 'flash', name: 'DeepSeek-V4.1-Flash', sees: true }, others: [], draws: true, mac: true } }))

@@ -298,4 +298,11 @@ tbody:first-of-type > .dt2-ol-mod-row > * { padding-top: 10px; }
 .dt2-obsidian-drop > label { display: flex; flex: none; align-items: center; gap: 6px; color: var(--dt2-muted); font-size: 13px; } .dt2-obsidian-drop > label > input { width: 76px; min-height: 32px; padding: 4px 8px; text-align: right; } .dt2-obsidian-drop > small { flex: 1 1 200px; font-size: 12px; line-height: 1.6; }
 .dt2-obsidian-foot { justify-content: flex-end; }
 @container dt2-home (max-width: 600px) { .dt2-obsidian-foot { justify-content: stretch; } .dt2-obsidian-foot > .dt2-btn { flex: 1 1 auto; } }
+/* 可点击的国际音标发音小按钮 */
+.dt2-ipa { display: inline-flex; align-items: center; gap: 3px; margin: 0 2px; padding: 1px 7px 1px 8px; border: 1px solid var(--dt2-tint-line); border-radius: 999px; background: var(--dt2-tint); color: var(--dt2-accent-ink); font: inherit; font-size: 0.94em; line-height: 1.45; vertical-align: baseline; cursor: pointer; transition: background 140ms, border-color 140ms, transform 120ms, box-shadow 140ms; }
+.dt2-ipa:hover { background: var(--dt2-tint-2); border-color: var(--dt2-accent); }
+.dt2-ipa:active { transform: scale(0.95); }
+.dt2-ipa[data-playing] { background: var(--dt2-accent); border-color: var(--dt2-accent); color: var(--dt2-on-fill); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dt2-accent) 24%, transparent); }
+.dt2-ipa-icon { flex: none; opacity: 0.82; }
+.dt2-ipa[data-playing] .dt2-ipa-icon { opacity: 1; }
 `
