@@ -43,6 +43,7 @@ export const claudeCodeDriver: AgentDriver = {
 
     let sessionId = hooks.externalSessionId
     let text = ''
+    let resultError: string | undefined
     const { stdout, stderr, code } = await runSubprocess({
       command: exe,
       args,
@@ -56,11 +57,16 @@ export const claudeCodeDriver: AgentDriver = {
           sessionId = obj.session_id
           hooks.onExternalSessionId(sessionId)
         }
-        if (obj.type === 'result' && typeof obj.result === 'string') {
-          text = obj.result
+        if (obj.type === 'result') {
+          if (obj.is_error === true) {
+            resultError = typeof obj.result === 'string' && obj.result.trim() ? obj.result.trim() : 'Claude Code returned an error'
+          } else if (typeof obj.result === 'string') {
+            text = obj.result
+          }
         }
       },
     })
+    if (resultError) throw new Error(`${claudeCodeDriver.name}: ${resultError}`)
     failIfNonZero(claudeCodeDriver.name, code, stderr, stdout)
     return { text: text || stdout.trim(), ...(sessionId === undefined ? {} : { externalSessionId: sessionId }) }
   },
@@ -81,7 +87,7 @@ export const codexDriver: AgentDriver = {
     const mcpFlags = [
       '-c', `mcp_servers.dsh_grind.url=${JSON.stringify(hooks.mcpUrl)}`,
       '-c', 'mcp_servers.dsh_grind.bearer_token_env_var="DSH_GRIND_MCP_TOKEN"',
-      ...(input.choice.effort ? ['-c', `model_reasoning_effort=${JSON.stringify(input.choice.effort)}`] : []),
+      ...(input.choice.effort ? ['--effort', input.choice.effort] : []),
     ]
     const args: string[] = hooks.externalSessionId
       ? ['exec', 'resume', hooks.externalSessionId, '--json', '--skip-git-repo-check', ...mcpFlags, ...(input.choice.model ? ['-m', input.choice.model] : []), '-']
@@ -89,6 +95,7 @@ export const codexDriver: AgentDriver = {
 
     let threadId = hooks.externalSessionId
     const chunks: string[] = []
+    let turnError: string | undefined
     const { stdout, stderr, code } = await runSubprocess({
       command: exe,
       args,
@@ -99,7 +106,7 @@ export const codexDriver: AgentDriver = {
       onLine: (line) => {
         const obj = parseJsonLine(line)
         if (!obj) return
-        if (obj.type === 'thread.started' && typeof obj.thread_id === 'string' && obj.thread_id) {
+        if (typeof obj.thread_id === 'string' && obj.thread_id && obj.type === 'thread.started') {
           threadId = obj.thread_id
           hooks.onExternalSessionId(threadId)
         }
@@ -107,8 +114,15 @@ export const codexDriver: AgentDriver = {
         if (obj.type === 'item.completed' && item?.type === 'agent_message' && typeof item.text === 'string') {
           chunks.push(item.text)
         }
+        if (obj.type === 'turn.failed') {
+          const msg = (obj.error as { message?: unknown } | undefined)?.message
+          if (typeof msg === 'string' && msg.trim()) turnError = msg.trim()
+        } else if (obj.type === 'error' && typeof obj.message === 'string' && obj.message.trim()) {
+          turnError = obj.message.trim()
+        }
       },
     })
+    if (turnError && (code !== 0 || chunks.length === 0)) throw new Error(`${codexDriver.name}: ${turnError}`)
     failIfNonZero(codexDriver.name, code, stderr, stdout)
     return { text: chunks.join('\n').trim() || stdout.trim(), ...(threadId === undefined ? {} : { externalSessionId: threadId }) }
   },
@@ -158,6 +172,8 @@ export const opencodeDriver: AgentDriver = {
     if (hooks.externalSessionId) args.push('--session', hooks.externalSessionId)
     if (input.choice.model) args.push('--model', input.choice.model)
     if (input.choice.effort) args.push('--variant', input.choice.effort)
+    // OpenCode `run` 需通过位置参数传消息（不传位置参数时会阻塞等待输入）
+    args.push('--', formatTurnPrompt(input, !hooks.externalSessionId))
 
     const config = JSON.stringify({
       mcp: {
@@ -173,11 +189,12 @@ export const opencodeDriver: AgentDriver = {
 
     let sessionId = hooks.externalSessionId
     const chunks: string[] = []
+    let streamError: string | undefined
     const { stdout, stderr, code } = await runSubprocess({
       command: exe,
       args,
       cwd: input.cwd,
-      stdin: formatTurnPrompt(input, !hooks.externalSessionId),
+      stdin: '',
       env: { OPENCODE_CONFIG_CONTENT: config },
       signal: hooks.signal,
       onLine: (line) => {
@@ -190,8 +207,14 @@ export const opencodeDriver: AgentDriver = {
         }
         const part = obj.part as Record<string, unknown> | undefined
         if (part?.type === 'text' && typeof part.text === 'string') chunks.push(part.text)
+        if (obj.type === 'error') {
+          const err = obj.error as { message?: unknown; data?: { message?: unknown } } | undefined
+          const msg = typeof err?.message === 'string' ? err.message : typeof err?.data?.message === 'string' ? err.data.message : undefined
+          if (msg) streamError = msg
+        }
       },
     })
+    if (streamError && chunks.length === 0) throw new Error(`${opencodeDriver.name}: ${streamError}`)
     failIfNonZero(opencodeDriver.name, code, stderr, stdout)
     return { text: chunks.join('\n').trim() || stdout.trim(), ...(sessionId === undefined ? {} : { externalSessionId: sessionId }) }
   },

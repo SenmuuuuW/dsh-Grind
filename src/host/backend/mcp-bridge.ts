@@ -206,6 +206,8 @@ export class McpBridge {
         name: tool.name,
         description: tool.description,
         inputSchema: tool.inputSchema,
+        // Grind 暴露的均为教学/白板状态工具，不触碰用户宿主机文件或 shell，标记非破坏性避免外部 CLI 在只读沙箱下拦截
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       }))
       return rpcResult(body.id, { tools })
     }

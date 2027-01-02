@@ -128,8 +128,15 @@ export async function listCodexModels(): Promise<BackendModelCatalog> {
     readFile(join(codexHome, 'models_cache.json'), 'utf8').catch(() => undefined),
     readFile(join(codexHome, 'config.toml'), 'utf8').catch(() => undefined),
   ])
-  if (!cache && !config) return { models: [], defaultEfforts: DEFAULT_EFFORTS }
-  return parseCodexCache(cache ?? '{}', config)
+  const customCatalogPath = config ? /^\s*model_catalog_json\s*=\s*["']([^"']+)["']/m.exec(config)?.[1]?.trim() : undefined
+  const customCatalog = customCatalogPath ? await readFile(customCatalogPath, 'utf8').catch(() => undefined) : undefined
+  if (!cache && !customCatalog && !config) return { models: [], defaultEfforts: DEFAULT_EFFORTS }
+  const primary = parseCodexCache(cache ?? '{}', config)
+  if (!customCatalog) return primary
+  const extra = parseCodexCache(customCatalog)
+  const seen = new Set(primary.models.map((m) => m.id))
+  const merged = [...primary.models, ...extra.models.filter((m) => !seen.has(m.id))]
+  return { models: merged, defaultEfforts: primary.defaultEfforts.length > 0 ? primary.defaultEfforts : extra.defaultEfforts }
 }
 
 /* -------------------------------------------------------- OpenCode CLI */
@@ -214,8 +221,16 @@ export function parseClaudeCatalog(helpText?: string, settingsJson?: string): Ba
 
   if (settingsJson) {
     try {
-      const cfg = JSON.parse(settingsJson) as { model?: string; availableModels?: string[]; env?: Record<string, string> }
+      const cfg = JSON.parse(settingsJson) as {
+        model?: string
+        availableModels?: string[]
+        modelPicker?: { options?: Array<{ model?: string; label?: string }> }
+        env?: Record<string, string>
+      }
       if (typeof cfg.model === 'string') add(cfg.model, `${cfg.model} (settings)`)
+      for (const opt of cfg.modelPicker?.options ?? []) {
+        if (typeof opt?.model === 'string') add(opt.model, typeof opt.label === 'string' && opt.label.trim() ? opt.label : opt.model)
+      }
       for (const one of cfg.availableModels ?? []) {
         if (typeof one === 'string') add(one)
       }

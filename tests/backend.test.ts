@@ -71,7 +71,9 @@ describe('McpBridge', () => {
       expect(notif.status).toBe(202)
 
       const listed = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
-      expect((listed.json?.result as { tools: { name: string }[] }).tools.map((t) => t.name)).toEqual(['course_ask'])
+      const listedTools = (listed.json?.result as { tools: { name: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }[] }).tools
+      expect(listedTools.map((t) => t.name)).toEqual(['course_ask'])
+      expect(listedTools[0]?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
       // 其他无关会话看不到工具
       const otherListed = await rpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' }, bridge.urlFor('s2'))
       expect((otherListed.json?.result as { tools: unknown[] }).tools).toEqual([])
@@ -352,9 +354,9 @@ describe('BackendManager preemption with Desk', () => {
 
     const claude = parseClaudeCatalog(
       "  --effort <level>  Effort level (low, medium, high, max)\n  --model <model>   Use an alias (e.g. 'fable', 'opus', or 'sonnet')\n",
-      JSON.stringify({ model: 'my-custom-model' }),
+      JSON.stringify({ model: 'my-custom-model', modelPicker: { options: [{ model: 'picker/model-a', label: 'Picker A' }] } }),
     )
-    expect(claude.models.map((m) => m.id)).toEqual(['my-custom-model', 'fable', 'opus', 'sonnet', 'haiku'])
+    expect(claude.models.map((m) => m.id)).toEqual(['my-custom-model', 'picker/model-a', 'fable', 'opus', 'sonnet', 'haiku'])
     expect(claude.defaultEfforts.map((e) => e.id)).toEqual(['low', 'medium', 'high', 'max'])
   })
 
