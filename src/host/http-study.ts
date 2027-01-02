@@ -2,7 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { z } from 'zod'
 
-import { BackendChoiceSchema } from '../model/backend.js'
+import { BackendChoiceSchema, BackendIdSchema } from '../model/backend.js'
 import { PickedSchema } from '../model/course/schema.js'
 import { localDay } from '../model/course/types.js'
 import { ChoiceSchema } from '../model/own-model.js'
@@ -28,6 +28,7 @@ const Recalled = z.object({ id: z.string().regex(SAFE_KEY), choice: PickedSchema
 /** 空的就是改回跟着 DSH。 */
 const Picked = z.object({ own: ChoiceSchema.nullable() }).strict()
 const PickedBackend = z.object({ backend: BackendChoiceSchema }).strict()
+const BackendChatSend = Session.extend({ text: z.string().trim().min(1).max(8000) })
 const Arranged = Session.extend(ArrangeSchema.shape)
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -80,6 +81,12 @@ export function createStudyHandler(study: Study, recall?: Recall, room?: (worksp
     }
     if (backend && route === 'GET /backend') return send(res, 200, { ok: true, current: backend.current })
     if (backend && route === 'GET /backend/choices') return send(res, 200, { ok: true, ...await backend.choices() })
+    if (backend && route === 'GET /backend/models') {
+      const idParsed = BackendIdSchema.safeParse(url.searchParams.get('id'))
+      if (!idParsed.success) return fail(res, 400, 'invalid-input', 'id is missing or invalid')
+      const cmd = url.searchParams.get('command')?.trim() || undefined
+      return send(res, 200, { ok: true, ...await backend.listModels(idParsed.data, cmd) })
+    }
     if (backend && route === 'POST /backend') {
       const parsed = PickedBackend.safeParse(await readBody(req))
       if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {backend: {id, command?, model?, effort?, args?}}')
@@ -87,6 +94,25 @@ export function createStudyHandler(study: Study, recall?: Recall, room?: (worksp
         return error instanceof BackendUnavailableError ? fail(res, 409, 'backend-unavailable', error.message) : fail(res, 500, 'internal', 'the backend choice could not be saved')
       }
       return send(res, 200, { ok: true, current: backend.current })
+    }
+    if (backend && route === 'GET /backend/chat') {
+      const parsed = Session.safeParse(Object.fromEntries(url.searchParams))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'sessionId is missing or malformed')
+      return send(res, 200, { ok: true, ...await backend.chatView(parsed.data.sessionId) })
+    }
+    if (backend && route === 'POST /backend/chat') {
+      const parsed = BackendChatSend.safeParse(await readBody(req))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId, text}')
+      const { sessionId, text } = parsed.data
+      const mode = study.active(sessionId) ?? study.mode(sessionId) ?? 'course'
+      const sent = study.during(sessionId, mode, () => backend.sendChat(sessionId, mode, text))
+      return send(res, 200, { ok: true, ...sent, ...await backend.chatView(sessionId) })
+    }
+    if (backend && route === 'POST /backend/stop') {
+      const parsed = Session.safeParse(await readBody(req))
+      if (!parsed.success) return fail(res, 400, 'invalid-input', 'expected {sessionId}')
+      backend.cancel(parsed.data.sessionId)
+      return send(res, 200, { ok: true, ...await backend.chatView(parsed.data.sessionId) })
     }
     if (route === 'GET /activity') return send(res, 200, { ok: true, ...study.activity() })
     if (route === 'GET /recall') return send(res, 200, { ok: true, ...(recall?.view() ?? { today: localDay(), cards: [], coming: [] }) })

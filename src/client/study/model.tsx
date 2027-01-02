@@ -8,19 +8,12 @@ import { ApiError, post, request } from '../request.js'
 import { Icon } from '../ui/icons.js'
 import { SelectMenu } from '../ui/select-menu.js'
 import type { SelectGroup, SelectOption } from '../ui/select-menu.js'
+import { BackendPanel } from './backend-panel.js'
+import { backendDisplayName, setBackendChoice, useBackendChoice } from './backend-store.js'
 import { forgetSpare } from './state.js'
 import { useStudyText } from './text.js'
 
 const PATIENCE_MS = 15_000
-const DEFAULT_BACKEND: BackendChoice = { id: 'dsh' }
-const EXTERNAL_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
-const BACKEND_LABELS: Readonly<Record<BackendId, string>> = {
-  dsh: 'DSH', 'claude-code': 'Claude Code CLI', codex: 'Codex CLI', antigravity: 'Antigravity CLI', opencode: 'OpenCode CLI', custom: 'Custom CLI',
-}
-const backendDisplayName = (choice: BackendChoice): string => {
-  const base = choice.id === 'custom' && choice.command ? choice.command.split(/[\\/]/).pop() || BACKEND_LABELS.custom : BACKEND_LABELS[choice.id]
-  return choice.model ? `${base} · ${choice.model}` : base
-}
 const keyOf = ({ provider, model }: ModelPick): string => JSON.stringify([provider, model])
 
 function EffortRow({ name, label, value, efforts, other, gone, disabled, onPick }: {
@@ -46,24 +39,18 @@ export function ModelButton(): ReactNode {
   const [open, setOpen] = useState(false)
   const [own, setOwn] = useState<OwnModel | null>(null)
   const [choices, setChoices] = useState<ModelChoices | null>(null)
-  const [backend, setBackend] = useState<BackendChoice>(DEFAULT_BACKEND)
+  const backend = useBackendChoice()
   const [backendChoices, setBackendChoices] = useState<BackendChoices | null>(null)
-  const [draftBackend, setDraftBackend] = useState<BackendChoice>(DEFAULT_BACKEND)
-  const [draftArgs, setDraftArgs] = useState('')
+  const [draftBackend, setDraftBackend] = useState<BackendChoice>(backend)
   const [now, setNow] = useState<'loading' | 'unread' | 'idle' | 'saving' | 'saved' | 'gone' | 'failed'>('loading')
   const box = useRef<HTMLDialogElement | null>(null)
 
   useEffect(() => {
     let here = true
     void request<{ own: OwnModel | null }>('/model', undefined, 'study').then((next) => { if (here) setOwn(next.own) }, () => {})
-    void request<{ current?: BackendChoice }>('/backend', undefined, 'study').then((next) => {
-      if (!here || !next.current) return
-      setBackend(next.current)
-      setDraftBackend(next.current)
-      setDraftArgs((next.current.args ?? []).join('\n'))
-    }, () => {})
     return () => { here = false }
   }, [])
+  useEffect(() => { setDraftBackend(backend) }, [backend])
 
   const look = async (): Promise<void> => {
     setNow('loading')
@@ -77,9 +64,8 @@ export function ModelButton(): ReactNode {
       const validBackends = nextBackends && nextBackends.current && Array.isArray(nextBackends.backends) ? nextBackends : null
       if (validBackends) {
         setBackendChoices(validBackends)
-        setBackend(validBackends.current)
+        setBackendChoice(validBackends.current)
         setDraftBackend(validBackends.current)
-        setDraftArgs((validBackends.current.args ?? []).join('\n'))
       }
       const activeBackend = validBackends?.backends.find(({ id }) => id === validBackends.current.id)
       const backendBroken = validBackends !== null && validBackends.current.id !== 'dsh' && activeBackend?.available === false
@@ -109,9 +95,8 @@ export function ModelButton(): ReactNode {
       }
       const saved = await post<{ current: BackendChoice }>('/backend', { backend: clean }, 'study')
       forgetSpare()
-      setBackend(saved.current)
+      setBackendChoice(saved.current)
       setDraftBackend(saved.current)
-      setDraftArgs((saved.current.args ?? []).join('\n'))
       setNow('saved')
     } catch (error) {
       setNow(error instanceof ApiError && error.code === 'backend-unavailable' ? 'gone' : 'failed')
@@ -136,11 +121,6 @@ export function ModelButton(): ReactNode {
       hint: item.id === 'dsh' ? undefined : item.available ? model.backendReady(item.version) : model.backendMissing,
     }))
   }, [backendChoices, model])
-
-  const externalEffortOptions = useMemo<SelectOption[]>(() => [
-    { value: '', label: model.backendEffortDefault },
-    ...EXTERNAL_EFFORTS.map((level) => ({ value: level, label: level })),
-  ], [model])
 
   const modelGroups = useMemo<SelectGroup[]>(() => {
     if (!choices) return []
@@ -194,7 +174,6 @@ export function ModelButton(): ReactNode {
                             const id = value as BackendId
                             const next: BackendChoice = id === backend.id ? backend : { id }
                             setDraftBackend(next)
-                            setDraftArgs((next.args ?? []).join('\n'))
                             const info = backendChoices?.backends.find((item) => item.id === id)
                             if (id === 'dsh' || info?.available) void saveBackend(next)
                             else setNow('idle')
@@ -232,72 +211,13 @@ export function ModelButton(): ReactNode {
                       ) : !own && <p className="dt2-set-note">{model.apart}</p>}
                     </>
                   ) : (
-                    <div className="dt2-set-group">
-                      <div className="dt2-set-row">
-                        <div className="dt2-set-row-label"><span>{model.backendModel}</span></div>
-                        <input
-                          type="text"
-                          className="dt2-input"
-                          data-dt2-input="backend-model"
-                          value={draftBackend.model ?? ''}
-                          placeholder={model.backendModelPlaceholder}
-                          disabled={now === 'saving'}
-                          onChange={(event) => setDraftBackend({ ...draftBackend, model: event.target.value || undefined })}
-                        />
-                      </div>
-                      {selectedBackendInfo?.supportsEffort && (
-                        <div className="dt2-set-row">
-                          <div className="dt2-set-row-label"><span>{model.backendEffort}</span></div>
-                          <SelectMenu
-                            value={draftBackend.effort ?? ''}
-                            options={externalEffortOptions}
-                            ariaLabel={model.backendEffort}
-                            dataInput="backend-effort"
-                            disabled={now === 'saving'}
-                            onChange={(value) => setDraftBackend({ ...draftBackend, effort: value || undefined })}
-                          />
-                        </div>
-                      )}
-                      <div className="dt2-set-row">
-                        <div className="dt2-set-row-label"><span>{draftBackend.id === 'custom' ? model.backendCommandRequired : model.backendCommand}</span></div>
-                        <input
-                          type="text"
-                          className="dt2-input"
-                          data-dt2-input="backend-command"
-                          value={draftBackend.command ?? ''}
-                          placeholder={model.backendCommandPlaceholder(selectedBackendInfo?.command ?? '')}
-                          disabled={now === 'saving'}
-                          onChange={(event) => setDraftBackend({ ...draftBackend, command: event.target.value || undefined })}
-                        />
-                      </div>
-                      {draftBackend.id === 'custom' && (
-                        <div className="dt2-set-row">
-                          <div className="dt2-set-row-label"><span>{model.backendArgs}</span></div>
-                          <textarea
-                            className="dt2-input"
-                            rows={3}
-                            data-dt2-input="backend-args"
-                            value={draftArgs}
-                            placeholder={model.backendArgsPlaceholder}
-                            disabled={now === 'saving'}
-                            onChange={(event) => setDraftArgs(event.target.value)}
-                          />
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        className="dt2-btn dt2-btn-accent"
-                        style={{ alignSelf: 'flex-start' }}
-                        data-dt2-action="save-backend"
-                        disabled={now === 'saving' || (draftBackend.id === 'custom' && !draftBackend.command?.trim())}
-                        onClick={() => {
-                          const args = draftBackend.id === 'custom' ? draftArgs.split(/\r?\n/).map((line) => line.trim()).filter(Boolean) : undefined
-                          void saveBackend({ ...draftBackend, ...(args && args.length > 0 ? { args } : {}) })
-                        }}
-                      >
-                        {model.backendSave}
-                      </button>
-                    </div>
+                    <BackendPanel
+                      draft={draftBackend}
+                      info={selectedBackendInfo}
+                      saving={now === 'saving'}
+                      onDraft={setDraftBackend}
+                      onSave={(next) => { void saveBackend(next) }}
+                    />
                   )}
                 </>
               )}

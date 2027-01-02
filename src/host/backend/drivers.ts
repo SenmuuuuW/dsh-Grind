@@ -9,6 +9,7 @@ import { join } from 'node:path'
 
 import { BACKEND_NAMES } from '../../model/backend.js'
 import type { BackendId } from '../../model/backend.js'
+import { listAntigravityModels, listClaudeModels, listCodexModels, listOpencodeModels } from './catalog.js'
 import { detectCli, failIfNonZero, formatTurnPrompt, parseJsonLine, runSubprocess } from './exec.js'
 import type { AgentDriver, DriverDetectResult, TurnHooks, TurnInput, TurnResult } from './types.js'
 
@@ -21,6 +22,7 @@ export const claudeCodeDriver: AgentDriver = {
   supportsEffort: true,
   supportsResume: true,
   detect: (customCommand) => detectCli('claude', customCommand),
+  listModels: (customCommand) => listClaudeModels(customCommand),
   async runTurn(input: TurnInput, hooks: TurnHooks): Promise<TurnResult> {
     const exe = input.choice.command?.trim() || 'claude'
     const args: string[] = [
@@ -75,6 +77,7 @@ export const codexDriver: AgentDriver = {
   supportsEffort: true,
   supportsResume: true,
   detect: (customCommand) => detectCli('codex', customCommand),
+  listModels: () => listCodexModels(),
   async runTurn(input: TurnInput, hooks: TurnHooks): Promise<TurnResult> {
     const exe = input.choice.command?.trim() || 'codex'
     const mcpFlags = [
@@ -122,6 +125,7 @@ export const antigravityDriver: AgentDriver = {
   supportsEffort: true,
   supportsResume: true,
   detect: (customCommand) => detectCli('agy', customCommand),
+  listModels: (customCommand) => listAntigravityModels(customCommand),
   async runTurn(input: TurnInput, hooks: TurnHooks): Promise<TurnResult> {
     const exe = input.choice.command?.trim() || 'agy'
     const settingsPath = join(hooks.tempDir, 'agy-settings.json')
@@ -180,6 +184,7 @@ export const opencodeDriver: AgentDriver = {
   supportsEffort: true,
   supportsResume: true,
   detect: (customCommand) => detectCli('opencode', customCommand),
+  listModels: (customCommand) => listOpencodeModels(customCommand),
   async runTurn(input: TurnInput, hooks: TurnHooks): Promise<TurnResult> {
     const exe = input.choice.command?.trim() || 'opencode'
     const args: string[] = ['run', '--format', 'json', '--pure']

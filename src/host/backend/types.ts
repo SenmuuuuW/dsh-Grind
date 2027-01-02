@@ -1,5 +1,5 @@
 /** 可插拔底层 Agent 驱动的规范接口。新增本地 CLI 或协议驱动只需实现 `AgentDriver`。 */
-import type { BackendChoice, BackendId } from '../../model/backend.js'
+import type { BackendChoice, BackendId, BackendModelCatalog } from '../../model/backend.js'
 import type { StudyMode } from '../../model/study.js'
 
 export interface ExposedTool {
@@ -79,6 +79,7 @@ export interface AgentDriver {
   readonly supportsResume: boolean
   readonly supportsCustomArgs?: boolean | undefined
   detect(customCommand?: string): Promise<DriverDetectResult>
+  listModels?(customCommand?: string): Promise<BackendModelCatalog>
   runTurn(input: TurnInput, hooks: TurnHooks): Promise<TurnResult>
 }
 

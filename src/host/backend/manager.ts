@@ -8,14 +8,14 @@
  *   3. 完整衔接 `Desk` 抢占逻辑：后台预备课时遇学生举手，中止当前外部子进程，立即优先答疑；
  *   4. 持久化外部会话 ID 映射（`backend-sessions.json`），重启 DSH 后仍可 `--resume`。
  */
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+import { readFile, rm } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 
 import { BACKEND_NAMES, BackendChoiceSchema, BackendIdSchema, DEFAULT_BACKEND } from '../../model/backend.js'
-import type { BackendChoice, BackendChoices, BackendId, BackendInfo } from '../../model/backend.js'
+import type { BackendChatView, BackendChoice, BackendChoices, BackendId, BackendInfo, BackendModelCatalog } from '../../model/backend.js'
 import type { StudyMode } from '../../model/study.js'
 import type { Desk, Waits } from '../lecture/desk.js'
 import type { AskEfforts } from '../lecture/effort.js'
@@ -23,7 +23,9 @@ import { isRunning as isHostRunning, wake as wakeHost, type Said, type WakeResul
 import type { OwnModels } from '../own-model.js'
 import { soon } from '../own-model.js'
 import { promptSession } from '../tutor/prompt.js'
+import { BackendChatStore } from './chat-store.js'
 import { BUILTIN_DRIVERS } from './drivers.js'
+import { prepareTurnFiles, writeJsonAtomic } from './exec.js'
 import { McpBridge } from './mcp-bridge.js'
 import { BackendUnavailableError } from './types.js'
 import type { AgentDriver, DriverEvent, PromptProvider, ToolBridge } from './types.js'
@@ -64,24 +66,26 @@ export class BackendManager {
   readonly #runs = new Map<string, ActiveRun>()
   readonly #listeners = new Set<(event: DriverEvent) => void>()
   readonly #bridge: McpBridge
+  readonly #chats: BackendChatStore
   #prompts: PromptProvider | undefined
+  #desk: Desk | undefined
   #saving: Promise<void> = Promise.resolve()
 
   constructor(
     private readonly ctx: Context,
     tools: ToolBridge,
-    options: {
-      readonly dir?: string | undefined
-      readonly drivers?: ReadonlyMap<Exclude<BackendId, 'dsh'>, AgentDriver> | undefined
-      readonly version?: string | undefined
-    } = {},
+    options: { readonly dir?: string; readonly drivers?: ReadonlyMap<Exclude<BackendId, 'dsh'>, AgentDriver>; readonly version?: string } = {},
   ) {
     this.dir = options.dir ?? join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'diagnostic-tutor')
     this.#drivers = new Map(options.drivers ?? BUILTIN_DRIVERS)
+    this.#chats = new BackendChatStore(this.dir)
     this.#bridge = new McpBridge(tools, (event) => {
       if (event.type === 'tool/call') {
         const run = this.#runs.get(event.sessionId)
         if (run) run.toolCallsThisTurn += 1
+        this.#chats.append(event.sessionId, { id: event.callId, role: 'tool', toolName: event.name, text: event.name })
+      } else if (event.type === 'tool/result') {
+        this.#chats.markToolResult(event.sessionId, event.callId, event.isError)
       }
       this.#emit(event)
     }, options.version)
@@ -89,9 +93,8 @@ export class BackendManager {
 
   readonly dir: string
 
-  setPromptProvider(provider: PromptProvider): void {
-    this.#prompts = provider
-  }
+  setPromptProvider(provider: PromptProvider): void { this.#prompts = provider }
+  setDesk(desk: Desk): void { this.#desk = desk }
 
   /** 注册自定义或第三方外部 Agent 驱动。 */
   registerDriver(driver: AgentDriver): void {
@@ -119,6 +122,7 @@ export class BackendManager {
     }
     this.#runs.clear()
     await this.#bridge.close()
+    await this.#chats.flush()
     await this.#saving
   }
 
@@ -149,15 +153,17 @@ export class BackendManager {
         ...(driver.supportsCustomArgs ? { supportsCustomArgs: true } : {}),
       }
     }))
-    const dsh: BackendInfo = {
-      id: 'dsh',
-      name: BACKEND_NAMES.dsh,
-      command: 'dsh',
-      available: true,
-      supportsEffort: true,
-      supportsResume: true,
-    }
+    const dsh: BackendInfo = { id: 'dsh', name: BACKEND_NAMES.dsh, command: 'dsh', available: true, supportsEffort: true, supportsResume: true }
     return { current: this.#current, backends: [dsh, ...detected] }
+  }
+
+  /** 查询指定外部后端当前可用的模型与推理等级。 */
+  async listModels(id: BackendId, customCommand?: string): Promise<BackendModelCatalog> {
+    if (id === 'dsh') return { models: [], defaultEfforts: [] }
+    const driver = this.#drivers.get(id)
+    if (!driver?.listModels) return { models: [], defaultEfforts: [] }
+    const command = customCommand ?? (this.#current.id === id ? this.#current.command : undefined)
+    return driver.listModels(command).catch(() => ({ models: [], defaultEfforts: [] }))
   }
 
   /** 切换底层导师后端并落盘；切到外部 CLI 前先检查本机是否存在该可执行文件。 */
@@ -166,13 +172,9 @@ export class BackendManager {
     if (parsed.id !== 'dsh') {
       const driver = this.#drivers.get(parsed.id)
       if (!driver) throw new BackendUnavailableError(`unknown backend "${parsed.id}"`)
-      if (parsed.id === 'custom' && !parsed.command) {
-        throw new BackendUnavailableError('custom backend requires an executable command path')
-      }
+      if (parsed.id === 'custom' && !parsed.command) throw new BackendUnavailableError('custom backend requires an executable command path')
       const found = await driver.detect(parsed.command)
-      if (!found.available) {
-        throw new BackendUnavailableError(`command "${parsed.command ?? driver.command}" was not found on this computer`)
-      }
+      if (!found.available) throw new BackendUnavailableError(`command "${parsed.command ?? driver.command}" was not found on this computer`)
     }
     await this.#write('backend.json', parsed)
     this.#current = parsed
@@ -185,9 +187,7 @@ export class BackendManager {
     const driver = this.#drivers.get(this.#current.id as Exclude<BackendId, 'dsh'>)
     if (!driver) throw new BackendUnavailableError(`backend "${this.#current.id}" is not registered`)
     const found = await driver.detect(this.#current.command)
-    if (!found.available) {
-      throw new BackendUnavailableError(`the selected agent "${this.#current.command ?? driver.command}" is not available on this computer`)
-    }
+    if (!found.available) throw new BackendUnavailableError(`the selected agent "${this.#current.command ?? driver.command}" is not available on this computer`)
   }
 
   /** 记录一门课的工作目录，供外部 CLI 启动时设置 cwd。 */
@@ -218,15 +218,35 @@ export class BackendManager {
   forget(sessionId: string): void {
     this.cancel(sessionId)
     this.#runs.delete(sessionId)
+    this.#chats.forget(sessionId)
     if (this.#bindings.delete(sessionId)) this.#keepBindings()
   }
 
   carry(from: string, to: string): void {
+    this.#chats.carry(from, to)
     const before = this.#bindings.get(from)
     if (!before) return
     this.#bindings.delete(from)
     this.#bindings.set(to, before)
     this.#keepBindings()
+  }
+
+  /** 读取侧边栏「导师对话」的外部 Agent 聊天记录与运行状态。 */
+  async chatView(sessionId: string): Promise<BackendChatView> {
+    const messages = await this.#chats.load(sessionId)
+    const binding = this.#bindings.get(sessionId)
+    const externalSessionId = binding?.backendId === this.#current.id ? binding.externalSessionId : undefined
+    return {
+      backend: this.#current,
+      ...(externalSessionId === undefined ? {} : { externalSessionId }),
+      running: this.isRunning(sessionId),
+      messages,
+    }
+  }
+
+  /** 学习者在右侧边栏直接向当前外部 Agent 发消息，继续同一会话上下文。 */
+  sendChat(sessionId: string, mode: StudyMode, text: string): WakeResult {
+    return this.wake(sessionId, text, { mode, midTurn: true, waits: 'waits', said: true, desk: this.#desk })
   }
 
   /** 唤醒导师：默认走 DSH 宿主，切到外部后端时走本地 CLI + MCP Bridge。 */
@@ -244,6 +264,10 @@ export class BackendManager {
 
     const driver = this.#drivers.get(this.#current.id as Exclude<BackendId, 'dsh'>)
     if (!driver) return { prompted: false, reason: 'backend-unavailable' }
+
+    // 学习者可见的话同步记入外部 Agent 对话流，让侧边栏与白板共享同一份上下文
+    const visible = opts.said === true ? text : typeof opts.said === 'string' ? opts.said : undefined
+    if (visible?.trim()) this.#chats.append(sessionId, { role: 'user', text: visible.trim() })
 
     const run = this.#runs.get(sessionId) ?? { controller: undefined, queue: [], running: false, toolCallsThisTurn: 0 }
     this.#runs.set(sessionId, run)
@@ -287,29 +311,16 @@ export class BackendManager {
     run.controller = controller
     run.toolCallsThisTurn = 0
 
-    const tempDir = await mkdtemp(join(tmpdir(), 'dsh-grind-agent-'))
+    let tempDir: string | undefined
     let reason: 'completed' | 'aborted' | 'error' = 'completed'
     let errorMessage: string | undefined
 
     try {
       await this.#bridge.ensureStarted()
       const mcpUrl = this.#bridge.urlFor(sessionId)
-      const mcpConfigPath = join(tempDir, 'mcp-config.json')
-      const systemPromptFile = join(tempDir, 'system-prompt.txt')
-
       const snapshot = this.#prompts?.(sessionId, turn.mode) ?? { systemPrompt: '', dynamicContext: '' }
-      await Promise.all([
-        writeFile(mcpConfigPath, JSON.stringify({
-          mcpServers: {
-            dsh_grind: {
-              type: 'http',
-              url: mcpUrl,
-              headers: { Authorization: `Bearer ${this.#bridge.token}` },
-            },
-          },
-        }), { mode: 0o600 }),
-        writeFile(systemPromptFile, snapshot.systemPrompt, { mode: 0o600 }),
-      ])
+      const files = await prepareTurnFiles(mcpUrl, this.#bridge.token, snapshot.systemPrompt)
+      tempDir = files.tempDir
 
       const binding = this.#bindings.get(sessionId)
       const cwd = binding?.cwd ?? this.#cwdFromHost(sessionId) ?? process.cwd()
@@ -325,11 +336,13 @@ export class BackendManager {
 
       const invoke = (resumeId: string | undefined) => driver.runTurn(
         { sessionId, cwd, mode: turn.mode, systemPrompt: snapshot.systemPrompt, dynamicContext: snapshot.dynamicContext, userText: turn.text, choice },
-        { externalSessionId: resumeId, mcpUrl, mcpToken: this.#bridge.token, mcpConfigPath, systemPromptFile, tempDir, signal: controller.signal, onExternalSessionId, onEvent: (event) => this.#emit(event) },
+        { externalSessionId: resumeId, mcpUrl, mcpToken: this.#bridge.token, mcpConfigPath: files.mcpConfigPath, systemPromptFile: files.systemPromptFile, tempDir: files.tempDir, signal: controller.signal, onExternalSessionId, onEvent: (event) => this.#emit(event) },
       )
 
+      let replyText = ''
       try {
         const result = await invoke(externalSessionId)
+        replyText = result.text
         if (result.externalSessionId) onExternalSessionId(result.externalSessionId)
       } catch (error) {
         // 如果旧的外部会话 ID 已被清理且本轮尚未调用任何工具，自动降级为新会话重试一次
@@ -338,22 +351,25 @@ export class BackendManager {
           this.#bindings.set(sessionId, { backendId: choice.id, cwd })
           this.#keepBindings()
           const retry = await invoke(undefined)
+          replyText = retry.text
           if (retry.externalSessionId) onExternalSessionId(retry.externalSessionId)
         } else {
           throw error
         }
       }
+      if (replyText.trim()) this.#chats.append(sessionId, { role: 'assistant', text: replyText.trim() })
     } catch (error) {
       if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
         reason = 'aborted'
       } else {
         reason = 'error'
         errorMessage = error instanceof Error ? error.message : String(error)
+        this.#chats.append(sessionId, { role: 'error', text: errorMessage })
         this.ctx.logger.warn(`[diagnostic-tutor] external agent "${driver.id}" failed on ${sessionId}: ${errorMessage}`)
       }
     } finally {
       if (run.controller === controller) run.controller = undefined
-      await rm(tempDir, { recursive: true, force: true }).catch(() => undefined)
+      if (tempDir) await rm(tempDir, { recursive: true, force: true }).catch(() => undefined)
       this.#emit({ type: 'turn/end', sessionId, reason, ...(errorMessage === undefined ? {} : { error: errorMessage }) })
     }
   }
@@ -370,9 +386,6 @@ export class BackendManager {
   }
 
   async #write(name: string, value: unknown): Promise<void> {
-    await mkdir(this.dir, { recursive: true, mode: 0o700 })
-    const file = join(this.dir, name)
-    await writeFile(`${file}.part`, JSON.stringify(value), { mode: 0o600 })
-    await rename(`${file}.part`, file)
+    await writeJsonAtomic(join(this.dir, name), value)
   }
 }

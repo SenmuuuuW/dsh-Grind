@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { BackendManager, McpBridge, resolveCommand } from '../src/host/backend/index.js'
+import { BackendManager, McpBridge, parseAgyModels, parseClaudeCatalog, parseCodexCache, parseOpencodeVerbose, resolveCommand } from '../src/host/backend/index.js'
 import type { AgentDriver, ToolBridge, TurnHooks, TurnInput } from '../src/host/backend/index.js'
 import { Desk } from '../src/host/lecture/desk.js'
 import { boot } from './boot.js'
@@ -231,6 +231,23 @@ console.log(JSON.stringify({ type: 'result', session_id: 'ext-cli-session-99', r
     }, 'second turn resume')
     const secondTurn = JSON.parse((await readFile(logFile, 'utf8')).trim().split('\n')[1]!) as { prevSession: string }
     expect(secondTurn.prevSession).toBe('ext-cli-session-99')
+
+    // 侧边栏直接发消息，续接同一个外部 sessionId，并把对话与工具调用记入外部对话记录
+    const sent = await it.call('/diagnostic-tutor/study/backend/chat', { sessionId, text: '列表推导式和 map 有啥区别？' })
+    expect(sent.status).toBe(200)
+    await waitFor(async () => {
+      const chat = await it.call(`/diagnostic-tutor/study/backend/chat?sessionId=${encodeURIComponent(sessionId)}`)
+      const messages = (chat.body.messages as { role: string; text: string }[]) ?? []
+      return chat.body.running === false && messages.some((m) => m.role === 'user' && m.text.includes('map')) && messages.filter((m) => m.role === 'assistant').length >= 3
+    }, 'sidebar external chat turn')
+    const chatAfter = await it.call(`/diagnostic-tutor/study/backend/chat?sessionId=${encodeURIComponent(sessionId)}`)
+    expect(chatAfter.body.externalSessionId).toBe('ext-cli-session-99')
+    const roles = (chatAfter.body.messages as { role: string; toolName?: string }[]).map((m) => m.toolName ? `tool:${m.toolName}` : m.role)
+    expect(roles).toContain('tool:course_ask')
+    expect(roles).toContain('user')
+    expect(roles).toContain('assistant')
+    const thirdTurn = JSON.parse((await readFile(logFile, 'utf8')).trim().split('\n')[2]!) as { prevSession: string }
+    expect(thirdTurn.prevSession).toBe('ext-cli-session-99')
   })
 })
 
@@ -300,5 +317,44 @@ describe('BackendManager preemption with Desk', () => {
   it('resolveCommand 能识别本机 node 可执行文件并拒绝不存在的命令', async () => {
     expect(await resolveCommand(process.execPath)).toBe(process.execPath)
     expect(await resolveCommand('definitely-not-a-real-grind-cli-binary-xyz')).toBeUndefined()
+  })
+
+  it('能正确解析 Antigravity / Codex / OpenCode / Claude 的模型与推理等级目录', () => {
+    const agy = parseAgyModels([
+      'Fetching available models...',
+      'gemini-4-neon-high\tGemini Neon (High)',
+      'gemini-pro-orchestrator\tOrchestrator (Carbon)',
+    ].join('\n'))
+    expect(agy.models).toEqual([
+      { id: 'gemini-4-neon-high', name: 'Gemini Neon (High)', efforts: [] },
+      { id: 'gemini-pro-orchestrator', name: 'Orchestrator (Carbon)', efforts: agy.defaultEfforts },
+    ])
+
+    const codex = parseCodexCache(JSON.stringify({
+      models: [
+        { slug: 'hidden-one', display_name: 'Hidden', visibility: 'hide', supported_reasoning_levels: ['low'] },
+        { slug: 'gpt-6-luna', display_name: 'GPT-6-Luna', visibility: 'list', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'high' }, { effort: 'xhigh' }] },
+      ],
+    }), 'model = "custom-codex"\n')
+    expect(codex.models.map((m) => m.id)).toEqual(['custom-codex', 'gpt-6-luna'])
+    expect(codex.models[1]?.efforts.map((e) => e.id)).toEqual(['low', 'high', 'xhigh'])
+
+    const oc = parseOpencodeVerbose([
+      'opencode/big-pickle',
+      '{"id":"big-pickle","name":"Big Pickle","variants":{"low":{},"max":{}}}',
+      'naiwa/claude-sonnet',
+      '{"id":"claude-sonnet","name":"Claude Sonnet","variants":{}}',
+    ].join('\n'))
+    expect(oc.models).toEqual([
+      { id: 'opencode/big-pickle', name: 'Big Pickle', group: 'opencode', efforts: [{ id: 'low', name: 'Low' }, { id: 'max', name: 'Max' }] },
+      { id: 'naiwa/claude-sonnet', name: 'Claude Sonnet', group: 'naiwa', efforts: [] },
+    ])
+
+    const claude = parseClaudeCatalog(
+      "  --effort <level>  Effort level (low, medium, high, max)\n  --model <model>   Use an alias (e.g. 'fable', 'opus', or 'sonnet')\n",
+      JSON.stringify({ model: 'my-custom-model' }),
+    )
+    expect(claude.models.map((m) => m.id)).toEqual(['my-custom-model', 'fable', 'opus', 'sonnet', 'haiku'])
+    expect(claude.defaultEfforts.map((e) => e.id)).toEqual(['low', 'medium', 'high', 'max'])
   })
 })

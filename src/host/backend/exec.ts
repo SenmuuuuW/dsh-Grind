@@ -1,7 +1,8 @@
 /** 外部 CLI 子进程发现、版本探测、安全执行（shell: false）与超时/中断清理。 */
 import { spawn } from 'node:child_process'
-import { access, constants } from 'node:fs/promises'
-import { delimiter, isAbsolute, join } from 'node:path'
+import { access, constants, mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { delimiter, dirname, isAbsolute, join } from 'node:path'
 
 import type { DriverDetectResult, TurnInput } from './types.js'
 
@@ -193,4 +194,27 @@ export function failIfNonZero(driverName: string, code: number | null, stderr: s
   if (code === 0) return
   const detail = (stderr.trim() || stdout.trim()).split(/\r?\n/).slice(-3).join(' ').slice(0, 300)
   throw new Error(`${driverName} exited with code ${String(code)}${detail ? `: ${detail}` : ''}`)
+}
+
+export async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 })
+  await writeFile(`${file}.part`, JSON.stringify(value), { mode: 0o600 })
+  await rename(`${file}.part`, file)
+}
+
+export async function prepareTurnFiles(mcpUrl: string, token: string, systemPrompt: string): Promise<{
+  readonly tempDir: string
+  readonly mcpConfigPath: string
+  readonly systemPromptFile: string
+}> {
+  const tempDir = await mkdtemp(join(tmpdir(), 'dsh-grind-agent-'))
+  const mcpConfigPath = join(tempDir, 'mcp-config.json')
+  const systemPromptFile = join(tempDir, 'system-prompt.txt')
+  await Promise.all([
+    writeFile(mcpConfigPath, JSON.stringify({
+      mcpServers: { dsh_grind: { type: 'http', url: mcpUrl, headers: { Authorization: `Bearer ${token}` } } },
+    }), { mode: 0o600 }),
+    writeFile(systemPromptFile, systemPrompt, { mode: 0o600 }),
+  ])
+  return { tempDir, mcpConfigPath, systemPromptFile }
 }

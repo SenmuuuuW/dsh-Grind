@@ -92,6 +92,7 @@ export async function apply(ctx: Context): Promise<void> {
   const recall: Recall | undefined = await open(RECALL_DOMAIN, 'Daily recall is off.', () => openRecall(facility, { course, topic: (id) => study.topic(id), onAnswer: () => activity?.add('answers') }))
   const [reviewing, teaching, coursing] = (['review', 'teach', 'course'] as const).map((m) => (id: string) => study.active(id) === m) as [(id: string) => boolean, (id: string) => boolean, (id: string) => boolean]
   const desk = new Desk()
+  backend.setDesk(desk)
   const efforts: AskEfforts | undefined = lecture && await new AskEfforts(ctx, lecture, models, (id) => side?.store.view(id)?.course.open).load()
   const side: CourseSide | undefined = course && {
     store: course, lectures: lecture, running, active: coursing, shelf: bookSide(ctx, course, undefined, () => models.own),

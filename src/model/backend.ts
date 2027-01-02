@@ -25,6 +25,23 @@ export type BackendChoice = z.infer<typeof BackendChoiceSchema>
 
 export const DEFAULT_BACKEND: BackendChoice = { id: 'dsh' }
 
+export interface BackendEffort {
+  readonly id: string
+  readonly name: string
+}
+
+export interface BackendModelInfo {
+  readonly id: string
+  readonly name: string
+  readonly group?: string | undefined
+  readonly efforts: readonly BackendEffort[]
+}
+
+export interface BackendModelCatalog {
+  readonly models: readonly BackendModelInfo[]
+  readonly defaultEfforts: readonly BackendEffort[]
+}
+
 export interface BackendInfo {
   readonly id: BackendId
   readonly name: string
@@ -40,6 +57,24 @@ export interface BackendInfo {
 export interface BackendChoices {
   readonly current: BackendChoice
   readonly backends: readonly BackendInfo[]
+}
+
+export type BackendChatRole = 'user' | 'assistant' | 'tool' | 'error'
+
+export interface BackendChatEntry {
+  readonly id: string
+  readonly role: BackendChatRole
+  readonly text: string
+  readonly toolName?: string | undefined
+  readonly isError?: boolean | undefined
+  readonly at: string
+}
+
+export interface BackendChatView {
+  readonly backend: BackendChoice
+  readonly externalSessionId?: string | undefined
+  readonly running: boolean
+  readonly messages: readonly BackendChatEntry[]
 }
 
 export const BACKEND_NAMES: Readonly<Record<BackendId, string>> = {
