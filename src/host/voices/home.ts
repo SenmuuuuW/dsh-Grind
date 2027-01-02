@@ -68,7 +68,7 @@ const marytts = (ask: Ask): Call => form(`${ask.base}/process`, {
 const android = (ask: Ask): Call => post(`${ask.base}/api/tts`, {}, { text: ask.text, engine: ask.extra.engine ?? '', locale: inVoice(ask.voice), voice: ask.voice, speed: 50, pitch: 100 })
 
 export const HOME: Readonly<Record<string, Speaker>> = {
-  edge: openAiCall, orpheus: openAiCall, f5: openAiCall, speaches: openAiCall, ollama: openAiCall,
+  orpheus: openAiCall, f5: openAiCall, speaches: openAiCall, ollama: openAiCall,
   kokoro: spoken(() => ({ stream: false })),
   'vllm-omni': spoken((ask) => ({ language: ask.extra.lang && ask.extra.lang !== 'auto' ? nameOf(ask) : 'Auto' })),
   'qwen3-home': spoken((ask) => ({ language: nameOf(ask) })),

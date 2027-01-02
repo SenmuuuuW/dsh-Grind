@@ -1,21 +1,13 @@
 /** 装在自己电脑（或家里另一台电脑）上的配音程序。照各家源码填，2026 年 12 月核对。装好、开着才能用，不花钱。 */
 import type { VoiceKind } from './kind.js'
 import { LANG } from './kind.js'
-import { EDGE_VOICES, KOKORO_VOICES, some } from './kinds-abroad.js'
+import { KOKORO_VOICES, some } from './kinds-abroad.js'
 
 const base = (port: number, path = ''): string => `http://127.0.0.1:${port}${path}`
 const JAPANESE = { zh: '只会日语。', en: 'Japanese only.' }
 const FIRST = '默认的=default'
 
 export const HOME_KINDS: readonly VoiceKind[] = [
-  {
-    id: 'edge', name: { zh: 'Edge 语音（openai-edge-tts）', en: 'Edge voices (openai-edge-tts)' }, where: 'home', relay: true, base: base(5050, '/v1'), key: 'maybe', lists: true, docs: 'https://github.com/travisvn/openai-edge-tts',
-    models: [], formats: ['mp3'], most: 1000, voices: some(EDGE_VOICES),
-    note: {
-      zh: '微软没有给 Edge 的声音开接口，要先在电脑上装 openai-edge-tts 来转。Key 没改过就是 your_api_key_here。它有时会被微软挡住，想稳就用「微软 Azure 语音」，是同一批声音，也有免费额度。',
-      en: 'Microsoft offers no API for the Edge voices, so this goes through openai-edge-tts on your computer. The key is your_api_key_here unless you changed it. Microsoft sometimes blocks it; Azure has the same voices and a free tier.',
-    },
-  },
   { id: 'kokoro', name: { zh: 'Kokoro（Kokoro-FastAPI）', en: 'Kokoro (Kokoro-FastAPI)' }, where: 'home', base: base(8880, '/v1'), key: 'maybe', lists: true, docs: 'https://github.com/remsky/Kokoro-FastAPI', models: ['kokoro'], formats: ['mp3'], most: 800, voices: some(KOKORO_VOICES) },
   {
     id: 'indextts', name: { zh: 'IndexTTS（index-tts-vllm）', en: 'IndexTTS (index-tts-vllm)' }, where: 'home', base: base(6006), key: 'none', docs: 'https://github.com/Ksuriuri/index-tts-vllm', models: [], formats: ['wav'], most: 500, voices: [],

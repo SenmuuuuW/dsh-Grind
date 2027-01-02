@@ -1,6 +1,7 @@
 /** 国外各家怎么发。照各家官方文档写，2026 年 12 月核对。资料表在 `model/voices/kinds-abroad.ts`。 */
 import { breeze } from './breeze.js'
 import type { Speaker } from './index.js'
+import { edge } from './edge.js'
 import { minimaxCall } from './minimax.js'
 import { bearer, openAiBody, openAiCall, openAiSpeechUrl } from './openai.js'
 import type { Ask, Call } from './run.js'
@@ -93,7 +94,7 @@ export const spoken = (more: (ask: Ask) => Record<string, unknown>): Speaker => 
 
 export const ABROAD: Readonly<Record<string, Speaker>> = {
   ...plain,
-  azure, google, gemini, polly, elevenlabs: eleven, breeze, cartesia, deepgram, fish, nvidia, naver,
+  edge, azure, google, gemini, polly, elevenlabs: eleven, breeze, cartesia, deepgram, fish, nvidia, naver,
   // Gemini 只肯给 WAV，别的都给 MP3
   openrouter: (ask) => openAiCall({ ...ask, format: ask.model.startsWith('google/') ? 'wav' : 'mp3' }),
   inworld: openAiCall, groq: openAiCall, deepinfra: openAiCall,

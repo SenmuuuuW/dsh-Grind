@@ -1,6 +1,7 @@
 /** 用学习者的 Key 把一家全部的声音取回来。各家给的名单长得不一样，编号和名字放在哪几个字段里是数得清的，一起认。 */
 import { inVoice, tongue } from './tongue.js'
 import { placed } from './abroad.js'
+import { EDGE_UA, EDGE_VOICES_URL } from './edge.js'
 import { bearer } from './openai.js'
 import { VoiceFault } from './run.js'
 import type { Ask, Net } from './run.js'
@@ -46,7 +47,7 @@ const SHELVES: Readonly<Record<string, Find>> = {
   ibm: (ask) => ({ url: `${ask.base}/v1/voices`, headers: { authorization: `Basic ${Buffer.from(`apikey:${ask.key}`).toString('base64')}` } }),
   neuphonic: (ask) => ({ url: `${ask.base}/voices`, headers: { 'x-api-key': ask.key } }),
   gradium: (ask) => ({ url: `${ask.base}/api/voices/?include_catalog=true&limit=500`, headers: { 'x-api-key': ask.key } }),
-  edge: (ask) => ({ url: `${v1(ask.base)}/voices/all`, headers: bearer(ask.key) }),
+  edge: () => ({ url: EDGE_VOICES_URL, headers: { 'user-agent': EDGE_UA } }),
   mlx: (ask) => ({ url: `${v1(ask.base)}/audio/voices?model=${encodeURIComponent(ask.model)}` }),
   'fish-speech': (ask) => ({ url: `${ask.base}/v1/references/list?format=json`, headers: { ...bearer(ask.key), accept: 'application/json' } }),
   voicevox: (ask) => ({ url: `${ask.base}/speakers` }), aivis: (ask) => ({ url: `${ask.base}/speakers` }), xtts: (ask) => ({ url: `${ask.base}/speakers` }),
@@ -54,7 +55,7 @@ const SHELVES: Readonly<Record<string, Find>> = {
 }
 
 const IDS = ['voice_id', 'voiceId', 'ShortName', 'canonical_name', 'voice', '_id', 'uid', 'Id', 'id', 'name']
-const NAMES = ['display_name', 'displayName', 'LocalName', 'voice_name', 'title', 'Name', 'name']
+const NAMES = ['display_name', 'displayName', 'LocalName', 'FriendlyName', 'voice_name', 'title', 'Name', 'name']
 const ABOUT = ['language', 'locale', 'Locale', 'LanguageCode', 'langCode', 'language_code', 'languageCodes', 'languages', 'gender', 'Gender', 'ssmlGender', 'tags', 'labels']
 type Row = Readonly<Record<string, unknown>>
 const isRow = (value: unknown): value is Row => Boolean(value) && typeof value === 'object' && !Array.isArray(value)

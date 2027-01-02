@@ -253,14 +253,14 @@
 
 - 国内：小米 MiMo、豆包语音（3.0 和 2.0）、阿里百炼、MiniMax、硅基流动、智谱、阶跃星辰、腾讯云、百度智能云、讯飞（超拟人和在线合成）、有道智云、阿里云智能语音交互、华为云、标贝、出门问问、模力方舟、思必驰。
 - 国外：微软 Azure、OpenRouter、Gemini、Google Cloud、ElevenLabs、Breeze TTS、Amazon Polly、MiniMax 国际站、Fish Audio、xAI、Mistral、Inworld、Cartesia、Deepgram、Together、DeepInfra、AssemblyAI、Speechify、Murf、Smallest、Soniox、HeyGen、NVIDIA、Naver、IBM、Neuphonic、Gradium、Rime、Groq、Unreal Speech。
-- 装在自己电脑上的：openai-edge-tts、Kokoro、IndexTTS、CosyVoice、Breeze TTS、Fish Speech、vLLM-Omni、Qwen3-TTS、ChatTTS、VOICEVOX、AivisSpeech、Bert-VITS2、Chatterbox、XTTS、Coqui、Piper、AllTalk、Orpheus、F5-TTS、VoxCPM、LocalAI、Speaches、mlx-audio、Ollama、MaryTTS，还有安卓手机自带的声音。程序要你自己先装好、开着。
+- 装在自己电脑上的：Kokoro、IndexTTS、CosyVoice、Breeze TTS、Fish Speech、vLLM-Omni、Qwen3-TTS、ChatTTS、VOICEVOX、AivisSpeech、Bert-VITS2、Chatterbox、XTTS、Coqui、Piper、AllTalk、Orpheus、F5-TTS、VoxCPM、LocalAI、Speaches、mlx-audio、Ollama、MaryTTS，还有安卓手机自带的声音。程序要你自己先装好、开着。
 
 几件要知道的事：
 
 - 在这里接好的声音，更新插件不会动它。自己改过插件里的文件来换声音的，一更新就会换回原样，请改成在这里接。
 - 现成的声音只列了几个常用的。有「取回全部声音」的，填好 Key 点一下，把那家的声音都取回来挑。没有的，照它文档里的编号自己写一个。
 - 要念外语，先看那个声音会不会说。小米、腾讯、百度、华为只会中文和英语。有「念哪种话」的，最好选定，不然一句话太短时可能认错。
-- **Edge 的声音**没有官方接口。一个办法是填微软 Azure 的 Key，声音是同一批，每个月有免费的字数；另一个是在电脑上装 [openai-edge-tts](https://github.com/travisvn/openai-edge-tts)，它有时会被微软挡回来。
+- **Edge 的声音**没有官方接口。现在选「Edge 语音（内置，免安装）」就能直接用，不用装软件、不用填 Key，声音和 Edge 浏览器、Azure 是同一批，点「取回全部声音」可以挑别的。也可以填微软 Azure 的 Key，声音是同一批，每个月有免费的字数。内置这种走的是 Edge 浏览器的朗读接口，微软可能改或挡；想稳就用 Azure。
 - OpenAI 自己的 `tts-1`、`tts-1-hd` 和 `gpt-4o-mini-tts` 在 2027 年 1 月 6 日停用，所以没有单独列。
 - 列表里没有的：接口跟 OpenAI 一样的，选「OpenAI 兼容接口」；不一样的选「自己填接口」，把它文档里的例子抄过来，要念的字写成 `{{text}}`，声音写成 `{{voice}}`，Key 写成 `{{key}}`。
 
