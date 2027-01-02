@@ -1,7 +1,7 @@
 /**
  * 白板上的网上配图：去哪里找由学习者选，导师挑中的下载到本机。
  *
- * - 三种选择：不找；维基百科（不花钱，`pictures-wiki.ts`）；全网（维基没有合适的，再用 DeepSeek 搜图，按次从他的账户扣）。
+ * - 三种选择：不找；维基百科（不花钱，`pictures-wiki.ts`，维基连不上就用不了）；全网（先找维基，没有合适的或连不上时用 DeepSeek 搜图，按次从他的账户扣）。
  * - 维基的图只要能自由转发的（公有领域、CC0、CC BY、CC BY-SA），作者、授权和出处跟着图一起存、一起显示。
  *   全网搜来的说不清授权，只给他自己看：写明来自哪个网站，存成文件发给别人时不带走。
  * - 一张图一个文件，放在 DSH 数据目录下的 `diagnostic-tutor/pictures`。断网以后照样能看。
@@ -29,6 +29,8 @@ export const RESULTS = 6
 /** 全网搜来的，前面这么多条里能拿到几张算几张。 */
 const TRIED = 10
 const KEEP_MS = 30 * 60_000
+/** 维基连不上以后，这么久以内选「全网」就直接走 DeepSeek，不再每次等超时。 */
+const WIKI_DOWN_MS = 10 * 60_000
 const HEADERS = { 'user-agent': 'lecture-board/1.0 (picture search for lessons)', accept: '*/*' }
 
 const home = (): string => join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'diagnostic-tutor')
@@ -51,6 +53,7 @@ export class Pictures {
   /** 同样的话半小时内再搜，直接给上次的：不多问维基，也不收第二次钱。 */
   readonly #asked = new Map<string, { readonly at: number; readonly found: Found[] }>()
   #source: PictureSource = 'wiki'
+  #wikiDownUntil = 0
   #spent: Record<string, number> = {}
   readonly #dir: string
   readonly #send: typeof fetch
@@ -78,6 +81,7 @@ export class Pictures {
   async canPay(): Promise<boolean> { return await this.#deepseek?.ready() ?? false }
   async choose(source: PictureSource): Promise<void> {
     this.#source = source
+    this.#wikiDownUntil = 0
     // 以前的版本只认 true 和 false：退回旧版时，「全网」会当成找维基，不会变成关掉
     await this.#save('settings.json', JSON.stringify({ pictures: source === 'off' ? false : source === 'web' ? 'web' : true }))
   }
@@ -86,6 +90,31 @@ export class Pictures {
   async search(query: string, see = ''): Promise<Found[]> {
     if (!this.on) throw new PictureError('off')
     return this.#once(`wiki ${query.toLowerCase()}`, async () => (await this.#wiki.search(query, see)).slice(0, RESULTS))
+  }
+
+  /**
+   * 按学习者选的方式找图。`forceWeb`：导师看过维基的结果后，明确想再搜一次全网。
+   * 选了「全网」时，维基没有合适的、连不上或问得太快，都直接用 DeepSeek 搜；
+   * 维基连不上以后先记住一会儿，下次不再等它超时。选「维基百科」时不会自动花钱。
+   */
+  async searchFor(query: string, see: string, lesson: string, forceWeb = false): Promise<{ readonly found: Found[]; readonly via: 'wiki' | 'web' }> {
+    if (this.#source === 'off') throw new PictureError('off')
+    if (forceWeb) return { found: await this.searchWeb(query, lesson), via: 'web' }
+    if (this.#source !== 'web') return { found: await this.search(query, see), via: 'wiki' }
+    if (this.#now() >= this.#wikiDownUntil) {
+      try {
+        const found = await this.search(query, see)
+        if (found.length > 0) {
+          this.#wikiDownUntil = 0
+          return { found, via: 'wiki' }
+        }
+      } catch (error) {
+        if (!(error instanceof PictureError)) throw error
+        if (error.code !== 'unreachable' && error.code !== 'busy') throw error
+        if (error.code === 'unreachable') this.#wikiDownUntil = this.#now() + WIKI_DOWN_MS
+      }
+    }
+    return { found: await this.searchWeb(query, lesson), via: 'web' }
   }
 
   /** 这节课还能花钱搜几次。 */
