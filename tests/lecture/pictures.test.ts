@@ -142,6 +142,33 @@ describe('找图：全网', () => {
     await expect(found.searchWeb('双缝干涉', 'l1')).rejects.toMatchObject({ code: 'off' })
     expect(images).not.toHaveBeenCalled()
   })
+  it('选了「全网」：维基没有合适的或连不上，都直接用 DeepSeek；连不上后先记住，不再等超时', async () => {
+    const { images, more } = paid([hit('a')])
+    const empty = await pictures({ articles: () => pages(), files: () => pages(), more })
+    await empty.it.choose('web')
+    expect(await empty.it.searchFor('fringes', SEE, 'l1')).toMatchObject({ via: 'web', found: [{ title: 'a', site: 'Example 大学' }] })
+    expect(images).toHaveBeenCalledTimes(1)
+
+    const { images: offlineImages, more: offlineMore } = paid([hit('b')])
+    const down = await pictures({ articles: () => { throw new Error('offline') }, files: () => { throw new Error('offline') }, more: offlineMore })
+    await down.it.choose('web')
+    expect(await down.it.searchFor('vortices', SEE, 'l2')).toMatchObject({ via: 'web', found: [{ title: 'b' }] })
+    expect(offlineImages).toHaveBeenCalledTimes(1)
+    const tried = down.send.mock.calls.length
+    await down.it.searchFor('more vortices', SEE, 'l2')
+    expect(down.send).toHaveBeenCalledTimes(tried)
+    expect(offlineImages).toHaveBeenCalledTimes(2)
+    down.pass(10 * 60_000 + 1)
+    await down.it.searchFor('after a while', SEE, 'l2')
+    expect(down.send.mock.calls.length).toBeGreaterThan(tried)
+    expect(offlineImages).toHaveBeenCalledTimes(3)
+  })
+  it('选「维基百科」时连不上也不花钱，不会自动转去搜全网', async () => {
+    const { images, more } = paid([hit('a')])
+    const down = await pictures({ articles: () => { throw new Error('offline') }, files: () => { throw new Error('offline') }, more })
+    await expect(down.it.searchFor('fringes', SEE, 'l1')).rejects.toMatchObject({ code: 'unreachable' })
+    expect(images).not.toHaveBeenCalled()
+  })
   it('卖图的网站、打不开的、太小的都不给导师；尺寸从图里读；写明来自哪个网站', async () => {
     const { more } = paid([hit('stock', { page: 'https://www.shutterstock.com/x' }), hit('gone'), hit('tiny'), hit('long'), hit('good')], { gone: undefined, tiny: png(90, 90), long: png(400, 4000) })
     const { it: found, home } = await pictures({ more })
@@ -290,6 +317,23 @@ describe('给导师的工具', () => {
     for (let i = 0; i < PAID_PER_LESSON; i += 1) expect((await run(tool, { query: `双缝 ${i}`, ...see, web: true })).results).toMatchObject([{ site: 'A' }])
     expect(await run(tool, { query: '双缝 more', ...see, web: true })).toMatchObject({ ok: false, note: expect.stringContaining('used all its searches') })
     expect((await run(tool, { query: 'Kármán vortex street', ...see })).note).not.toContain('web: true')
+  })
+  it('选了「全网」，维基没结果或连不上时，这一次就直接用 DeepSeek 搜，不让导师再叫一次', async () => {
+    const images = vi.fn(async () => [{ urls: ['https://img.example.com/a'], page: 'https://a.example.edu', site: 'A', title: 'a', about: 'fringes' }])
+    const more = { deepseek: { ready: async () => true, images }, bytes: async () => png(800, 600) } satisfies PictureDeps
+    for (const net of [
+      { articles: () => pages(), files: () => pages() },
+      { articles: () => { throw new Error('offline') }, files: () => { throw new Error('offline') } },
+    ]) {
+      images.mockClear()
+      const { it: found } = await pictures({ ...net, more })
+      await found.choose('web')
+      const tool = createPictureTool(host(true), found, () => true, (id) => `${id}/lesson`)
+      const reply = await run(tool, { query: 'fringes', ...see })
+      expect(reply).toMatchObject({ ok: true, results: [{ site: 'A' }] })
+      expect(reply.note).not.toContain('web: true')
+      expect(images).toHaveBeenCalledTimes(1)
+    }
   })
   it('连不上、问得太快都不算出错，让导师接着用画的讲；后面还能再找', async () => {
     const down = await pictures({ articles: () => { throw new Error('offline') }, files: () => { throw new Error('offline') } })

@@ -36,6 +36,7 @@ describe('去哪里找', () => {
     const asked = await show(true)
     expect([...document.querySelectorAll('[data-dt2-ways="pictures"] [data-dt2-photos]')].map((el) => el.textContent)).toEqual(['不找', '维基百科', '全网（收费）'])
     expect(one('[data-dt2-ways="pictures"] p').textContent).toContain('不花钱')
+    expect(one('[data-dt2-ways="pictures"] p').textContent).toContain('没连 VPN 无法使用')
     await click('[data-dt2-photos="web"]')
     expect(asked).toEqual(['web'])
     expect(one('[data-dt2-ways="pictures"] p').textContent).toMatch(/0\.005 元.*最多 6 次/)

@@ -57,7 +57,7 @@ export function createPictureTool(ctx: Context, pictures: Pictures, isLinked: (a
   }
   return {
     name: PICTURE_TOOL,
-    description: 'Find a picture on the web that shows the learner something your own drawing cannot: the real thing, a phenomenon as it was photographed or measured, a real case, or a drawing somebody made to explain it. Returns up to 6 results; put the `pick` of the one that fits into a `picture` action. `query`: the plain English name of the thing or phenomenon, as an encyclopedia would title it, 1 to 5 words, such as "Kármán vortex street" or "red blood cells"; leave out words like photo or diagram. `see`: what the learner will see in the picture, and what that explains. If you cannot write that sentence, do not search. `web`: only when a result note offers it. Never put anything the learner told you about themselves in any of them.',
+    description: 'Find a picture on the web that shows the learner something your own drawing cannot: the real thing, a phenomenon as it was photographed or measured, a real case, or a drawing somebody made to explain it. Returns up to 6 results; put the `pick` of the one that fits into a `picture` action. `query`: the plain English name of the thing or phenomenon, as an encyclopedia would title it, 1 to 5 words, such as "Kármán vortex street" or "red blood cells"; leave out words like photo or diagram. `see`: what the learner will see in the picture, and what that explains. If you cannot write that sentence, do not search. `web`: only when a result note offers it. When the learner chose whole-web search, a Wikipedia miss or outage is searched on the whole web automatically. Never put anything the learner told you about themselves in any of them.',
     parameters: { ...parameterSchemaSpecToJsonSchema({ query: { type: 'string', required: true }, see: { type: 'string', required: true }, web: { type: 'boolean' } }) },
     output: {
       schema: { type: 'object', additionalProperties: true },
@@ -76,9 +76,10 @@ export function createPictureTool(ctx: Context, pictures: Pictures, isLinked: (a
       const { query, see, web } = parsed.data
       const lesson = lessonOf(String(agent?.id))
       try {
-        const results = await withSight(await (web ? pictures.searchWeb(query, lesson) : pictures.search(query, see)), agent, signal)
-        const wider = !web && pictures.left(lesson) > 0 ? ' If none does, you may call again with `web: true`: that searches the whole web, in the learner\'s language if the thing is better known there. It costs the learner a little, so only when the picture really matters.' : ''
-        const again = web || wider ? '' : ' If none does, search once more under the name an encyclopedia would use, then draw it yourself.'
+        const { found, via } = await pictures.searchFor(query, see, lesson, web === true)
+        const results = await withSight(found, agent, signal)
+        const wider = via === 'wiki' && pictures.left(lesson) > 0 ? ' If none does, you may call again with `web: true`: that searches the whole web, in the learner\'s language if the thing is better known there. It costs the learner a little, so only when the picture really matters.' : ''
+        const again = via === 'web' || wider ? '' : ' If none does, search once more under the name an encyclopedia would use, then draw it yourself.'
         if (results.length === 0) return { ok: true, results, note: `Nothing suitable.${wider || again || ' Draw it yourself instead of searching again.'}` }
         const sight = results.some(({ image }) => image)
           ? 'Look at each picture before you choose. Say only what you can see in it or what its caption says. To point at a part of it on the board, `mark` it with an `area`.'
