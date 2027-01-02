@@ -15,13 +15,14 @@ const FALLBACK_EFFORTS: readonly BackendEffort[] = [
 
 export interface BackendPanelProps {
   readonly draft: BackendChoice
+  readonly savedCommand?: string | undefined
   readonly info: BackendInfo | undefined
   readonly saving: boolean
   readonly onDraft: (next: BackendChoice) => void
   readonly onSave: (next: BackendChoice) => void
 }
 
-export function BackendPanel({ draft, info, saving, onDraft, onSave }: BackendPanelProps): ReactNode {
+export function BackendPanel({ draft, savedCommand, info, saving, onDraft, onSave }: BackendPanelProps): ReactNode {
   const { model } = useStudyText()
   const [catalog, setCatalog] = useState<BackendModelCatalog | null>(null)
   const [loadingModels, setLoadingModels] = useState(false)
@@ -216,16 +217,18 @@ export function BackendPanel({ draft, info, saving, onDraft, onSave }: BackendPa
           )}
           <Collapsible title={model.backendAdvanced} defaultOpen={!info?.available || Boolean(draft.command)}>
             {commandField}
-            <button
-              type="button"
-              className="dt2-btn"
-              style={{ alignSelf: 'flex-start', marginTop: 8 }}
-              data-dt2-action="save-backend-path"
-              disabled={saving}
-              onClick={() => commit(draft)}
-            >
-              {model.backendSave}
-            </button>
+            {((draft.command?.trim() ?? '') !== (savedCommand?.trim() ?? '') || !info?.available) && (
+              <button
+                type="button"
+                className="dt2-btn"
+                style={{ alignSelf: 'flex-start', marginTop: 8 }}
+                data-dt2-action="save-backend-path"
+                disabled={saving}
+                onClick={() => commit(draft)}
+              >
+                {model.backendSavePath}
+              </button>
+            )}
           </Collapsible>
         </>
       )}

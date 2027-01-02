@@ -213,6 +213,7 @@ export function ModelButton(): ReactNode {
                   ) : (
                     <BackendPanel
                       draft={draftBackend}
+                      savedCommand={backend.id === draftBackend.id ? backend.command : undefined}
                       info={selectedBackendInfo}
                       saving={now === 'saving'}
                       onDraft={setDraftBackend}
