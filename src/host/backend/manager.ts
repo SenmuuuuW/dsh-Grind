@@ -319,7 +319,7 @@ export class BackendManager {
       await this.#bridge.ensureStarted()
       const mcpUrl = this.#bridge.urlFor(sessionId)
       const snapshot = this.#prompts?.(sessionId, turn.mode) ?? { systemPrompt: '', dynamicContext: '' }
-      const files = await prepareTurnFiles(mcpUrl, this.#bridge.token, snapshot.systemPrompt)
+      const files = await prepareTurnFiles(join(this.dir, 'tmp'), mcpUrl, this.#bridge.token, snapshot.systemPrompt)
       tempDir = files.tempDir
 
       const binding = this.#bindings.get(sessionId)

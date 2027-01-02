@@ -1,7 +1,6 @@
 /** 外部 CLI 子进程发现、版本探测、安全执行（shell: false）与超时/中断清理。 */
 import { spawn } from 'node:child_process'
 import { access, constants, mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { delimiter, dirname, isAbsolute, join } from 'node:path'
 
 import type { DriverDetectResult, TurnInput } from './types.js'
@@ -202,12 +201,13 @@ export async function writeJsonAtomic(file: string, value: unknown): Promise<voi
   await rename(`${file}.part`, file)
 }
 
-export async function prepareTurnFiles(mcpUrl: string, token: string, systemPrompt: string): Promise<{
+export async function prepareTurnFiles(baseDir: string, mcpUrl: string, token: string, systemPrompt: string): Promise<{
   readonly tempDir: string
   readonly mcpConfigPath: string
   readonly systemPromptFile: string
 }> {
-  const tempDir = await mkdtemp(join(tmpdir(), 'dsh-grind-agent-'))
+  await mkdir(baseDir, { recursive: true, mode: 0o700 })
+  const tempDir = await mkdtemp(join(baseDir, 'dsh-grind-agent-'))
   const mcpConfigPath = join(tempDir, 'mcp-config.json')
   const systemPromptFile = join(tempDir, 'system-prompt.txt')
   await Promise.all([
