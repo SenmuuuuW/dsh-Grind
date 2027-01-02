@@ -43,7 +43,7 @@ function tagEnd(html: string, from: number): number {
 }
 interface Tag { readonly name: string; readonly close: boolean; readonly attributes: string }
 /** 从头到尾扫一遍，不回头：别人的网页写得再怪，也不会把 DSH 卡住。 */
-export function scan(html: string, onWords: (words: string) => void, onTag: (tag: Tag, at: number) => void): void {
+export function scan(html: string, onWords: (words: string) => void, onTag: (tag: Tag, at: number) => void, epub = false): void {
   const open = new Set<string>()
   let svg = 0
   for (let at = 0; at < html.length;) {
@@ -52,6 +52,14 @@ export function scan(html: string, onWords: (words: string) => void, onTag: (tag
     if (next < 0) return
     at = next
     if (html.startsWith('<!--', at)) { const end = html.indexOf('-->', at + 4); if (end < 0) return; at = end + 3; continue }
+    if (epub && html.startsWith('<![CDATA[', at)) {
+      const end = html.indexOf(']]>', at + 9)
+      if (end < 0) return
+      // 行末会统一解码实体，CDATA 里的 &lt; 等要保留原文。
+      if (!svg) onWords(html.slice(at + 9, end).replaceAll('&', '&amp;'))
+      at = end + 3
+      continue
+    }
     const head = /^<(\/?)((?:[a-z_][\w.-]*:)?[a-z][a-z\d-]*)/i.exec(html.slice(at, at + 80))
     if (!head && !/^<[!?]/.test(html.slice(at, at + 2))) { if (!svg) onWords('<'); at += 1; continue }
     const end = tagEnd(html, at + (head?.[0].length ?? 2))
@@ -138,7 +146,7 @@ function walk(html: string, whole: boolean, epub = false): Page {
     const heading = /^h([1-4])$/.exec(name)?.[1]
     if (heading && !inCell) level = close ? undefined : Math.min(3, Number(heading)) as 1 | 2 | 3
     if (name === 'tr' || name === 'table') inCell = false
-  })
+  }, epub)
   flush()
   return { title: wordsOf(title), rows, links }
 }

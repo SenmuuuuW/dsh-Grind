@@ -324,6 +324,17 @@ it('导航文件同页的正文按片段分节，单选唯一一节不带引言'
   expect(picksOf(book, toggled(book.chapters, [], 0))).toEqual([[1, 2]])
 })
 
+it('EPUB 的 CDATA 原样保留代码和正文，示例里的标签不算目录锚点', () => {
+  const code = 'if (x < 3 && y > 0)\n    print(\'<b id="快">&lt;</b>\')'
+  const { pages } = textBook(epub(3, undefined, {
+    ...sections,
+    'OPS/text/first part.xhtml': `<p id="one">比较：<![CDATA[a > b]]></p><pre><code><![CDATA[${code}]]></code></pre><p id="快">下一节</p>`,
+  }), 'b', 'a.epub')
+  expect(pageText(pages[0]!)).toContain('比较：a > b')
+  expect(pageText(pages[0]!)).toContain(code)
+  expect(pageText(pages[1]!)).toBe('下一节')
+})
+
 it('公式只取替代文本，代码保留换行和缩进', () => {
   const code = 'if ready:\n    start()\nfinish()'
   const { pages } = textBook(epub(3, undefined, {

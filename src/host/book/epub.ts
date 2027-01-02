@@ -114,7 +114,7 @@ function boundaries(html: string, targets: Targets): Map<number, Mark> {
       const mark = targets.get(id)
       if (id && mark && !seen.has(id)) { cuts.set(pre < 0 ? at : pre, mark); seen.add(id) }
     }
-  })
+  }, true)
   return cuts
 }
 
