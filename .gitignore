@@ -14,3 +14,7 @@ lib/
 tools/e2e/m1-runs/
 
 !tools/e2e/lib/
+
+# Static playground build output
+dist-playground/
+.cloudflare/

@@ -66,3 +66,11 @@ jobs:
           output="$(mktemp -d)"
           pnpm pack --pack-destination "$output"
           python3 tools/ci/check-package.py "$output"
+      - name: Build the static playground
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          output="$(mktemp -d)"
+          node tools/playground/build.mjs "$output"
+          test -f "$output/index.html"
+          test -f "$output/app.js"
